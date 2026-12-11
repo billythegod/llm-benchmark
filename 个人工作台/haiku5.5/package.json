@@ -1,0 +1,14 @@
+{
+  "name": "workbench",
+  "version": "1.0.0",
+  "private": true,
+  "description": "本机个人工作台：任务、日常待办与笔记",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test test/*.test.js"
+  }
+}

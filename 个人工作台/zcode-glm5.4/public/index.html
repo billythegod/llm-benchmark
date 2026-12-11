@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-accent="indigo">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>案头 · 个人工作台</title>
+    <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./assets/css/tokens.css" />
+    <link rel="stylesheet" href="./assets/css/base.css" />
+    <link rel="stylesheet" href="./assets/css/components.css" />
+    <link rel="stylesheet" href="./assets/css/widgets.css" />
+    <link rel="stylesheet" href="./assets/css/markdown.css" />
+    <link rel="stylesheet" href="./assets/css/shell.css" />
+    <link rel="stylesheet" href="./assets/css/today.css" />
+    <link rel="stylesheet" href="./assets/css/focus.css" />
+    <link rel="stylesheet" href="./assets/css/tasks.css" />
+    <link rel="stylesheet" href="./assets/css/projects.css" />
+    <link rel="stylesheet" href="./assets/css/notes.css" />
+    <link rel="stylesheet" href="./assets/css/palette.css" />
+    <link rel="stylesheet" href="./assets/css/settings.css" />
+    <link rel="stylesheet" href="./assets/css/trash.css" />
+    <script>
+      // 在首帧之前套上上次使用的主题，避免闪一下白屏
+      (function () {
+        try {
+          var theme = localStorage.getItem('anto.theme');
+          if (theme === 'dark' || theme === 'light') document.documentElement.dataset.theme = theme;
+          var accent = localStorage.getItem('anto.accent');
+          if (accent) document.documentElement.dataset.accent = accent;
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="overlay-root"></div>
+    <div id="dialog-root"></div>
+    <div id="palette-root"></div>
+    <div id="popover-root"></div>
+    <div id="toast-root"></div>
+    <script type="module" src="./assets/js/app.js"></script>
+  </body>
+</html>

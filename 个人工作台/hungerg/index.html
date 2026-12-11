@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>个人工作台</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗂️</text></svg>">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="app" id="app">
+
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-text">工作台</span>
+      <button class="icon-btn sidebar-close" id="sidebarClose" title="收起侧栏" hidden>‹</button>
+    </div>
+
+    <nav class="nav" id="nav" aria-label="主导航">
+      <div class="nav-group">
+        <button class="nav-item" data-view="dashboard"><i data-ico="grid"></i><span>仪表盘</span></button>
+        <button class="nav-item" data-view="today"><i data-ico="sun"></i><span>今天</span><b class="count" data-count="today"></b></button>
+        <button class="nav-item" data-view="inbox"><i data-ico="tray"></i><span>收集箱</span><b class="count" data-count="inbox"></b></button>
+        <button class="nav-item" data-view="next"><i data-ico="arrow"></i><span>下一步</span><b class="count" data-count="next"></b></button>
+        <button class="nav-item" data-view="waiting"><i data-ico="clock"></i><span>等待中</span><b class="count" data-count="waiting"></b></button>
+        <button class="nav-item" data-view="someday"><i data-ico="cloud"></i><span>将来某日</span><b class="count" data-count="someday"></b></button>
+        <button class="nav-item" data-view="board"><i data-ico="columns"></i><span>看板</span></button>
+        <button class="nav-item" data-view="starred"><i data-ico="star"></i><span>星标</span></button>
+        <button class="nav-item" data-view="done"><i data-ico="check"></i><span>已完成</span></button>
+      </div>
+
+      <div class="nav-group" id="listsGroup">
+        <div class="nav-title"><span>清单</span><button class="mini-btn" id="addList" title="新建清单">+</button></div>
+        <div class="nav-list" id="navLists"></div>
+      </div>
+
+      <div class="nav-group" id="tagsGroup">
+        <div class="nav-title"><span>标签</span><button class="mini-btn" id="addTag" title="新建标签">+</button></div>
+        <div class="nav-list tags" id="navTags"></div>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-title"><span>笔记</span><button class="mini-btn" id="addNote" title="新建笔记">+</button></div>
+        <div class="nav-list" id="navFolders"></div>
+        <button class="nav-item" data-view="daily"><i data-ico="book"></i><span>今日日记</span></button>
+        <button class="nav-item" data-view="archive"><i data-ico="box"></i><span>已归档</span></button>
+      </div>
+    </nav>
+
+    <div class="sidebar-foot">
+      <button class="nav-item" data-view="settings"><i data-ico="gear"></i><span>设置与数据</span></button>
+      <div class="storage" id="storageHint" title="数据保存在本机 data/workbench.db"></div>
+    </div>
+  </aside>
+
+  <div class="scrim" id="scrim" hidden></div>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menuBtn" title="展开侧栏">☰</button>
+      <div class="topbar-title">
+        <h1 id="viewTitle">今天</h1>
+        <p id="viewSub" class="muted"></p>
+      </div>
+      <div class="search-wrap">
+        <i data-ico="search" class="search-ico"></i>
+        <input id="searchInput" type="search" placeholder="搜索任务与笔记…" autocomplete="off" spellcheck="false">
+        <kbd>⌘K</kbd>
+      </div>
+    </header>
+
+    <div class="quickadd" id="quickaddBar">
+      <span class="qa-icon" aria-hidden="true">✦</span>
+      <input id="quickAdd" placeholder="快速录入：明天下午3点评审 !! @工作 #重要 · 回车添加" autocomplete="off" spellcheck="false">
+      <div class="qa-preview" id="qaPreview" hidden></div>
+    </div>
+
+    <div class="search-results" id="searchResults" hidden></div>
+
+    <section class="content" id="content" tabindex="-1"></section>
+  </main>
+</div>
+
+<div class="drawer" id="drawer" hidden>
+  <div class="drawer-scrim" data-close></div>
+  <div class="drawer-panel" role="dialog" aria-modal="true" aria-label="任务详情" id="drawerPanel"></div>
+</div>
+
+<div class="palette" id="palette" hidden>
+  <div class="palette-box">
+    <input id="paletteInput" placeholder="输入命令，或搜索任务与笔记…" autocomplete="off" spellcheck="false">
+    <ul id="paletteList" role="listbox"></ul>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script src="/js/icons.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/util.js"></script>
+<script src="/js/store.js"></script>
+<script src="/js/markdown.js"></script>
+<script src="/js/ui-tasks.js"></script>
+<script src="/js/ui-drawer.js"></script>
+<script src="/js/ui-notes.js"></script>
+<script src="/js/ui-dashboard.js"></script>
+<script src="/js/ui-settings.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/app-input.js"></script>
+</body>
+</html>

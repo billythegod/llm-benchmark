@@ -1,0 +1,180 @@
+/* ============================================================
+   案头 · 设计令牌
+   所有颜色、字号、间距、层级都从这里取，视图样式里不要写死色值。
+   ============================================================ */
+:root {
+  color-scheme: light;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "Georgia", "Times New Roman", serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, "JetBrains Mono", Consolas, "Liberation Mono", monospace;
+
+  /* 中性色 */
+  --bg: #f3f4f7;
+  --bg-sidebar: #e9ebf0;
+  --surface: #ffffff;
+  --surface-2: #f6f7f9;
+  --surface-3: #eceef3;
+  --surface-hover: #f2f4f7;
+  --text: #1c2029;
+  --text-2: #5b6372;
+  --text-3: #8c94a3;
+  --border: rgba(28, 32, 41, 0.08);
+  --border-strong: rgba(28, 32, 41, 0.16);
+
+  /* 强调色（随 data-accent 切换） */
+  --accent: #4a6ee0;
+  --on-accent: #ffffff;
+  --accent-text: var(--accent);
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
+  --accent-soft-hover: color-mix(in srgb, var(--accent) 17%, transparent);
+  --accent-ring: color-mix(in srgb, var(--accent) 32%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 45%, transparent);
+
+  /* 语义色 */
+  --danger: #dd4f4f;
+  --danger-soft: color-mix(in srgb, var(--danger) 12%, transparent);
+  --warning: #dd8a00;
+  --warning-soft: color-mix(in srgb, var(--warning) 14%, transparent);
+  --success: #279c66;
+  --success-soft: color-mix(in srgb, var(--success) 13%, transparent);
+  --info: #3b82f6;
+  --info-soft: color-mix(in srgb, var(--info) 12%, transparent);
+
+  /* 主按钮 hover 时强调色往哪个方向调 */
+  --accent-hover-mix: black;
+
+  /* 阴影 */
+  --shadow-sm: 0 1px 2px rgba(20, 24, 35, 0.05);
+  --shadow-md: 0 1px 2px rgba(20, 24, 35, 0.04), 0 8px 24px rgba(20, 24, 35, 0.08);
+  --shadow-lg: 0 2px 8px rgba(20, 24, 35, 0.08), 0 20px 56px rgba(20, 24, 35, 0.18);
+  --shadow-accent: 0 1px 2px color-mix(in srgb, var(--accent) 40%, transparent),
+    0 6px 16px color-mix(in srgb, var(--accent) 26%, transparent);
+
+  --scrollbar-thumb: rgba(28, 32, 41, 0.18);
+  --tooltip-bg: #1c2029;
+  --tooltip-fg: #f3f4f7;
+  --overlay: rgba(24, 28, 38, 0.32);
+
+  /* 圆角 */
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  /* 布局 */
+  --sidebar-w: 244px;
+  --sidebar-w-collapsed: 68px;
+  --drawer-w: 440px;
+  --content-max: 1200px;
+
+  /* 动效 */
+  --dur: 160ms;
+  --dur-fast: 100ms;
+  --dur-slow: 260ms;
+  --ease: cubic-bezier(0.2, 0.75, 0.25, 1);
+
+  /* 层级：数值越大越靠前 */
+  --z-sidebar: 5;
+  --z-drawer: 600;
+  --z-focus: 700;
+  --z-dialog: 800;
+  --z-palette: 900;
+  --z-popover: 1000;
+  --z-toast: 1200;
+
+  /* 项目调色板 */
+  --pc-blue: #3b82f6;
+  --pc-indigo: #6366f1;
+  --pc-purple: #a855f7;
+  --pc-pink: #ec4899;
+  --pc-red: #ef4444;
+  --pc-orange: #f97316;
+  --pc-amber: #d9970c;
+  --pc-green: #22c55e;
+  --pc-teal: #14b8a6;
+  --pc-slate: #64748b;
+
+  /* 页面底色上的一点柔和渐变，让画面不至于太"平" */
+  --bg-glow: radial-gradient(1100px 520px at 16% -10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 62%);
+}
+
+/* ---------- 强调色预设 ---------- */
+[data-accent="indigo"] { --accent: #4a6ee0; }
+[data-accent="green"] { --accent: #1f9668; }
+[data-accent="orange"] { --accent: #e2662a; }
+[data-accent="purple"] { --accent: #8657e8; }
+[data-accent="rose"] { --accent: #db4a78; }
+[data-accent="graphite"] { --accent: #3d4655; }
+
+/* ---------- 深色主题 ---------- */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #101216;
+  --bg-sidebar: #151820;
+  --surface: #1a1e26;
+  --surface-2: #1e232c;
+  --surface-3: #262c37;
+  --surface-hover: #20252e;
+  --text: #e7e9ee;
+  --text-2: #a4abb7;
+  --text-3: #717a88;
+  --border: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.14);
+
+  --on-accent: #0f1217;
+  --accent-soft: color-mix(in srgb, var(--accent) 17%, transparent);
+  --accent-soft-hover: color-mix(in srgb, var(--accent) 25%, transparent);
+  --accent-ring: color-mix(in srgb, var(--accent) 36%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 50%, transparent);
+
+  --danger: #ff6f6f;
+  --warning: #ffb224;
+  --success: #3ecf8e;
+  --info: #60a5fa;
+
+  --accent-hover-mix: white;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 2px 8px rgba(0, 0, 0, 0.35), 0 24px 64px rgba(0, 0, 0, 0.6);
+  --shadow-accent: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px color-mix(in srgb, var(--accent) 24%, transparent);
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.16);
+  --tooltip-bg: #e7e9ee;
+  --tooltip-fg: #101216;
+  --overlay: rgba(0, 0, 0, 0.52);
+
+  --pc-blue: color-mix(in srgb, #3b82f6, white 20%);
+  --pc-indigo: color-mix(in srgb, #818cf8, white 4%);
+  --pc-purple: color-mix(in srgb, #a855f7, white 22%);
+  --pc-pink: color-mix(in srgb, #ec4899, white 20%);
+  --pc-red: color-mix(in srgb, #ef4444, white 22%);
+  --pc-orange: color-mix(in srgb, #f97316, white 18%);
+  --pc-amber: color-mix(in srgb, #f5b413, white 6%);
+  --pc-green: color-mix(in srgb, #22c55e, white 16%);
+  --pc-teal: color-mix(in srgb, #14b8a6, white 16%);
+  --pc-slate: color-mix(in srgb, #94a3b8, white 4%);
+
+  --bg-glow: radial-gradient(1100px 520px at 16% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%);
+}
+
+[data-theme="dark"][data-accent="indigo"] { --accent: #93a7ff; }
+[data-theme="dark"][data-accent="green"] { --accent: #4fd1a1; }
+[data-theme="dark"][data-accent="orange"] { --accent: #ff9d64; }
+[data-theme="dark"][data-accent="purple"] { --accent: #bda4ff; }
+[data-theme="dark"][data-accent="rose"] { --accent: #ff8bb1; }
+[data-theme="dark"][data-accent="graphite"] { --accent: #c9cfda; }
+
+/* 侧栏收起时的宽度，由 app 在 html 上打标记 */
+html.sidebar-collapsed { --sidebar-w-current: var(--sidebar-w-collapsed); }
+html:not(.sidebar-collapsed) { --sidebar-w-current: var(--sidebar-w); }
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur: 0.01ms;
+    --dur-fast: 0.01ms;
+    --dur-slow: 0.01ms;
+  }
+}

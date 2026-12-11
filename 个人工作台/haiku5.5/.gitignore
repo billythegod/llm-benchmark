@@ -1,0 +1,8 @@
+# Local data: the database, its WAL files and the automatic backups. Never commit these.
+data/
+.test-data/
+
+# Dependencies are not used, but keep the usual entries in case they are added later.
+node_modules/
+
+.DS_Store

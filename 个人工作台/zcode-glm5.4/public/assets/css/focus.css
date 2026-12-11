@@ -1,0 +1,298 @@
+/* ============================================================
+   案头 · 专注计时
+   「今日」页右栏的小卡片、右下角迷你计时条、全屏专注
+   ============================================================ */
+
+/* ---------- 小卡片 ---------- */
+.focus-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 14px 16px 16px;
+}
+
+.focus-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.focus-card-head > .icon {
+  color: var(--accent-text);
+}
+
+.focus-card-head .btn {
+  margin-left: auto;
+  color: var(--text-3);
+}
+
+.focus-ring {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  margin: 2px auto 0;
+  display: grid;
+  place-items: center;
+}
+
+.focus-ring > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.focus-time {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+
+/* 当前任务 */
+.focus-task {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.focus-task:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.focus-task > .icon:first-child {
+  color: var(--accent-text);
+}
+
+.focus-task > .icon:last-child {
+  color: var(--text-3);
+  width: 13px;
+  height: 13px;
+}
+
+.focus-task.is-placeholder {
+  color: var(--text-3);
+  font-weight: 400;
+}
+
+.focus-task.is-placeholder > .icon:first-child {
+  color: var(--text-3);
+}
+
+/* 轮次圆点 */
+.focus-dots {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+}
+
+.focus-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  transition: background var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+
+.focus-dot.done,
+.focus-dot.now {
+  background: var(--accent);
+}
+
+.focus-dot.now {
+  transform: scale(1.35);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* 控制按钮 */
+.focus-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.btn.focus-play {
+  min-width: 112px;
+  height: 36px;
+  border-radius: 999px;
+}
+
+.btn.focus-play.btn-lg {
+  height: 56px;
+  min-width: 168px;
+  font-size: 17px;
+  gap: 9px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), var(--shadow-accent);
+}
+
+.focus-controls .btn-icon:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- 右下角迷你计时条 ---------- */
+.focus-pill {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: calc(var(--z-drawer) - 1);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px 0 12px;
+  border-radius: 999px;
+  background: var(--tooltip-bg);
+  color: var(--tooltip-fg);
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+  animation: rise-in var(--dur-slow) var(--ease);
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.focus-pill:hover {
+  transform: translateY(-2px);
+}
+
+.focus-pill[data-status="paused"] {
+  opacity: 0.82;
+}
+
+.focus-pill-time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 全屏专注 ---------- */
+.focus-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-focus);
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  background-image: var(--bg-glow), radial-gradient(700px 420px at 50% 46%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%);
+  animation: fade-in var(--dur-slow) var(--ease);
+}
+
+.focus-overlay.is-leaving {
+  animation: fade-out var(--dur) var(--ease) forwards;
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.focus-exit {
+  position: absolute;
+  top: 20px;
+  left: 22px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px 0 10px;
+  border-radius: 8px;
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.focus-exit:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.focus-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 24px;
+}
+
+.focus-overlay-ring-wrap {
+  position: relative;
+  width: 320px;
+  height: 320px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 4px;
+}
+
+.focus-overlay-ring-wrap > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.focus-overlay-time {
+  font-size: 76px;
+  font-weight: 200;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--text);
+}
+
+.focus-overlay-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-3);
+  letter-spacing: 0.04em;
+}
+
+/* 休息时换成绿色 */
+.focus-overlay[data-mode="break"] .focus-overlay-ring circle:last-child,
+.focus-card[data-mode="break"] .focus-ring circle:last-child {
+  stroke: var(--success);
+}
+
+.focus-overlay[data-mode="break"] .focus-overlay-label {
+  color: var(--success);
+}
+
+.focus-overlay .focus-task {
+  width: 320px;
+  justify-content: center;
+}
+
+.focus-overlay .focus-task > span {
+  flex: 0 1 auto;
+  text-align: center;
+}
+
+@media (max-width: 520px) {
+  .focus-overlay-ring-wrap {
+    width: 250px;
+    height: 250px;
+  }
+
+  .focus-overlay-time {
+    font-size: 58px;
+  }
+
+  .focus-overlay .focus-task {
+    width: 100%;
+  }
+}

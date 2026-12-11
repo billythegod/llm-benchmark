@@ -1,0 +1,14 @@
+# 你的数据：只留在本机，不要提交到任何仓库
+data/
+
+# 依赖与缓存（只用于开发联调，应用本身零依赖）
+node_modules/
+.cache/
+npm-debug.log*
+
+# 测试产生的临时数据和截图
+tests/.tmp/
+tests/.shots/
+
+# 系统文件
+.DS_Store

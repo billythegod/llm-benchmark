@@ -1,0 +1,13 @@
+{
+  "name": "antou-workbench",
+  "version": "1.0.0",
+  "private": true,
+  "description": "案头 — 运行在本机的个人工作台：任务、今日待办与笔记，数据持久保存在本机。",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

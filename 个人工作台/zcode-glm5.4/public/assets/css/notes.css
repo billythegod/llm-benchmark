@@ -1,0 +1,610 @@
+/* ============================================================
+   案头 · 笔记
+   左栏（笔记本、标签）/ 中栏（笔记列表）/ 右栏（Markdown 编辑器）
+   ============================================================ */
+.notes-page {
+  overflow: hidden;
+  display: flex;
+}
+
+.notes-layout {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  height: 100%;
+}
+
+/* ---------- 左栏 ---------- */
+.notes-nav {
+  flex: none;
+  width: 216px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 10px 10px;
+  background: var(--surface-2);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+
+.notes-nav-section {
+  margin-top: 16px;
+}
+
+.notes-nav-section .sidebar-label {
+  padding-left: 10px;
+  padding-right: 4px;
+}
+
+.notes-nav-book-icon {
+  flex: none;
+  width: 18px;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.notes-nav-book-icon.is-dot::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.65;
+}
+
+.notes-nav-book .nav-label {
+  flex: 1;
+}
+
+.notes-nav-book .badge {
+  margin-left: auto;
+}
+
+.notes-nav-more {
+  flex: none;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.notes-nav-book:hover .notes-nav-more {
+  opacity: 1;
+}
+
+.notes-nav-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  padding: 2px 6px;
+}
+
+.notes-nav-tags .sidebar-tag.on {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.notes-nav-foot {
+  margin-top: auto;
+  padding: 14px 10px 4px;
+}
+
+/* ---------- 中栏：笔记列表 ---------- */
+.notes-list-pane {
+  flex: none;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+
+.notes-list-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.notes-list-head .search .input {
+  height: 32px;
+}
+
+.notes-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.note-item {
+  position: relative;
+  display: block;
+  padding: 9px 10px 8px 12px;
+  border-radius: var(--radius);
+  color: var(--text);
+  transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.note-item + .note-item {
+  box-shadow: inset 0 1px 0 var(--border);
+}
+
+.note-item:hover {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  text-decoration: none;
+}
+
+.note-item.on {
+  background: var(--surface);
+  box-shadow: var(--shadow-sm), 0 0 0 1px var(--border);
+}
+
+.note-item.on::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.note-item-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-item-title.is-untitled {
+  color: var(--text-3);
+  font-weight: 500;
+}
+
+.note-item-excerpt {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.note-item-pin {
+  display: inline-flex;
+  color: var(--accent-text);
+}
+
+.note-item-book {
+  max-width: 96px;
+}
+
+/* 窄屏才出现的两个按钮：列表栏里的「笔记本与标签」、编辑器里的「返回」 */
+.notes-list-head .notes-nav-toggle,
+.notes-editor-head .notes-back {
+  display: none;
+}
+
+.notes-editor-head .notes-back {
+  margin-right: 2px;
+}
+
+/* ---------- 右栏：编辑器 ---------- */
+.notes-editor-pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  background: var(--surface);
+}
+
+.notes-editor {
+  flex: 1;
+  min-width: 0;
+  display: none;
+  flex-direction: column;
+}
+
+.notes-editor-pane.has-note .notes-editor {
+  display: flex;
+}
+
+.notes-editor-pane.has-note .notes-blank {
+  display: none;
+}
+
+.notes-editor-head {
+  flex: none;
+  padding: 8px 12px 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.notes-editor-head-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.note-meta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 210px;
+  height: 28px;
+  padding: 0 8px;
+  margin-left: auto;
+  border-radius: 6px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.note-meta-btn:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.note-meta-btn > .icon:first-child,
+.note-meta-btn > .icon:last-child {
+  flex: none;
+  color: var(--text-3);
+}
+
+/* 格式工具条 */
+.notes-tools {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding-bottom: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.notes-tools::-webkit-scrollbar {
+  display: none;
+}
+
+.notes-tool {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--text-2);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.notes-tool:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.notes-tool-text {
+  font-family: var(--font-serif);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.notes-tool-sep {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 5px;
+  background: var(--border-strong);
+}
+
+/* 标题、标签、正文 */
+.notes-editor-paper {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 22px;
+}
+
+.note-title {
+  display: block;
+  width: 100%;
+  padding: 0 clamp(28px, 5%, 72px) 6px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 26px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.note-title::placeholder {
+  color: var(--text-3);
+}
+
+.note-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px clamp(28px, 5%, 72px) 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.note-tags .tag-input {
+  flex: 0 1 130px;
+  height: 24px;
+}
+
+.note-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+}
+
+.note-textarea {
+  display: none;
+  min-width: 0;
+  height: 100%;
+  padding: 20px clamp(28px, 5%, 72px) 160px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  overflow-y: auto;
+  caret-color: var(--accent);
+}
+
+.note-textarea::placeholder {
+  color: var(--text-3);
+}
+
+.note-preview {
+  display: none;
+  min-width: 0;
+  padding: 20px clamp(28px, 5%, 72px) 160px;
+  overflow-y: auto;
+  border-left: 1px solid var(--border);
+}
+
+.note-preview.is-empty::before {
+  content: "开始输入后，这里会实时显示排版效果";
+  font-size: 14px;
+  color: var(--text-3);
+}
+
+/* 三种显示方式 */
+.notes-editor[data-view="edit"] .note-textarea,
+.notes-editor[data-view="read"] .note-preview {
+  display: block;
+  flex: 1 1 auto;
+}
+
+.notes-editor[data-view="read"] .note-preview {
+  border-left: 0;
+}
+
+.notes-editor[data-view="split"] .note-textarea {
+  display: block;
+  flex: 0 0 var(--split, 50%);
+}
+
+.notes-editor[data-view="split"] .note-preview {
+  display: block;
+  flex: 1 1 0;
+}
+
+.notes-editor[data-view="split"] .note-split-bar {
+  display: block;
+}
+
+.note-split-bar {
+  display: none;
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 7px;
+  margin: 0 -3px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.note-split-bar::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--border);
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.note-split-bar:hover::before {
+  background: var(--accent-border);
+}
+
+/* 底部状态条 */
+.notes-editor-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.note-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.note-save-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.note-save[data-state="typing"] .note-save-dot {
+  background: var(--text-3);
+}
+
+.note-save[data-state="saving"] .note-save-dot {
+  background: var(--warning);
+  animation: pulse-soft 1s ease-in-out infinite;
+}
+
+.note-save[data-state="error"],
+.note-save[data-state="error"] .note-save-dot {
+  color: var(--danger);
+  background-color: transparent;
+}
+
+.note-save[data-state="error"] .note-save-dot {
+  background: var(--danger);
+}
+
+.notes-foot-sep {
+  color: var(--border-strong);
+}
+
+/* 大纲菜单按层级缩进 */
+.menu-item-outline {
+  color: var(--text-2);
+}
+
+/* ---------- 没有选中笔记时的引导 ---------- */
+.notes-blank {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  text-align: center;
+}
+
+.notes-blank-mark {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.notes-blank-title {
+  margin-top: 16px;
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.notes-blank-text {
+  margin-top: 4px;
+  font-size: 13.5px;
+  color: var(--text-3);
+}
+
+.notes-templates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(150px, 196px));
+  gap: 12px;
+  margin-top: 26px;
+}
+
+.note-template {
+  padding: 14px;
+  text-align: left;
+  color: var(--text);
+  font: inherit;
+}
+
+.note-template-icon {
+  margin-bottom: 10px;
+  color: var(--accent-text);
+}
+
+.note-template-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.note-template-text {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+/* ---------- 窄屏 ---------- */
+@media (max-width: 1180px) {
+  .notes-nav {
+    display: none;
+  }
+
+  .notes-list-head .notes-nav-toggle {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 860px) {
+  .notes-layout:not(.has-note) .notes-editor-pane {
+    display: none;
+  }
+
+  .notes-layout.has-note .notes-list-pane {
+    display: none;
+  }
+
+  .notes-editor-head .notes-back {
+    display: inline-flex;
+  }
+
+  /* 太窄了放不下两栏：「分栏」自动只留编辑框 */
+  .notes-editor[data-view="split"] .note-textarea {
+    display: block;
+    flex: 1 1 auto;
+  }
+
+  .notes-editor[data-view="split"] .note-preview,
+  .notes-editor[data-view="split"] .note-split-bar {
+    display: none;
+  }
+
+  .notes-templates {
+    grid-template-columns: 1fr;
+  }
+}

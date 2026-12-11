@@ -1,0 +1,222 @@
+/* ============================================================
+   案头 · 命令面板
+   ============================================================ */
+
+/* 挂载点 #palette-root 自己不接收鼠标事件，遮罩要显式打开 */
+.palette-backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 16vh 20px 20px;
+  pointer-events: auto;
+  background: var(--overlay);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  animation: fade-in var(--dur) var(--ease);
+}
+
+.palette-backdrop.is-leaving {
+  pointer-events: none;
+  animation: palette-fade-out var(--dur) var(--ease) forwards;
+}
+
+@keyframes palette-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  width: 620px;
+  max-width: 100%;
+  max-height: calc(84vh - 20px);
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  animation: pop-in var(--dur-slow) var(--ease);
+}
+
+.palette-backdrop.is-leaving .palette {
+  animation: palette-pop-out var(--dur) var(--ease) forwards;
+}
+
+@keyframes palette-pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98) translateY(-4px);
+  }
+}
+
+/* ---------- 输入 ---------- */
+.palette-search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.palette-search > .icon {
+  color: var(--text-3);
+}
+
+.palette-field {
+  flex: 1;
+  min-width: 0;
+  height: 54px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 15.5px;
+  color: var(--text);
+  caret-color: var(--accent);
+}
+
+.palette-field::placeholder {
+  color: var(--text-3);
+}
+
+/* ---------- 结果 ---------- */
+.palette-results {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 52vh;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.palette-group + .palette-group {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.palette-group-title {
+  padding: 7px 10px 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+}
+
+.palette-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.palette-item-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  color: var(--text-3);
+  transition: color var(--dur-fast) var(--ease);
+}
+
+.palette-item-icon .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.palette-item-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.palette-item-title {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-item-title.muted {
+  color: var(--text-3);
+}
+
+.palette-item-meta {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 命中的字：强调色加粗，不铺底色 */
+.palette-item-title mark {
+  background: transparent;
+  color: var(--accent-text);
+  font-weight: 650;
+}
+
+.palette-item-kbd {
+  flex: none;
+  opacity: 0.7;
+}
+
+.palette-item.on {
+  background: var(--accent-soft);
+}
+
+.palette-item.on .palette-item-icon {
+  color: var(--accent-text);
+}
+
+.palette-empty {
+  padding: 34px 16px;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--text-3);
+}
+
+/* ---------- 底部键位提示 ---------- */
+.palette-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.palette-foot-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+}
+
+.palette-foot-item + .palette-foot-item {
+  border-left: 1px solid var(--border);
+}
+
+.palette-foot .kbd {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  font-size: 11px;
+}
+
+@media (max-width: 680px) {
+  .palette-backdrop {
+    padding: 8vh 12px 12px;
+  }
+}

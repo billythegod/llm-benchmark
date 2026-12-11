@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>工作台 · 个人工作区</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script>
+  // 在渲染前应用缓存的主题，避免闪烁
+  try {
+    var t = localStorage.getItem('wb-theme-cache') || 'auto';
+    var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  } catch (e) {}
+</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 图标库 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
+  <symbol id="i-kanban" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="5" height="16" rx="1.2"/><rect x="10" y="4" width="5" height="11" rx="1.2"/><rect x="17" y="4" width="5" height="7" rx="1.2"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.3L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></symbol>
+</svg>
+
+<div class="app">
+  <!-- 侧边栏 -->
+  <aside class="sidebar" aria-label="主导航">
+    <div class="brand">
+      <span class="brand-mark"><svg class="ic"><use href="#i-grid"/></svg></span>
+      <span class="brand-text"><strong>工作台</strong><small>PERSONAL DESK</small></span>
+    </div>
+
+    <nav class="nav" id="mainNav" aria-label="视图导航">
+      <button type="button" class="nav-item" data-view="overview"><svg class="ic"><use href="#i-home"/></svg><span>概览</span></button>
+      <button type="button" class="nav-item" data-view="tasks"><svg class="ic"><use href="#i-kanban"/></svg><span>任务板</span><span class="nav-badge" id="badgeTasks" hidden>0</span></button>
+      <button type="button" class="nav-item" data-view="today"><svg class="ic"><use href="#i-cal"/></svg><span>今日</span><span class="nav-badge warn" id="badgeToday" hidden>0</span></button>
+      <button type="button" class="nav-item" data-view="notes"><svg class="ic"><use href="#i-note"/></svg><span>笔记</span></button>
+      <button type="button" class="nav-item" data-view="focus"><svg class="ic"><use href="#i-timer"/></svg><span>专注</span></button>
+    </nav>
+
+    <div class="side-foot">
+      <div class="save-state" id="saveState" role="status"><span class="dot dot-ok"></span><span id="saveStateText">已保存到本机</span></div>
+      <div class="side-actions">
+        <button type="button" class="side-btn" id="exportBtn"><svg class="ic"><use href="#i-download"/></svg>导出备份</button>
+        <button type="button" class="side-btn" id="importBtn"><svg class="ic"><use href="#i-upload"/></svg>导入备份</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+      <label class="theme-row">外观
+        <select id="themeSelect" aria-label="外观主题">
+          <option value="auto">跟随系统</option>
+          <option value="light">浅色</option>
+          <option value="dark">深色</option>
+        </select>
+      </label>
+      <button type="button" class="side-btn danger-ghost" id="resetBtn">清空全部数据…</button>
+    </div>
+  </aside>
+
+  <!-- 主区 -->
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-titles">
+        <h1 id="viewTitle">概览</h1>
+        <p id="viewSub"></p>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="search-trigger" id="openPalette" aria-label="搜索（快捷键 Command 加 K）">
+          <svg class="ic"><use href="#i-search"/></svg><span>搜索任务、笔记…</span><kbd>⌘K</kbd>
+        </button>
+        <button type="button" class="btn btn-primary" id="quickNewBtn"><svg class="ic"><use href="#i-plus"/></svg><span id="quickNewLabel">新建任务</span></button>
+      </div>
+    </header>
+
+    <!-- 概览 -->
+    <section class="view" id="view-overview">
+      <div class="greet-row">
+        <h2 class="greet"><span id="greetWord">你好</span><input id="nameInput" class="name-input" type="text" placeholder="你的名字" aria-label="你的名字" autocomplete="off"></h2>
+        <p class="greet-sub" id="greetSub"></p>
+      </div>
+      <div class="week-strip" id="weekStrip" role="group" aria-label="本周日历"></div>
+      <div class="stats-row" id="statsRow"></div>
+
+      <div class="dash-grid">
+        <div class="panel span-2">
+          <div class="panel-head"><h3>今日聚焦</h3><button type="button" class="link-btn" data-goto="today">查看今日清单 →</button></div>
+          <div id="focusList"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>最近完成（近 7 天）</h3></div>
+          <div id="weekChart"></div>
+        </div>
+        <div class="panel span-2">
+          <div class="panel-head"><h3>快速记录</h3><span class="muted small">记到今日清单</span></div>
+          <form class="quick-add" id="quickAddForm">
+            <input id="quickAddInput" type="text" placeholder="写下接下来要做的一件小事，按回车加入今日清单…" aria-label="快速记录到今日清单" autocomplete="off">
+            <button type="submit" class="btn btn-primary">加入</button>
+          </form>
+          <div id="todayMiniList"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>最近笔记</h3><button type="button" class="link-btn" data-goto="notes">全部笔记 →</button></div>
+          <div id="recentNotes"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 任务板 -->
+    <section class="view" id="view-tasks" hidden>
+      <div class="toolbar">
+        <div class="toolbar-search">
+          <svg class="ic"><use href="#i-search"/></svg>
+          <input id="taskSearch" type="search" placeholder="搜索任务标题、描述或标签…" aria-label="搜索任务">
+        </div>
+        <select id="projectFilter" aria-label="按项目筛选"></select>
+        <select id="priorityFilter" aria-label="按优先级筛选">
+          <option value="all">全部优先级</option>
+          <option value="high">🔴 高优先</option>
+          <option value="med">🟡 中优先</option>
+          <option value="low">🔵 低优先</option>
+        </select>
+        <label class="check-chip"><input type="checkbox" id="hideDone">隐藏已完成</label>
+        <div class="segmented" role="group" aria-label="视图切换">
+          <button type="button" data-taskview="board" class="seg on">看板</button>
+          <button type="button" data-taskview="list" class="seg">列表</button>
+        </div>
+      </div>
+      <div id="projectChips" class="chips"></div>
+      <div id="taskBoard" class="board"></div>
+      <div id="taskListWrap" hidden></div>
+    </section>
+
+    <!-- 今日 -->
+    <section class="view" id="view-today" hidden>
+      <div class="day-nav">
+        <button type="button" class="icon-btn" id="dayPrev" aria-label="前一天"><svg class="ic"><use href="#i-left"/></svg></button>
+        <div class="day-title">
+          <h2 id="dayTitle">今天</h2>
+          <p id="daySub" class="muted"></p>
+        </div>
+        <button type="button" class="icon-btn" id="dayNext" aria-label="后一天"><svg class="ic"><use href="#i-right"/></svg></button>
+        <input type="date" id="dayPicker" aria-label="选择日期">
+        <button type="button" class="btn btn-ghost" id="dayTodayBtn">回到今天</button>
+      </div>
+
+      <div class="today-grid">
+        <div class="panel">
+          <div class="panel-head"><h3>今日清单</h3><span class="progress-text" id="dayProgressText"></span></div>
+          <div class="progress"><span id="dayProgressBar"></span></div>
+          <form class="inline-add" id="dailyAddForm">
+            <input id="dailyAddInput" type="text" placeholder="添加一项…" aria-label="添加今日待办" autocomplete="off">
+            <input id="dailyAddTime" type="time" aria-label="时间（可选）">
+            <button type="submit" class="btn btn-primary">添加</button>
+          </form>
+          <div id="dailyList"></div>
+
+          <h4 class="sub-title">每日例行</h4>
+          <div id="routineList"></div>
+          <form class="inline-add small-add" id="routineAddForm">
+            <input id="routineAddInput" type="text" placeholder="新例行事项，如：晨间阅读 10 分钟" aria-label="新例行事项">
+            <input id="routineAddTime" type="time" aria-label="例行时间">
+            <button type="submit" class="btn btn-ghost">添加例行</button>
+          </form>
+        </div>
+
+        <div class="right-col">
+          <div class="panel">
+            <div class="panel-head"><h3>当天到期的工作任务</h3><button type="button" class="link-btn" data-goto="tasks">去任务板 →</button></div>
+            <div id="todayTasks"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>当日记录</h3><span class="muted small">自动保存</span></div>
+            <textarea id="dayNote" class="day-note" rows="6" placeholder="记下今天的进展、想法或碎碎念…"></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 笔记 -->
+    <section class="view" id="view-notes" hidden>
+      <div class="notes-layout">
+        <div class="notes-list-col panel">
+          <div class="toolbar-search compact">
+            <svg class="ic"><use href="#i-search"/></svg>
+            <input id="noteSearch" type="search" placeholder="搜索笔记…" aria-label="搜索笔记">
+          </div>
+          <div id="noteTagChips" class="chips"></div>
+          <div id="notesList" class="notes-list"></div>
+        </div>
+        <div class="note-editor panel" id="noteEditor">
+          <div class="note-editor-empty" id="noteEmpty">
+            <svg class="ic big"><use href="#i-note"/></svg>
+            <p>从左侧选择一篇笔记，或新建一篇。</p>
+            <button type="button" class="btn btn-primary" id="emptyNewNote"><svg class="ic"><use href="#i-plus"/></svg>新建笔记</button>
+          </div>
+          <div id="noteEditorBody" hidden>
+            <div class="note-actions">
+              <button type="button" class="icon-btn" id="pinNoteBtn" title="置顶" aria-label="置顶笔记"><svg class="ic"><use href="#i-pin"/></svg></button>
+              <button type="button" class="icon-btn" id="dupNoteBtn" title="复制一份" aria-label="复制笔记"><svg class="ic"><use href="#i-copy"/></svg></button>
+              <div class="segmented" role="group" aria-label="编辑或预览">
+                <button type="button" class="seg on" id="noteEditSeg">编辑</button>
+                <button type="button" class="seg" id="notePreviewSeg"><svg class="ic tiny"><use href="#i-eye"/></svg>预览</button>
+              </div>
+              <span class="spacer"></span>
+              <span class="muted small" id="noteMeta"></span>
+              <button type="button" class="icon-btn danger" id="deleteNoteBtn" title="删除笔记" aria-label="删除笔记"><svg class="ic"><use href="#i-trash"/></svg></button>
+            </div>
+            <input id="noteTitle" type="text" class="note-title" placeholder="笔记标题" aria-label="笔记标题" autocomplete="off">
+            <input id="noteTags" type="text" class="note-tags" placeholder="标签，用逗号分隔，如：工作, 阅读" aria-label="笔记标签" autocomplete="off">
+            <textarea id="noteContent" class="note-content" placeholder="写点什么… 支持 Markdown：# 标题、- 列表、**加粗**、- [ ] 待办" aria-label="笔记内容"></textarea>
+            <article id="notePreview" class="md" hidden></article>
+            <p class="muted small" id="noteWordCount"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 专注 -->
+    <section class="view" id="view-focus" hidden>
+      <div class="focus-grid">
+        <div class="panel focus-panel">
+          <div class="timer-wrap">
+            <svg class="timer-ring" viewBox="0 0 200 200" aria-hidden="true">
+              <circle class="ring-bg" cx="100" cy="100" r="88"/>
+              <circle class="ring-prog" id="ringProg" cx="100" cy="100" r="88"/>
+            </svg>
+            <div class="timer-center">
+              <div class="timer-time" id="timerTime" role="timer" aria-label="计时器">25:00</div>
+              <div class="timer-state" id="timerState">准备好了就开始</div>
+            </div>
+          </div>
+          <div class="preset-row" id="presetRow" role="group" aria-label="时长预设">
+            <button type="button" class="preset" data-min="15">15 分钟</button>
+            <button type="button" class="preset on" data-min="25">25 分钟</button>
+            <button type="button" class="preset" data-min="45">45 分钟</button>
+            <button type="button" class="preset" data-min="60">60 分钟</button>
+            <label class="preset custom">自定义 <input id="customMin" type="number" min="1" max="480" value="25" aria-label="自定义分钟数"> 分钟</label>
+          </div>
+          <label class="field-row"><span>关联任务</span><select id="timerTask"></select></label>
+          <div class="timer-controls">
+            <button type="button" class="btn btn-primary btn-lg" id="timerToggle"><svg class="ic"><use href="#i-play"/></svg><span>开始专注</span></button>
+            <button type="button" class="btn btn-ghost btn-lg" id="timerReset"><svg class="ic"><use href="#i-reset"/></svg>重置</button>
+          </div>
+          <p class="muted small center">完成一轮后会自动记入下方统计，并轻响提示。</p>
+        </div>
+        <div class="right-col">
+          <div class="stats-row compact" id="focusStats"></div>
+          <div class="panel">
+            <div class="panel-head"><h3>近 7 天专注分钟数</h3></div>
+            <div id="focusChart"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>专注记录</h3></div>
+            <div id="focusSessions"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 任务编辑 -->
+<dialog id="taskDialog" aria-labelledby="taskDialogTitle">
+  <form id="taskForm" method="dialog">
+    <div class="dlg-head">
+      <h1 id="taskDialogTitle">新建任务</h1>
+      <button type="button" class="icon-btn" id="taskCloseBtn" aria-label="关闭"><svg class="ic"><use href="#i-x"/></svg></button>
+    </div>
+    <label class="f-label">标题<input id="taskTitle" type="text" placeholder="要做成什么事？" required autofocus autocomplete="off"></label>
+    <div class="f-row">
+      <label class="f-label">状态
+        <select id="taskStatus">
+          <option value="todo">待处理</option><option value="doing">进行中</option><option value="done">已完成</option>
+        </select>
+      </label>
+      <label class="f-label">优先级
+        <select id="taskPriority">
+          <option value="high">高</option><option value="med" selected>中</option><option value="low">低</option>
+        </select>
+      </label>
+      <label class="f-label">截止日期<input id="taskDue" type="date"></label>
+    </div>
+    <div class="f-row">
+      <label class="f-label">项目<input id="taskProject" type="text" list="projectList" placeholder="如：工作 / 生活 / 学习" autocomplete="off"></label>
+      <datalist id="projectList"></datalist>
+      <label class="f-label">标签（逗号分隔）<input id="taskTags" type="text" placeholder="如：会议, 重要" autocomplete="off"></label>
+    </div>
+    <label class="f-label">描述<textarea id="taskDesc" rows="3" placeholder="背景、标准或下一步…"></textarea></label>
+    <div class="f-label">子任务
+      <div id="subtaskList"></div>
+      <div class="inline-add small-add">
+        <input id="subtaskInput" type="text" placeholder="添加子任务，按回车" aria-label="添加子任务" autocomplete="off">
+        <button type="button" class="btn btn-ghost" id="subtaskAddBtn">添加</button>
+      </div>
+    </div>
+    <p class="form-error" id="taskFormError" hidden></p>
+    <div class="dlg-foot">
+      <button type="button" class="btn btn-danger-ghost" id="taskDeleteBtn"><svg class="ic"><use href="#i-trash"/></svg>删除任务</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn btn-ghost" id="taskCancelBtn">取消</button>
+      <button type="submit" class="btn btn-primary" id="taskSaveBtn">保存任务</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 搜索面板 -->
+<dialog id="paletteDialog" aria-label="快速搜索">
+  <div class="palette">
+    <div class="toolbar-search">
+      <svg class="ic"><use href="#i-search"/></svg>
+      <input id="paletteInput" type="search" placeholder="搜索任务、笔记、今日待办…" aria-label="搜索" autocomplete="off">
+      <kbd>ESC</kbd>
+    </div>
+    <div id="paletteResults" class="palette-results"></div>
+    <p class="muted small palette-hint">按回车打开第一条结果</p>
+  </div>
+</dialog>
+
+<!-- 确认框 -->
+<dialog id="confirmDialog" aria-labelledby="confirmTitle">
+  <div class="confirm-body">
+    <h1 id="confirmTitle">确认操作？</h1>
+    <p id="confirmMsg" class="muted"></p>
+    <div class="dlg-foot">
+      <button type="button" class="btn btn-ghost" value="cancel" id="confirmCancel" autofocus>取消</button>
+      <button type="button" class="btn btn-danger" value="ok" id="confirmOk">确认</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

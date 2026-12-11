@@ -1,0 +1,12 @@
+{
+  "name": "personal-workbench",
+  "version": "1.0.0",
+  "private": true,
+  "description": "本机运行的个人工作台：任务、今日待办、笔记与专注计时，数据持久保存到 data/db.json",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

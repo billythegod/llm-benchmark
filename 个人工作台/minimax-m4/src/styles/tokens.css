@@ -1,0 +1,132 @@
+/* 设计令牌：颜色、字体、圆角、阴影。所有组件只引用这里的变量，浅色/深色主题各定义一次。 */
+
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Noto Sans CJK SC', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'SF Mono', ui-monospace, 'JetBrains Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --radius-xs: 5px;
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-full: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --sidebar-width: 248px;
+  --sidebar-collapsed: 64px;
+  --topbar-height: 54px;
+  --drawer-width: 468px;
+
+  --bg-app: #f4f5f8;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f7f8fa;
+  --bg-muted: #eef0f4;
+  --bg-hover: #f1f3f6;
+  --bg-active: #e8ebf0;
+  --bg-overlay: rgba(15, 23, 42, 0.36);
+
+  --border: #e3e6eb;
+  --border-strong: #cdd2da;
+
+  --text: #151922;
+  --text-secondary: #4a5362;
+  --text-muted: #8791a1;
+  --text-inverse: #ffffff;
+
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-soft: #eef1ff;
+  --accent-border: #c7cdff;
+  --accent-text: #4338ca;
+  --on-accent: #ffffff;
+
+  --success: #16a34a;
+  --success-soft: #e6f6ec;
+  --success-text: #15803d;
+  --warning: #d97706;
+  --warning-soft: #fdf1de;
+  --warning-text: #b45309;
+  --danger: #dc2626;
+  --danger-soft: #fdeaea;
+  --danger-text: #b91c1c;
+  --info: #0284c7;
+  --info-soft: #e4f2fb;
+  --info-text: #0369a1;
+
+  --prio-high: #e5484d;
+  --prio-med: #e8930c;
+  --prio-low: #3b82f6;
+
+  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.08), 0 1px 2px rgba(16, 24, 40, 0.04);
+  --shadow-md: 0 6px 16px rgba(16, 24, 40, 0.08), 0 2px 4px rgba(16, 24, 40, 0.04);
+  --shadow-lg: 0 20px 48px rgba(16, 24, 40, 0.18), 0 4px 12px rgba(16, 24, 40, 0.06);
+  --shadow-pop: 0 10px 30px rgba(16, 24, 40, 0.14), 0 2px 6px rgba(16, 24, 40, 0.06);
+
+  --focus-ring: 0 0 0 3px rgba(79, 70, 229, 0.22);
+  --transition: 140ms cubic-bezier(0.2, 0, 0, 1);
+
+  --toast-bg: #1d212b;
+  --toast-text: #f3f5f8;
+}
+
+[data-theme='dark'] {
+  --bg-app: #0d0f13;
+  --bg-surface: #15171c;
+  --bg-subtle: #1a1d23;
+  --bg-muted: #22262e;
+  --bg-hover: #1e222a;
+  --bg-active: #272c36;
+  --bg-overlay: rgba(0, 0, 0, 0.62);
+
+  --border: #272c36;
+  --border-strong: #3a414e;
+
+  --text: #e6e9ef;
+  --text-secondary: #a5aebb;
+  --text-muted: #6b7585;
+  --text-inverse: #0d0f13;
+
+  --accent: #7c83ff;
+  --accent-hover: #949aff;
+  --accent-soft: rgba(124, 131, 255, 0.15);
+  --accent-border: rgba(124, 131, 255, 0.4);
+  --accent-text: #a9afff;
+  --on-accent: #0d0f13;
+
+  --success: #34d399;
+  --success-soft: rgba(52, 211, 153, 0.14);
+  --success-text: #6ee7b7;
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.13);
+  --warning-text: #fcd34d;
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.14);
+  --danger-text: #fca5a5;
+  --info: #38bdf8;
+  --info-soft: rgba(56, 189, 248, 0.14);
+  --info-text: #7dd3fc;
+
+  --prio-high: #f87171;
+  --prio-med: #fbbf24;
+  --prio-low: #60a5fa;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.65);
+  --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.6);
+
+  --focus-ring: 0 0 0 3px rgba(124, 131, 255, 0.3);
+
+  --toast-bg: #2a2f3a;
+  --toast-text: #f3f5f8;
+}

@@ -1,0 +1,293 @@
+/* ============================================================
+   案头 · 设置
+   ============================================================ */
+
+/* ---------- 卡片 ---------- */
+.settings-card {
+  position: relative;
+  margin-bottom: 16px;
+}
+
+.settings-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 22px;
+  margin-bottom: 12px;
+}
+
+.settings-card-title {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+/* 卡片右上角的「已保存」：保存成功后出现，1.5 秒后淡出（时机由 settings.js 控制） */
+.settings-saved {
+  position: absolute;
+  top: 15px;
+  right: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--success);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-slow) var(--ease);
+}
+
+.settings-saved.is-on {
+  opacity: 1;
+}
+
+.settings-saved .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.settings-section + .settings-section {
+  margin-top: 18px;
+}
+
+.settings-section-label {
+  margin-bottom: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+/* ---------- 一行：左边说明，右边控件 ---------- */
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+}
+
+.settings-row + .settings-row {
+  border-top: 1px solid var(--border);
+}
+
+.settings-row-label {
+  min-width: 0;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.settings-row-control {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- 外观：主题选项卡 ---------- */
+.settings-themes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.settings-theme {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 14px 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.settings-theme > .icon {
+  color: var(--text-3);
+  transition: color var(--dur-fast) var(--ease);
+}
+
+.settings-theme:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+/* 当前项：强调色描边 */
+.settings-theme.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.settings-theme.on > .icon {
+  color: var(--accent-text);
+}
+
+/* ---------- 外观：强调色色块 ---------- */
+.settings-accents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 3px 2px;
+}
+
+.settings-accent {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.settings-accent:hover {
+  transform: scale(1.12);
+}
+
+/* 当前项：外面一圈选中环（先用卡片底色隔开一圈，再画强调色） */
+.settings-accent.on {
+  box-shadow: inset 0 0 0 1px var(--border-strong), 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+  transform: scale(1.06);
+}
+
+/* 六个预设色。tokens.css 里每种主题各有一套强调色，色块没法用 var(--accent) 表示，只能写死 */
+.settings-accent[data-value="indigo"] { --swatch: #4a6ee0; }
+.settings-accent[data-value="green"] { --swatch: #1f9668; }
+.settings-accent[data-value="orange"] { --swatch: #e2662a; }
+.settings-accent[data-value="purple"] { --swatch: #8657e8; }
+.settings-accent[data-value="rose"] { --swatch: #db4a78; }
+.settings-accent[data-value="graphite"] { --swatch: #3d4655; }
+
+/* ---------- 日常待办 ---------- */
+.settings-select {
+  width: auto;
+  min-width: 168px;
+}
+
+/* ---------- 专注计时：数字 ---------- */
+.settings-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 28px;
+}
+
+.settings-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.settings-field-label {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-2);
+}
+
+.settings-field-unit {
+  flex: none;
+  min-width: 2em;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+/* 输入不合法：红框，下面的红字说明原因 */
+.settings-number.is-invalid {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}
+
+/* 出错时显示的红字。平时留出这一行的高度，免得出现时把下面的内容顶开 */
+.settings-error {
+  min-height: 18px;
+  padding-top: 6px;
+  font-size: 12.5px;
+  color: var(--danger);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.settings-error.is-on {
+  opacity: 1;
+}
+
+.settings-switches {
+  border-top: 1px solid var(--border);
+}
+
+/* ---------- 快捷键 ---------- */
+.settings-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.settings-table td {
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+}
+
+.settings-table tr:first-child td {
+  padding-top: 2px;
+  border-top: 0;
+}
+
+.settings-table tr:last-child td {
+  padding-bottom: 2px;
+}
+
+.settings-table td:last-child {
+  width: 38%;
+  text-align: right;
+}
+
+.settings-table .kbd {
+  height: 22px;
+  padding: 0 7px;
+  font-size: 12px;
+}
+
+.settings-note {
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+/* ---------- 数据 ---------- */
+.settings-data-text {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text-2);
+}
+
+.settings-stats {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+@media (max-width: 560px) {
+  .settings-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}

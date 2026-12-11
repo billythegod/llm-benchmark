@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <title>个人工作台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23c9552f'/%3E%3Cpath d='M9 11h14M9 16h14M9 21h8' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">台</div>
+        <div class="brand-text">
+          <strong>工作台</strong>
+          <span id="brandSub">个人空间</span>
+        </div>
+        <span class="brand-sync" id="brandSync" title="数据已保存到本地"></span>
+      </div>
+
+      <nav class="nav" id="nav" aria-label="主导航"></nav>
+
+      <div class="side-block">
+        <div class="side-label">
+          <span>项目</span>
+          <button class="mini-btn" id="addProjectBtn" title="新建项目" aria-label="新建项目">+</button>
+        </div>
+        <div class="side-projects" id="sideProjects"></div>
+      </div>
+
+      <div class="side-foot">
+        <button class="icon-btn" id="themeBtn" title="切换主题" aria-label="切换主题"></button>
+        <button class="icon-btn" id="dataBtn" title="数据管理" aria-label="数据管理"></button>
+        <button class="kbd-hint" id="paletteBtn" title="命令面板">⌘K</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="menuBtn" aria-label="菜单"></button>
+        <div class="crumb" id="crumb"></div>
+        <div class="top-actions">
+          <button class="search-trigger" id="searchTrigger">
+            <span class="search-trigger-text">搜索任务、笔记…</span>
+            <kbd>⌘K</kbd>
+          </button>
+          <button class="btn primary" id="quickAdd"><span class="btn-label">新建</span></button>
+        </div>
+      </header>
+      <div class="scroll" id="scroll">
+        <div class="view" id="view"></div>
+      </div>
+    </main>
+  </div>
+
+  <div id="modalRoot"></div>
+  <div id="paletteRoot"></div>
+  <div id="toastRoot" class="toast-root" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

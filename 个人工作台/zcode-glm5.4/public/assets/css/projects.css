@@ -1,0 +1,739 @@
+/* ============================================================
+   案头 · 看板与项目
+   一、看板          .board-*
+   二、项目总览      .projects-*  .project-card-*
+   三、项目详情      .project-detail-*
+   四、项目对话框    .project-dialog-*
+   ============================================================ */
+
+/* ============================================================
+   一、看板
+   ============================================================ */
+
+/* ---------- 页面骨架：三列撑满剩余高度，各列的列身自己滚动 ---------- */
+.board-page {
+  display: flex;
+  flex-direction: column;
+}
+
+/* .page-inner 是弹性项目，左右 auto 外边距会让它不再撑满，所以要给宽度 */
+.board-page > .page-inner {
+  flex: 1 1 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 28px;
+}
+
+.board-head {
+  flex: none;
+  flex-wrap: wrap;
+}
+
+.board-head .page-actions {
+  flex-wrap: wrap;
+}
+
+/* 一个任务都没有，或者筛不出东西 */
+.board-notice {
+  flex: none;
+  margin-bottom: 4px;
+}
+
+.board-notice .empty {
+  padding: 18px 20px 10px;
+}
+
+/* ---------- 三列 ---------- */
+.board {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: stretch;
+  gap: 14px;
+  min-height: 380px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.board-column {
+  display: flex;
+  flex: 0 0 300px;
+  flex-direction: column;
+  min-height: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+}
+
+/* 视口够宽时三列等分；不够宽时保持固定宽度，整块横向滚动 */
+@media (min-width: 1281px) {
+  .board-column {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+/* 列头：状态圆点 + 名称 + 数量 */
+.board-column-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 5px;
+}
+
+.board-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.board-column[data-status="doing"] .board-dot {
+  background: var(--accent);
+}
+
+.board-column[data-status="done"] .board-dot {
+  background: var(--success);
+}
+
+.board-column-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.board-count {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text-3);
+}
+
+/* 列身：可滚动，也是拖拽的目标区域 */
+.board-list {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 3px 3px 6px;
+  margin: 0 -3px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius);
+  transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.board-list.is-drag-over {
+  box-shadow: inset 0 0 0 1.5px var(--accent-border);
+}
+
+/* 空列的提示；拖着卡片经过时让位给占位元素 */
+.board-empty {
+  flex: none;
+  margin: 2px 0;
+  padding: 26px 10px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-3);
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.board-list.is-drag-over .board-empty {
+  opacity: 0;
+}
+
+/* ---------- 卡片 ---------- */
+.board-card {
+  position: relative;
+  flex: none;
+  padding: 10px 12px 11px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  outline: none;
+  transition: box-shadow var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.board-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.board-card:focus-visible {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+/* 右上角的"⋯"：悬停或键盘聚焦时出现 */
+.board-card-more {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  color: var(--text-3);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.board-card:hover .board-card-more,
+.board-card-more:focus-visible,
+.board-card:focus-within .board-card-more {
+  opacity: 1;
+}
+
+/* 第一行：优先级旗标 + 标题（最多两行） */
+.board-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding-right: 24px;
+}
+
+.board-card-top > .flag {
+  margin-top: 2px;
+}
+
+.board-card-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.board-card.is-done .board-card-title {
+  color: var(--text-3);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--text-3) 70%, transparent);
+}
+
+/* 标签和到期时间同在一行；两样都没有时这一行不占高度 */
+.board-card-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  margin-top: 6px;
+}
+
+.board-card-line:empty {
+  display: none;
+}
+
+.board-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0 0 0 -5px;
+}
+
+.board-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.board-card-meta:empty {
+  display: none;
+}
+
+/* 底行：项目 + 子任务进度 */
+.board-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 7px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.board-card-foot:empty {
+  display: none;
+}
+
+.board-card-project {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.board-card-project .dot {
+  width: 8px;
+  height: 8px;
+}
+
+.board-card-subtasks {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-card-subtasks .icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* ---------- 列底：添加任务 ---------- */
+.board-foot {
+  flex: none;
+  padding-top: 6px;
+}
+
+.board-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.board-add:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text-2);
+}
+
+/* 展开后的快速录入框（结构来自 composer.js） */
+.board-composer .composer {
+  margin-bottom: 0;
+}
+
+.board-composer .composer-row {
+  min-height: 42px;
+  padding: 5px 10px 5px 12px;
+}
+
+.board-composer .composer-input {
+  height: 34px;
+  font-size: 14px;
+}
+
+.board-composer .composer-hint {
+  padding-right: 6px;
+  padding-left: 36px;
+}
+
+/* ============================================================
+   二、项目总览
+   ============================================================ */
+
+/* 每张卡片 260–320px 宽，放得下几张就排几张 */
+.projects-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 320px));
+  gap: 14px;
+}
+
+.projects-empty {
+  padding: 12px 0;
+}
+
+.project-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px;
+  cursor: pointer;
+  outline: none;
+}
+
+.project-card:hover {
+  transform: translateY(-1px);
+}
+
+.project-card:focus-visible {
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow-md), 0 0 0 3px var(--accent-ring);
+}
+
+.project-card-more {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  color: var(--text-3);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.project-card:hover .project-card-more,
+.project-card-more:focus-visible,
+.project-card:focus-within .project-card-more {
+  opacity: 1;
+}
+
+/* 项目图标：一小块项目色的底，上面是 emoji；没填 emoji 时是一枚大一点的色点 */
+.project-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 12px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--project-color) 14%, transparent);
+  font-size: 22px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* 填的不是 emoji（比如两个字）时按文字显示 */
+.project-icon.is-text {
+  display: block;
+  padding: 0 6px;
+  line-height: 40px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--project-color);
+  text-overflow: ellipsis;
+}
+
+.project-card-body {
+  margin-bottom: 16px;
+}
+
+.project-card-name {
+  padding-right: 24px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.project-card-desc {
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.project-card-desc:empty {
+  display: none;
+}
+
+/* 底部的进度条贴着卡片下沿，同一行卡片的高度不同也对得齐 */
+.project-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.project-card-foot .progress {
+  flex: 1;
+  min-width: 0;
+}
+
+.project-card-count {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* ---------- 已归档：默认折叠 ---------- */
+.projects-archived {
+  margin-top: 10px;
+}
+
+.projects-archived-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 8px 0 4px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 600;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.projects-archived-head:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.projects-archived-head > .icon {
+  color: var(--text-3);
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.projects-archived.open .projects-archived-head > .icon {
+  transform: rotate(90deg);
+}
+
+.projects-archived-list {
+  display: none;
+  margin-top: 6px;
+}
+
+.projects-archived.open .projects-archived-list {
+  display: block;
+  animation: rise-in var(--dur) var(--ease);
+}
+
+.projects-archived-row {
+  color: var(--text-2);
+}
+
+.projects-archived-row .dot {
+  width: 8px;
+  height: 8px;
+}
+
+.projects-archived-name {
+  font-size: 14px;
+}
+
+/* ============================================================
+   三、项目详情
+   ============================================================ */
+
+/* 描述框会长高：右侧的操作区跟着标题顶部对齐，不要被推下去 */
+.project-detail-head {
+  align-items: flex-start;
+}
+
+.project-detail-name {
+  color: var(--text);
+}
+
+.project-detail-badge {
+  flex: none;
+}
+
+/* 进度环，中间是百分比 */
+.project-detail-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  margin-right: 2px;
+}
+
+.project-detail-ring > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.project-detail-ring-text {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+/* ---------- 描述：点一下就地编辑 ---------- */
+.project-detail-desc {
+  max-width: 640px;
+  margin-top: 8px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--text-2);
+}
+
+.project-detail-desc-text,
+.project-detail-desc-add {
+  margin-left: -6px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.project-detail-desc-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.project-detail-desc-text:hover {
+  background: var(--surface-hover);
+}
+
+.project-detail-desc-add {
+  color: var(--text-3);
+}
+
+.project-detail-desc-add:hover {
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+
+.project-detail-desc-input {
+  display: none;
+  width: 100%;
+  padding: 6px 9px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  color: var(--text);
+}
+
+.project-detail-desc.is-editing .project-detail-desc-input {
+  display: block;
+}
+
+.project-detail-desc.is-editing .project-detail-desc-text,
+.project-detail-desc.is-editing .project-detail-desc-add,
+.project-detail-desc.has-desc .project-detail-desc-add {
+  display: none;
+}
+
+.project-detail-desc:not(.has-desc) .project-detail-desc-text {
+  display: none;
+}
+
+/* ---------- 筛选与录入 ---------- */
+.project-detail-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+
+.project-detail-total {
+  margin-left: auto;
+  padding-right: 6px;
+}
+
+.project-detail-composer {
+  margin-bottom: 14px;
+}
+
+.project-detail-empty {
+  padding: 12px 0;
+}
+
+.project-detail-missing {
+  padding: 40px 0;
+}
+
+/* ---------- 已完成：默认折叠 ---------- */
+.project-detail-done {
+  margin-top: 12px;
+}
+
+.project-detail-done-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px 0 4px;
+  border-radius: var(--radius-sm);
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.project-detail-done-head:hover {
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+
+.project-detail-done-head > .icon {
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.project-detail-done.open .project-detail-done-head > .icon {
+  transform: rotate(90deg);
+}
+
+.project-detail-done-list {
+  display: none;
+  margin-top: 6px;
+}
+
+.project-detail-done.open .project-detail-done-list {
+  display: block;
+  animation: rise-in var(--dur) var(--ease);
+}
+
+.project-detail-done-list .task-row {
+  opacity: 0.78;
+}
+
+/* ============================================================
+   四、项目对话框
+   ============================================================ */
+
+.project-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* 图标和颜色并排；颜色排成两行五个，给图标输入框留出放得下提示文字的宽度 */
+.project-dialog-pair {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.project-dialog-icon-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.project-dialog-color-field {
+  flex: none;
+}
+
+.project-dialog-palette {
+  display: grid;
+  grid-template-columns: repeat(5, 22px);
+  gap: 6px;
+  padding: 5px 0 5px 5px;
+}
+
+.project-dialog-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.project-dialog-swatch:hover {
+  transform: scale(1.12);
+}
+
+.project-dialog-swatch[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--swatch);
+}
+
+.project-dialog-desc {
+  min-height: 72px;
+}

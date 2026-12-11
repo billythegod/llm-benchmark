@@ -1,0 +1,712 @@
+/* ============================================================
+   案头 · 今日
+   ============================================================ */
+.today-page .page-inner {
+  padding-top: 28px;
+}
+
+/* ---------- 头部：日期 + 一句话进度 ---------- */
+.today-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 22px;
+}
+
+.today-date {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+}
+
+.today-day {
+  font-family: var(--font-serif);
+  font-size: 78px;
+  font-weight: 600;
+  line-height: 0.86;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  font-variant-numeric: lining-nums;
+}
+
+.today-date-side {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-left: 16px;
+  border-left: 1px solid var(--border-strong);
+}
+
+.today-month {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.today-weekday {
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.today-summary {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-left: 24px;
+  border-left: 1px solid var(--border);
+}
+
+.today-greet {
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.today-summary-text {
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.today-ring {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.today-ring > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.today-ring-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+/* ---------- 快速记一笔 ---------- */
+.capture-wrap {
+  margin-bottom: 30px;
+}
+
+.capture {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 50px;
+  padding: 0 10px 0 9px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.capture:hover {
+  border-color: color-mix(in srgb, var(--text-3) 50%, transparent);
+}
+
+.capture:focus-within {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 4px var(--accent-ring), var(--shadow-sm);
+}
+
+.capture .segmented {
+  flex: none;
+  background: var(--surface-3);
+}
+
+.capture-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  font-size: 15px;
+}
+
+.capture .kbd {
+  flex: none;
+  opacity: 0.7;
+}
+
+.capture-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: 22px;
+  padding: 6px 8px 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.capture-preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* ---------- 两栏 ---------- */
+.today-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 312px;
+  gap: 28px;
+  align-items: start;
+}
+
+.today-main {
+  min-width: 0;
+}
+
+.today-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: sticky;
+  top: 20px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+/* ---------- 往日未完成 ---------- */
+.carry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px 9px 13px;
+  margin-bottom: 16px;
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--warning) 32%, transparent);
+  background: var(--warning-soft);
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.45;
+  animation: rise-in var(--dur-slow) var(--ease);
+}
+
+.carry > .icon {
+  flex: none;
+  color: var(--warning);
+}
+
+.carry-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.carry .btn {
+  flex: none;
+}
+
+/* ---------- 今日待办 ---------- */
+.today-todos {
+  padding: 5px 0;
+}
+
+.todo-row {
+  padding: 8px 10px 8px 14px;
+  min-height: 44px;
+  gap: 11px;
+  border-radius: 0;
+}
+
+.todo-row + .todo-row::before {
+  left: 45px;
+}
+
+.todo-title {
+  flex: 1;
+  font-size: 14.5px;
+  line-height: 1.4;
+  transition: color 0.3s var(--ease), opacity 0.3s var(--ease);
+}
+
+.todo-row[data-done] .todo-title {
+  color: var(--text-3);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--text-3) 70%, transparent);
+}
+
+.todo-row.is-completing {
+  pointer-events: none;
+}
+
+.todo-row.is-completing .todo-title {
+  color: var(--text-3);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--text-3) 70%, transparent);
+}
+
+.todo-row.is-completing .todo-flags,
+.todo-row.is-completing .row-actions {
+  opacity: 0;
+  transition: opacity 0.3s var(--ease);
+}
+
+.todo-flags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.todo-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.todo-flag .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.todo-flag.is-link {
+  height: 22px;
+  padding: 0 6px 0 4px;
+  border-radius: 5px;
+  background: var(--surface-3);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.todo-flag.is-link:hover {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.todo-row .grip {
+  opacity: 0;
+}
+
+.todo-row:hover .grip {
+  opacity: 0.7;
+}
+
+/* 已完成（折叠） */
+.todo-done {
+  margin-top: 10px;
+}
+
+.todo-done-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px 0 4px;
+  border-radius: 6px;
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.todo-done-head:hover {
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+
+.todo-done-head > .icon {
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.todo-done.open .todo-done-head > .icon {
+  transform: rotate(90deg);
+}
+
+.todo-done-list {
+  display: none;
+  margin-top: 6px;
+}
+
+.todo-done.open .todo-done-list {
+  display: block;
+  animation: rise-in var(--dur) var(--ease);
+}
+
+.todo-done-list .todo-row {
+  opacity: 0.78;
+}
+
+.todo-time {
+  flex: none;
+}
+
+/* ---------- 到期任务 ---------- */
+.due-head.is-danger .section-title {
+  color: var(--danger);
+}
+
+.due-head.is-danger .section-title .icon,
+.due-head.is-danger .section-count {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.due-head.is-warning .section-title {
+  color: var(--warning);
+}
+
+.due-head.is-warning .section-count {
+  color: var(--warning);
+  background: var(--warning-soft);
+}
+
+.due-section {
+  margin-bottom: 20px;
+}
+
+.due-clear {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  border: 1px dashed var(--border-strong);
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.due-clear .icon {
+  color: var(--success);
+}
+
+/* ---------- 右栏 ---------- */
+.aside-card {
+  padding: 14px 14px 12px;
+}
+
+.aside-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.aside-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.aside-title .icon {
+  color: var(--text-3);
+}
+
+.aside-sub {
+  font-size: 12px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.aside-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-3);
+  transition: color var(--dur-fast) var(--ease);
+}
+
+.aside-link:hover {
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+.aside-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+/* 本周完成：每一列是一条竖向的槽，底部按完成数填充 */
+.week-chart {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  height: 100px;
+  padding: 18px 2px 0;
+}
+
+.week-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+
+.week-bar-wrap {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  max-width: 22px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text-3) 13%, transparent);
+}
+
+.week-col.is-future .week-bar-wrap {
+  opacity: 0.45;
+}
+
+.week-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 42%, transparent);
+  transition: height 0.45s var(--ease);
+}
+
+.week-col.is-today .week-bar {
+  background: var(--accent);
+}
+
+.week-col.is-today .week-bar-wrap {
+  background: var(--accent-soft);
+}
+
+.week-count {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.week-label {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.week-col.is-today .week-label {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+/* 项目 */
+.project-line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px;
+  margin: 0 -8px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.project-line:hover {
+  background: var(--surface-hover);
+  text-decoration: none;
+}
+
+.project-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-line .progress {
+  flex: none;
+  width: 58px;
+  height: 5px;
+}
+
+.project-count {
+  flex: none;
+  width: 32px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 最近笔记 */
+.note-line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px;
+  margin: 0 -8px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.note-line:hover {
+  background: var(--surface-hover);
+  text-decoration: none;
+}
+
+.note-line > .icon {
+  color: var(--text-3);
+  width: 15px;
+  height: 15px;
+}
+
+.note-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.note-time {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* ---------- 重复待办对话框 ---------- */
+.routines {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.routine-tip {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-2);
+}
+
+.routine-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.routine-form > .input {
+  flex: 1 1 100%;
+}
+
+.routine-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1 1 100%;
+}
+
+.routine-interval {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.routine-form .btn {
+  margin-left: auto;
+}
+
+.routine-error {
+  flex-basis: 100%;
+  font-size: 12.5px;
+  color: var(--danger);
+}
+
+.routine-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.routine-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 6px;
+  border-radius: 8px;
+}
+
+.routine-item + .routine-item {
+  border-top: 1px solid var(--border);
+}
+
+.routine-item.is-archived {
+  opacity: 0.55;
+}
+
+.routine-name {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.routine-item .btn.is-danger {
+  opacity: 0;
+}
+
+.routine-item:hover .btn.is-danger {
+  opacity: 1;
+}
+
+.routine-empty {
+  padding: 6px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-3);
+}
+
+/* ---------- 窄屏 ---------- */
+@media (max-width: 1120px) {
+  .today-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .today-aside {
+    position: static;
+    max-height: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    align-items: start;
+  }
+}
+
+@media (max-width: 720px) {
+  .today-hero {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .today-summary {
+    width: 100%;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .today-day {
+    font-size: 60px;
+  }
+}

@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工作台 · 任务 / 待办 / 笔记</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23b4530a'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='%23fff8ec' font-family='serif'%3E%E5%B7%A5%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- 侧边栏 -->
+  <aside id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">工</div>
+      <div class="brand-text">
+        <strong>工作台</strong>
+        <span>Personal Workbench</span>
+      </div>
+    </div>
+
+    <label class="side-search" for="globalSearch">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+      <input id="globalSearch" type="text" placeholder="全局搜索…  （ / ）" autocomplete="off" spellcheck="false">
+    </label>
+
+    <nav id="nav">
+      <button class="nav-item is-active" data-view="overview">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/><path d="M9.5 20v-6h5v6"/></svg>
+        <span class="nav-label">概览</span><kbd>1</kbd>
+      </button>
+      <button class="nav-item" data-view="tasks">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="10" rx="1.5"/></svg>
+        <span class="nav-label">任务</span><kbd>2</kbd>
+      </button>
+      <button class="nav-item" data-view="todos">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
+        <span class="nav-label">待办</span><kbd>3</kbd>
+      </button>
+      <button class="nav-item" data-view="notes">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>
+        <span class="nav-label">笔记</span><kbd>4</kbd>
+      </button>
+    </nav>
+
+    <div class="side-foot">
+      <button id="themeToggle" class="theme-toggle" title="切换深 / 浅色主题">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13.5A8.5 8.5 0 0 1 10.5 4a8.5 8.5 0 1 0 9.5 9.5z"/></svg>
+      </button>
+      <div class="side-meta">
+        <div class="side-meta-row"><span class="dot"></span>数据保存在本机 SQLite</div>
+        <div class="side-meta-row muted">快捷键：<kbd>1</kbd>–<kbd>4</kbd> 切换 · <kbd>/</kbd> 搜索 · <kbd>Esc</kbd> 关闭</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 主区域 -->
+  <main id="main">
+
+    <!-- ========== 概览 ========== -->
+    <section class="view is-active" id="view-overview">
+      <header class="ov-hero">
+        <div>
+          <div class="ov-date" id="ovDate">—</div>
+          <h1 class="ov-greet" id="ovGreet">你好</h1>
+          <p class="ov-sub" id="ovSub">正在整理你的一天…</p>
+        </div>
+        <div class="ov-ring" id="ovRing" title="今日待办完成度">
+          <svg viewBox="0 0 80 80">
+            <circle class="ring-bg" cx="40" cy="40" r="34"/>
+            <circle class="ring-fg" id="ringFg" cx="40" cy="40" r="34"/>
+          </svg>
+          <div class="ring-label"><strong id="ringNum">0/0</strong><span>今日待办</span></div>
+        </div>
+      </header>
+
+      <form class="quick-capture" id="quickCapture">
+        <div class="qc-seg" id="qcSeg">
+          <button type="button" data-kind="todo" class="is-on">待办</button>
+          <button type="button" data-kind="task">任务</button>
+          <button type="button" data-kind="note">笔记</button>
+        </div>
+        <input id="qcInput" type="text" autocomplete="off" placeholder="快速记下一条，Enter 保存…">
+        <button type="submit" class="qc-submit">添加</button>
+      </form>
+
+      <div class="stat-strip" id="statStrip"></div>
+
+      <div class="ov-grid">
+        <div class="card ov-card">
+          <div class="card-head">
+            <h2>今日待办</h2>
+            <button class="link-btn" data-goto="todos">全部 →</button>
+          </div>
+          <ul class="ov-todo-list" id="ovTodoList"></ul>
+        </div>
+
+        <div class="card ov-card">
+          <div class="card-head">
+            <h2>进行中的任务</h2>
+            <button class="link-btn" data-goto="tasks">任务看板 →</button>
+          </div>
+          <ul class="ov-task-list" id="ovDoingList"></ul>
+        </div>
+
+        <div class="card ov-card">
+          <div class="card-head">
+            <h2>到期提醒</h2>
+            <button class="link-btn" data-goto="tasks">查看 →</button>
+          </div>
+          <ul class="ov-due-list" id="ovDueList"></ul>
+        </div>
+
+        <div class="card ov-card">
+          <div class="card-head">
+            <h2>置顶笔记</h2>
+            <button class="link-btn" data-goto="notes">全部笔记 →</button>
+          </div>
+          <div class="ov-note-chips" id="ovPinnedNotes"></div>
+        </div>
+
+        <div class="card ov-card ov-card-wide">
+          <div class="card-head">
+            <h2>最近笔记</h2>
+            <button class="link-btn" data-goto="notes">打开笔记 →</button>
+          </div>
+          <div class="ov-recent-notes" id="ovRecentNotes"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 任务 ========== -->
+    <section class="view" id="view-tasks">
+      <header class="view-head">
+        <div>
+          <h1>任务</h1>
+          <p class="view-sub">有进度、有优先级、有截止日的事 — 看板或清单管理。</p>
+        </div>
+        <button class="btn-primary" id="newTaskBtn">＋ 新建任务</button>
+      </header>
+
+      <div class="toolbar">
+        <div class="tool-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+          <input id="taskSearch" type="text" placeholder="搜索任务…" autocomplete="off">
+        </div>
+        <div class="chip-row" id="taskStatusChips">
+          <button class="chip is-on" data-v="">全部</button>
+          <button class="chip" data-v="todo">待开始</button>
+          <button class="chip" data-v="doing">进行中</button>
+          <button class="chip" data-v="done">已完成</button>
+        </div>
+        <div class="chip-row" id="taskPriorityChips">
+          <button class="chip is-on" data-v="">全部优先级</button>
+          <button class="chip chip-high" data-v="high">高</button>
+          <button class="chip chip-mid" data-v="medium">中</button>
+          <button class="chip chip-low" data-v="low">低</button>
+        </div>
+        <div class="chip-row tag-row" id="taskTagChips"></div>
+        <div class="view-toggle" id="taskViewToggle">
+          <button class="is-on" data-mode="list" title="列表视图">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <button data-mode="kanban" title="看板视图">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="5" height="14" rx="1"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="taskListWrap">
+        <div class="task-list" id="taskList"></div>
+      </div>
+
+      <div id="taskKanbanWrap" class="hidden">
+        <div class="kanban" id="kanban">
+          <div class="kanban-col" data-status="todo">
+            <div class="kanban-col-head"><span class="kcol-dot kcol-todo"></span>待开始<span class="kcol-count" id="kCountTodo"></span></div>
+            <div class="kanban-drop" id="kColTodo"></div>
+            <form class="kquick" data-status="todo"><input placeholder="+ 快速添加，Enter" maxlength="200"></form>
+          </div>
+          <div class="kanban-col" data-status="doing">
+            <div class="kanban-col-head"><span class="kcol-dot kcol-doing"></span>进行中<span class="kcol-count" id="kCountDoing"></span></div>
+            <div class="kanban-drop" id="kColDoing"></div>
+            <form class="kquick" data-status="doing"><input placeholder="+ 快速添加，Enter" maxlength="200"></form>
+          </div>
+          <div class="kanban-col" data-status="done">
+            <div class="kanban-col-head"><span class="kcol-dot kcol-done"></span>已完成<span class="kcol-count" id="kCountDone"></span></div>
+            <div class="kanban-drop" id="kColDone"></div>
+            <form class="kquick" data-status="done"><input placeholder="+ 快速添加，Enter" maxlength="200"></form>
+          </div>
+        </div>
+      </div>
+      <div class="empty-state hidden" id="taskEmpty">
+        <div class="empty-art">◦</div>
+        <h3>还没有任务</h3>
+        <p>点右上角「新建任务」，或者按 <kbd>N</kbd> 快速创建。</p>
+      </div>
+    </section>
+
+    <!-- ========== 待办 ========== -->
+    <section class="view" id="view-todos">
+      <header class="view-head">
+        <div>
+          <h1>待办</h1>
+          <p class="view-sub">每天的小清单 — 勾掉它们，比列计划更重要。</p>
+        </div>
+        <div class="day-switch" id="daySwitch">
+          <button data-day="-1" title="昨天">‹ 昨天</button>
+          <button data-day="0" class="is-on">今天</button>
+          <button data-day="1" title="明天">明天 ›</button>
+          <button data-day="inbox">待办池</button>
+        </div>
+      </header>
+
+      <div class="todo-dayline">
+        <div class="todo-date" id="todoDateLabel">—</div>
+        <div class="todo-progress">
+          <div class="tp-bar"><div class="tp-fill" id="tpFill"></div></div>
+          <span class="tp-text" id="tpText">0 / 0</span>
+        </div>
+        <button class="btn-ghost hidden" id="carryBtn">把昨天未完成的移到今天</button>
+      </div>
+
+      <form class="todo-add" id="todoAddForm">
+        <span class="todo-add-plus">+</span>
+        <input id="todoAddInput" type="text" placeholder="添加一条待办，按 Enter 保存…" autocomplete="off" maxlength="300">
+        <button type="submit" class="btn-primary btn-sm">添加</button>
+      </form>
+
+      <ul class="todo-list" id="todoList"></ul>
+      <div class="empty-state hidden" id="todoEmpty">
+        <div class="empty-art">✓</div>
+        <h3>这一天还没有待办</h3>
+        <p>写一条吧 —— 比如「回复客户邮件」「整理报销」。</p>
+      </div>
+    </section>
+
+    <!-- ========== 笔记 ========== -->
+    <section class="view" id="view-notes">
+      <header class="view-head">
+        <div>
+          <h1>笔记</h1>
+          <p class="view-sub">随手记、随时找 — 支持 Markdown，可置顶。</p>
+        </div>
+        <button class="btn-primary" id="newNoteBtn">＋ 新建笔记</button>
+      </header>
+
+      <div class="toolbar">
+        <div class="tool-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+          <input id="noteSearch" type="text" placeholder="搜索笔记…" autocomplete="off">
+        </div>
+        <div class="chip-row tag-row" id="noteTagChips"></div>
+      </div>
+
+      <div class="note-grid" id="noteGrid"></div>
+      <div class="empty-state hidden" id="noteEmpty">
+        <div class="empty-art">✎</div>
+        <h3>还没有笔记</h3>
+        <p>点「新建笔记」开始记录 —— 会议纪要、灵感、待读清单都行。</p>
+      </div>
+    </section>
+
+    <!-- ========== 搜索 ========== -->
+    <section class="view" id="view-search">
+      <header class="view-head">
+        <div>
+          <h1>搜索</h1>
+          <p class="view-sub" id="searchSummary">输入关键词，同时搜任务 / 待办 / 笔记。</p>
+        </div>
+      </header>
+      <div id="searchResults"></div>
+    </section>
+
+  </main>
+</div>
+
+<!-- 任务编辑抽屉 -->
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="drawer" id="taskDrawer" aria-hidden="true">
+  <div class="drawer-head">
+    <h2>编辑任务</h2>
+    <span class="save-state" id="taskSaveState">已保存</span>
+    <button class="icon-btn" id="closeTaskDrawer" title="关闭 (Esc)">✕</button>
+  </div>
+  <label class="field"><span>标题</span><input id="tdTitle" type="text" autocomplete="off" maxlength="300"></label>
+  <label class="field"><span>详情</span><textarea id="tdDetail" rows="6" placeholder="背景、步骤、链接…"></textarea></label>
+  <div class="field-row">
+    <label class="field"><span>状态</span>
+      <select id="tdStatus"><option value="todo">待开始</option><option value="doing">进行中</option><option value="done">已完成</option></select>
+    </label>
+    <label class="field"><span>优先级</span>
+      <select id="tdPriority"><option value="high">高</option><option value="medium">中</option><option value="low">低</option></select>
+    </label>
+  </div>
+  <div class="field-row">
+    <label class="field"><span>截止日期</span><input id="tdDue" type="date"></label>
+    <label class="field"><span>标签</span><input id="tdTags" type="text" placeholder="逗号分隔，如：工作,报价" autocomplete="off"></label>
+  </div>
+  <div class="drawer-foot">
+    <button class="btn-danger" id="tdDelete">删除</button>
+    <button class="btn-ghost" id="tdToggleDone">标记完成</button>
+  </div>
+</aside>
+
+<!-- 笔记编辑面板 -->
+<div class="drawer-backdrop" id="noteBackdrop"></div>
+<aside class="note-editor" id="noteEditor" aria-hidden="true">
+  <div class="drawer-head">
+    <input id="neTitle" class="ne-title" type="text" placeholder="笔记标题…" autocomplete="off" maxlength="300">
+    <span class="save-state" id="noteSaveState">已保存</span>
+    <button class="icon-btn" id="nePin" title="置顶 / 取消置顶">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l1 7 4 3v2H4v-2l4-3 1-7z"/><path d="M12 16v5"/></svg>
+    </button>
+    <button class="icon-btn" id="closeNoteEditor" title="关闭 (Esc)">✕</button>
+  </div>
+  <div class="ne-toolbar">
+    <button class="chip is-on" id="neEditTab">编辑</button>
+    <button class="chip" id="nePreviewTab">预览</button>
+    <label class="ne-tags-label">标签 <input id="neTags" type="text" placeholder="逗号分隔" autocomplete="off"></label>
+  </div>
+  <textarea id="neBody" class="ne-body" placeholder="正文，支持 Markdown…" spellcheck="false"></textarea>
+  <div id="nePreview" class="ne-preview hidden"></div>
+  <div class="drawer-foot">
+    <button class="btn-danger" id="neDelete">删除笔记</button>
+    <span class="ne-hint">修改会自动保存</span>
+  </div>
+</aside>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,640 @@
+/* ============================================================
+   案头 · 任务
+   快速录入、任务行、任务列表页、任务详情抽屉
+   ============================================================ */
+
+/* ---------- 视图切换（列表 / 看板） ---------- */
+.view-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--surface-3);
+}
+
+.view-switch-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 7px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
+}
+
+.view-switch-item:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.view-switch-item.on {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm), 0 0 0 1px var(--border);
+}
+
+/* ---------- 工具条 ---------- */
+.tasks-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-bottom: 14px;
+}
+
+.tasks-search {
+  flex: none;
+  width: 230px;
+}
+
+.tasks-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.filter-button {
+  color: var(--text-2);
+}
+
+.filter-button.on {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+.tasks-toolbar > .filter-button:last-child {
+  margin-left: auto;
+}
+
+.filter-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 26px;
+  padding: 0 4px 0 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.filter-tag-remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: inherit;
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.filter-tag-remove:hover {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+/* ---------- 快速录入 ---------- */
+.composer {
+  margin-bottom: 22px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.composer:hover {
+  border-color: color-mix(in srgb, var(--text-3) 50%, transparent);
+}
+
+.composer:focus-within {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 4px var(--accent-ring), var(--shadow-sm);
+}
+
+.composer-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 6px 12px 6px 14px;
+}
+
+.composer-plus {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+  transition: color var(--dur-fast) var(--ease);
+}
+
+.composer:focus-within .composer-plus {
+  color: var(--accent-text);
+}
+
+.composer-dot {
+  flex: none;
+}
+
+.composer-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  font-size: 15px;
+}
+
+.composer-preview {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 62%;
+  overflow: hidden;
+}
+
+.composer-preview .pill {
+  flex: none;
+}
+
+.composer .kbd {
+  flex: none;
+  opacity: 0.6;
+}
+
+/* 语法提示：聚焦时展开 */
+.composer-hint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  height: 0;
+  padding: 0 12px 0 40px;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--text-3);
+  opacity: 0;
+  transition: height var(--dur) var(--ease), opacity var(--dur) var(--ease), padding var(--dur) var(--ease);
+}
+
+.composer-hint-text {
+  margin-right: 4px;
+}
+
+.composer:focus-within .composer-hint {
+  height: auto;
+  padding-bottom: 9px;
+  opacity: 1;
+}
+
+.composer-chip {
+  flex: none;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.composer-chip:hover {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* ---------- 任务行 ---------- */
+.task-row {
+  align-items: flex-start;
+  padding: 9px 10px 9px 14px;
+  min-height: 46px;
+  outline: none;
+}
+
+.task-row:focus-visible {
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.task-row > .checkbox {
+  margin-top: 3px;
+}
+
+.task-row > .flag {
+  margin-top: 5px;
+}
+
+.task-row .grip {
+  opacity: 0;
+}
+
+.task-row:hover .grip {
+  opacity: 0.75;
+}
+
+.task-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0;
+  transition: opacity 0.3s var(--ease);
+}
+
+.task-title {
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  transition: color 0.3s var(--ease);
+}
+
+.task-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.task-subtasks {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.task-subtasks .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.task-due {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.task-due-time {
+  font-size: 12px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.task-project {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-2);
+  border-radius: 4px;
+  transition: color var(--dur-fast) var(--ease);
+}
+
+.task-project:hover {
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+.task-row .row-actions {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+.task-row[data-done] {
+  opacity: 0.7;
+}
+
+.task-row[data-done] .task-title {
+  color: var(--text-3);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--text-3) 70%, transparent);
+}
+
+.task-row.is-completing {
+  pointer-events: none;
+}
+
+.task-row.is-completing .task-title {
+  color: var(--text-3);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--text-3) 70%, transparent);
+}
+
+.task-row.is-completing .task-body {
+  opacity: 0.45;
+}
+
+/* ---------- 分组标题 ---------- */
+.tasks-group .section-head.is-danger .section-title {
+  color: var(--danger);
+}
+
+.tasks-group .section-head.is-danger .section-count {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.tasks-group .section-head.is-warning .section-title {
+  color: var(--warning);
+}
+
+.tasks-group .section-head.is-warning .section-count {
+  color: var(--warning);
+  background: var(--warning-soft);
+}
+
+.tasks-empty {
+  padding: 24px 0;
+}
+
+/* ---------- 任务详情抽屉 ---------- */
+.task-drawer .drawer-body {
+  padding: 18px 20px 28px;
+}
+
+.drawer-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.drawer-title-row > .checkbox {
+  margin-top: 5px;
+}
+
+.drawer-title-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.drawer-title-input::placeholder {
+  color: var(--text-3);
+}
+
+.drawer-desc-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.drawer-desc-input {
+  display: block;
+  width: 100%;
+  min-height: 68px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--text);
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.drawer-desc-input::placeholder {
+  color: var(--text-3);
+}
+
+.drawer-desc-input:focus {
+  background: var(--surface);
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.drawer-desc-preview {
+  min-height: 68px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+/* 属性区：左边标签，右边控件 */
+.props {
+  display: flex;
+  flex-direction: column;
+  margin-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.prop-row {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.prop-label {
+  font-size: 13px;
+  line-height: 28px;
+  color: var(--text-3);
+}
+
+.prop-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.prop-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  max-width: 100%;
+  padding: 0 8px;
+  margin-left: -8px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 13.5px;
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.prop-select:hover {
+  background: var(--surface-3);
+}
+
+.prop-select > .icon:last-child {
+  flex: none;
+  color: var(--text-3);
+}
+
+.drawer-time {
+  width: 108px;
+  height: 28px;
+  text-align: left;
+}
+
+.prio-chips {
+  display: flex;
+  gap: 2px;
+}
+
+.prio-chip .flag {
+  display: inline-grid;
+  place-items: center;
+}
+
+.prio-chip.on .flag {
+  color: inherit;
+}
+
+/* 标签 */
+.tag-box {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.tag-editor {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 28px;
+  padding: 2px 0;
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding: 0 4px 0 8px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.tag-chip-remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  color: inherit;
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.tag-chip-remove:hover {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.tag-input {
+  flex: 1;
+  min-width: 96px;
+  height: 24px;
+  font-size: 13.5px;
+}
+
+.tag-suggest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+
+.tag-suggest-item {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.tag-suggest-item.on {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* 子任务 */
+.subtask-box {
+  flex: 1;
+  min-width: 0;
+}
+
+.subtask {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+}
+
+.subtask-input {
+  flex: 1;
+  height: 26px;
+  padding: 0 4px;
+  border-radius: 5px;
+  font-size: 13.5px;
+}
+
+.subtask-input:hover {
+  background: var(--surface-3);
+}
+
+.subtask-input:focus {
+  background: var(--surface);
+  box-shadow: 0 0 0 2px var(--accent-ring);
+}
+
+.subtask.is-done .subtask-input {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+
+.subtask-add {
+  height: 30px;
+  font-size: 13px;
+}
+
+.subtask-add::placeholder {
+  color: var(--text-3);
+}
+
+.drawer-foot-dot {
+  margin: 0 6px;
+}

@@ -1,0 +1,107 @@
+/* ============================================================
+   案头 · 回收站
+   ============================================================ */
+
+/* ---------- 分类筛选 ---------- */
+.trash-toolbar {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.trash-filter-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.trash-filter-count {
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.segmented button.on .trash-filter-count {
+  color: var(--accent-text);
+}
+
+/* ---------- 列表行：在通用的 .list-row 上补充内容 ---------- */
+.trash-row {
+  padding: 9px 10px 9px 14px;
+}
+
+.trash-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  color: var(--text-3);
+}
+
+.trash-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0;
+}
+
+.trash-title {
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+/* 没有标题的笔记 */
+.trash-title.muted {
+  color: var(--text-3);
+}
+
+/* 删掉之前已经完成的任务 */
+.trash-row[data-done] .trash-title {
+  color: var(--text-3);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--text-3) 70%, transparent);
+}
+
+.trash-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  min-height: 19px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.trash-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.trash-meta-item .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.trash-time {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.trash-row .row-actions {
+  flex: none;
+}
+
+.trash-row .row-actions .btn {
+  white-space: nowrap;
+}
+
+.trash-empty {
+  padding: 24px 0;
+}

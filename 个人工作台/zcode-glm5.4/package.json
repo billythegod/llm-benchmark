@@ -1,0 +1,14 @@
+{
+  "name": "anto-workbench",
+  "version": "1.0.0",
+  "description": "案头 · 本机运行的个人工作台：任务、日常待办与笔记",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server/main.js",
+    "test": "node --test \"tests/**/*.test.js\""
+  }
+}

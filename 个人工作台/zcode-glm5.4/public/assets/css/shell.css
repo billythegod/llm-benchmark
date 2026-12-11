@@ -1,0 +1,642 @@
+/* ============================================================
+   案头 · 应用外壳
+   侧边栏、内容区、抽屉、拖拽状态、启动画面、欢迎引导
+   ============================================================ */
+.app {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 顶层挂载点：抽屉、气泡、对话框、命令面板（提示条 #toast-root 的定位在 components.css 里） */
+#overlay-root,
+#popover-root,
+#dialog-root,
+#palette-root {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+#palette-root {
+  z-index: var(--z-palette);
+}
+
+#overlay-root {
+  z-index: var(--z-drawer);
+}
+
+#popover-root {
+  z-index: var(--z-popover);
+}
+
+#dialog-root {
+  z-index: var(--z-dialog);
+}
+
+#overlay-root > *,
+#popover-root > *,
+#dialog-root > *,
+#palette-root > * {
+  pointer-events: auto;
+}
+
+/* ---------- 侧边栏 ---------- */
+.sidebar {
+  width: var(--sidebar-w-current);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 10px 10px;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+  position: relative;
+  z-index: var(--z-sidebar);
+  transition: width var(--dur-slow) var(--ease);
+}
+
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  height: 44px;
+  padding: 0 2px 0 8px;
+  flex: none;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  border-radius: 8px;
+}
+
+.brand:hover {
+  text-decoration: none;
+}
+
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--accent) 32%, transparent));
+}
+
+.brand-mark-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.sidebar-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 34px;
+  margin: 2px 2px 12px;
+  padding: 0 10px;
+  width: calc(100% - 4px);
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: var(--text-3);
+  font-size: 13.5px;
+  flex: none;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.sidebar-search:hover {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text-2);
+}
+
+.sidebar-search .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.sidebar-search .kbd {
+  margin-left: auto;
+}
+
+.sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  margin: 0 -6px;
+  padding: 0 6px;
+}
+
+/* 收起侧栏时，带 .sb-text 的文字一律隐藏 */
+.sb-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar[data-collapsed] .sb-text {
+  display: none;
+}
+
+.nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 8px;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
+}
+
+.nav-item:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.nav-item.on {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm), 0 0 0 1px var(--border);
+}
+
+.nav-item > .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--text-3);
+  transition: color var(--dur-fast) var(--ease);
+}
+
+.nav-item.on > .icon,
+.nav-item:hover > .icon {
+  color: var(--accent-text);
+}
+
+.nav-item .badge {
+  margin-left: auto;
+  background: transparent;
+  color: var(--text-3);
+  padding: 0 2px;
+  min-width: 16px;
+}
+
+.nav-item.on .badge {
+  color: var(--accent-text);
+}
+
+.nav-item .badge.badge-accent {
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 0 6px;
+}
+
+.nav-label {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.sidebar[data-collapsed] .nav-item {
+  justify-content: center;
+  padding: 0;
+}
+
+.sidebar[data-collapsed] .sidebar-head {
+  flex-direction: column;
+  justify-content: center;
+  height: auto;
+  padding: 4px 0 10px;
+  gap: 8px;
+}
+
+.sidebar[data-collapsed] .brand {
+  gap: 0;
+}
+
+.sidebar[data-collapsed] .sidebar-search {
+  justify-content: center;
+  padding: 0;
+}
+
+.sidebar[data-collapsed] .sidebar-section,
+.sidebar[data-collapsed] .sidebar-foot .sb-text {
+  display: none;
+}
+
+.sidebar-section {
+  margin-top: 20px;
+}
+
+.sidebar-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 26px;
+  padding: 0 8px 0 10px;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--text-3);
+}
+
+.sidebar-label .btn {
+  color: var(--text-3);
+}
+
+.sidebar-label .btn:hover {
+  color: var(--text);
+}
+
+.nav-empty {
+  padding: 4px 10px 6px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.sidebar-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  padding: 2px 4px;
+}
+
+.sidebar-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 6px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.sidebar-tag:hover {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.sidebar-tag .icon {
+  width: 12px;
+  height: 12px;
+  color: var(--text-3);
+}
+
+.sidebar-tag .count {
+  color: var(--text-3);
+  font-size: 11.5px;
+}
+
+.sidebar-foot {
+  flex: none;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.sidebar[data-collapsed] .sidebar-foot {
+  border-top: 0;
+}
+
+/* ---------- 抽屉（任务详情等右侧面板） ---------- */
+@keyframes slide-out-right {
+  to {
+    transform: translateX(28px);
+    opacity: 0;
+  }
+}
+
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-drawer) - 1);
+  animation: fade-in var(--dur) var(--ease);
+}
+
+.drawer-backdrop.drawer-dim {
+  background: var(--overlay);
+}
+
+.drawer-backdrop.is-leaving {
+  animation: fade-out var(--dur) var(--ease) forwards;
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--drawer-w);
+  max-width: 100vw;
+  z-index: var(--z-drawer);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  animation: slide-in-right var(--dur-slow) var(--ease);
+}
+
+.drawer.drawer-leaving {
+  animation: slide-out-right var(--dur) var(--ease) forwards;
+}
+
+.drawer-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 52px;
+  padding: 0 12px 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.drawer-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px;
+}
+
+.drawer-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+@media (max-width: 720px) {
+  .drawer {
+    width: 100vw;
+  }
+}
+
+/* ---------- 拖拽状态（drag.js 只负责加类名） ---------- */
+.drag-placeholder {
+  border-radius: 10px;
+  background: var(--accent-soft);
+  outline: 1.5px dashed var(--accent-border);
+  outline-offset: -2px;
+}
+
+.is-dragging {
+  position: relative;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0.94;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.is-dragging * {
+  pointer-events: none;
+}
+
+.is-drag-over {
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+
+body.is-dragging-cursor,
+body.is-dragging-cursor * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+.grip {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--text-3);
+  opacity: 0;
+  cursor: grab;
+  flex: none;
+  transition: opacity var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  touch-action: none;
+}
+
+.grip .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.grip:hover {
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+
+/* ---------- 启动画面 ---------- */
+.splash {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+
+.splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  color: var(--text-3);
+  font-size: 14px;
+  animation: fade-in 0.3s var(--ease);
+}
+
+.splash-mark {
+  width: 60px;
+  height: 60px;
+  color: var(--accent);
+  animation: pulse-soft 1.8s ease-in-out infinite;
+}
+
+.splash-mark svg {
+  width: 100%;
+  height: 100%;
+}
+
+.splash-error {
+  max-width: 440px;
+  text-align: center;
+  line-height: 1.7;
+}
+
+.splash-error h1 {
+  font-size: 20px;
+  margin-bottom: 8px;
+  color: var(--text);
+}
+
+.splash-error pre {
+  margin: 14px 0;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: left;
+  white-space: pre-wrap;
+  color: var(--text-2);
+}
+
+/* ---------- 快捷键帮助 ---------- */
+.hotkey-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.hotkey-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 38px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.hotkey-row + .hotkey-row {
+  border-top: 1px solid var(--border);
+}
+
+.hotkey-row .kbd {
+  font-size: 12px;
+  height: 22px;
+  padding: 0 7px;
+}
+
+/* ---------- 欢迎引导 ---------- */
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 8px 4px 4px;
+}
+
+.welcome-mark {
+  width: 64px;
+  height: 64px;
+  color: var(--accent);
+  margin-bottom: 14px;
+}
+
+.welcome-mark svg {
+  width: 100%;
+  height: 100%;
+}
+
+.welcome h2 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.welcome-sub {
+  margin-top: 6px;
+  color: var(--text-2);
+  line-height: 1.7;
+}
+
+.welcome-features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  width: 100%;
+  margin: 22px 0 4px;
+  text-align: left;
+}
+
+.welcome-feature {
+  padding: 12px 12px 11px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.welcome-feature .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--accent-text);
+  margin-bottom: 8px;
+}
+
+.welcome-feature b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.welcome-feature span {
+  display: block;
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-3);
+}
+
+.welcome-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  margin-top: 18px;
+}
+
+.welcome-actions .btn {
+  height: 40px;
+}
+
+.welcome-note {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--text-3);
+}

@@ -1,0 +1,11 @@
+node_modules/
+data/db.json
+data/db.json.tmp
+data/*.corrupt-*.json
+.DS_Store
+*.log
+.test/node_modules/
+.test/package-lock.json
+data/
+*.pid
+*.jsonl
