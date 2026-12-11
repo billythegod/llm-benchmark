@@ -1,0 +1,1752 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多米诺连锁装置 — 可交互桌面机械</title>
+<style>
+  :root{
+    --bg:#15171c; --panel:#1e2128; --panel2:#252a33; --ink:#e8eaf0; --dim:#8b93a3;
+    --acc:#ffb454; --ok:#5dd39e; --bad:#ff6b6b; --warn:#ffd166; --line:#333a46;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--ink); font:13px/1.5 "PingFang SC","Microsoft YaHei",system-ui,sans-serif; overflow:hidden;}
+  #app{display:flex; flex-direction:column; height:100vh;}
+  header{display:flex; align-items:center; gap:14px; padding:8px 14px; background:var(--panel); border-bottom:1px solid var(--line); flex-shrink:0;}
+  header h1{font-size:15px; font-weight:600;}
+  header .tag{font-size:11px; color:var(--dim);}
+  header .spacer{flex:1;}
+  button{background:var(--panel2); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:6px 13px; font-size:12.5px; cursor:pointer; transition:background .15s;}
+  button:hover{background:#2f3542;}
+  button:disabled{opacity:.45; cursor:default;}
+  button.primary{background:var(--acc); color:#1a1206; border-color:var(--acc); font-weight:600;}
+  button.primary:hover{background:#ffc46e;}
+  button.on{background:#2f5d43; border-color:#3d7a58; color:#c9f2dd;}
+  main{display:flex; flex:1; min-height:0;}
+  #stageWrap{flex:1; position:relative; min-width:0; background:#101216;}
+  canvas{display:block; width:100%; height:100%;}
+  #hudOverlay{position:absolute; top:10px; left:12px; pointer-events:none; font-size:12px; line-height:1.7; text-shadow:0 1px 3px #000;}
+  #hudOverlay .big{font-size:20px; font-weight:700; color:var(--acc);}
+  #hudOverlay .row{display:flex; gap:8px; align-items:baseline;}
+  #hudOverlay .lbl{color:var(--dim); display:inline-block; width:118px;}
+  #side{width:348px; background:var(--panel); border-left:1px solid var(--line); overflow-y:auto; flex-shrink:0; padding:10px 12px 24px;}
+  .sec{margin-bottom:14px;}
+  .sec h2{font-size:12px; color:var(--acc); font-weight:600; letter-spacing:.4px; margin-bottom:6px; text-transform:uppercase;}
+  .card{background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:8px;}
+  .kv{display:flex; justify-content:space-between; padding:2px 0; font-size:12.5px;}
+  .kv .k{color:var(--dim);}
+  .kv .v{font-weight:600; font-variant-numeric:tabular-nums;}
+  .kv .v.ok{color:var(--ok);} .kv .v.bad{color:var(--bad);} .kv .v.warn{color:var(--warn);}
+  .btnrow{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;}
+  .btnrow button{flex:1; min-width:88px; padding:7px 6px; font-size:12px;}
+  .note{font-size:11px; color:var(--dim); line-height:1.55; margin-top:4px;}
+  .note b{color:var(--warn);}
+  table{width:100%; border-collapse:collapse; font-size:11.5px; font-variant-numeric:tabular-nums;}
+  th{color:var(--dim); text-align:left; font-weight:500; padding:3px 4px; border-bottom:1px solid var(--line);}
+  td{padding:3px 4px; border-bottom:1px solid #2a2f39;}
+  tr.hl td{color:var(--warn);}
+  .pill{display:inline-block; padding:1px 7px; border-radius:9px; font-size:10.5px; background:#2a2f39;}
+  .pill.ok{background:#1d4030; color:var(--ok);}
+  .pill.bad{background:#4a2226; color:var(--bad);}
+  .pill.dim{color:var(--dim);}
+  #log{font-size:11px; max-height:190px; overflow-y:auto; background:#12141a; border:1px solid var(--line); border-radius:6px; padding:6px 8px;}
+  #log div{padding:1.5px 0; color:var(--dim); border-bottom:1px dashed #232833;}
+  #log div b{color:var(--ink); font-weight:500;}
+  #log div .step{color:var(--acc); font-variant-numeric:tabular-nums;}
+  input[type=range]{width:100%; accent-color:var(--acc);}
+  .sliderrow{display:flex; align-items:center; gap:8px; font-size:12px; padding:3px 0;}
+  .sliderrow .sl{width:64px; color:var(--dim); flex-shrink:0;}
+  .sliderrow .sv{width:52px; text-align:right; font-variant-numeric:tabular-nums;}
+  .grid9{display:grid; grid-template-columns:repeat(3,1fr); gap:4px;}
+  .grid9 .cell{background:#12141a; border:1px solid var(--line); border-radius:5px; padding:4px 5px; font-size:10.5px; text-align:center; cursor:pointer;}
+  .grid9 .cell:hover{border-color:var(--acc);}
+  .grid9 .cell.run{border-color:var(--acc); color:var(--acc);}
+  .grid9 .cell .n{font-size:13px; font-weight:700;}
+  .grid9 .cell .m{font-size:13px; font-weight:700; color:var(--ok);}
+  .grid9 .cell .sub{color:var(--dim); font-size:9.5px;}
+  .modal{position:fixed; inset:0; background:rgba(0,0,0,.72); display:none; align-items:center; justify-content:center; z-index:50;}
+  .modal.show{display:flex;}
+  .modal .box{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px 18px; max-width:720px; max-height:82vh; overflow-y:auto; font-size:12.5px; line-height:1.65;}
+  .modal h3{color:var(--acc); margin-bottom:8px; font-size:14px;}
+  .modal pre{background:#12141a; padding:8px; border-radius:6px; overflow-x:auto; font-size:11px; line-height:1.5; margin:6px 0;}
+  .modal .close{margin-top:10px;}
+  .flash{position:absolute; inset:0; pointer-events:none; border:2px solid var(--bad); opacity:0; transition:opacity .4s;}
+  .flash.show{opacity:.75;}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>多米诺连锁装置</h1>
+    <span class="tag">球 → 跷跷板 → 闸门 → 小车 → 12×多米诺 → 铃 / 指示牌</span>
+    <span class="spacer"></span>
+    <button id="btnReset">重置</button>
+    <button id="btnRelease" class="primary">释放第一颗球</button>
+    <button id="btnPause">暂停</button>
+    <button id="btnSound" class="on">声音 开</button>
+    <button id="btnHelp">说明</button>
+  </header>
+  <main>
+    <div id="stageWrap">
+      <canvas id="cv"></canvas>
+      <div id="hudOverlay"></div>
+      <div class="flash" id="flash"></div>
+    </div>
+    <div id="side">
+      <div class="sec">
+        <h2>读数</h2>
+        <div class="card">
+          <div class="kv"><span class="k">实际倒下 n/12</span><span class="v" id="rFallen">0</span></div>
+          <div class="kv"><span class="k">因果核验通过 m/12</span><span class="v" id="rVerified">0</span></div>
+          <div class="kv"><span class="k">最后有依据的传递</span><span class="v" id="rLast">—</span></div>
+          <div class="kv"><span class="k">首个缺依据的下游</span><span class="v" id="rFirstUn">—</span></div>
+          <div class="kv"><span class="k">铃响（物理接触次数）</span><span class="v" id="rBell">未响</span></div>
+          <div class="kv"><span class="k">指示牌翻转</span><span class="v" id="rSign">未翻</span></div>
+          <div class="kv"><span class="k">模拟时间 / 步</span><span class="v" id="rTime">0.00s / 0</span></div>
+          <div class="kv"><span class="k">重力 g (mm/s²)</span><span class="v" id="rG">9810.0</span></div>
+          <div class="kv"><span class="k">球到跷跷板</span><span class="v" id="rBallArr">—</span></div>
+        </div>
+        <div class="note">计数由对象姿态与真实接触事件重算（60°+ 保持 0.20s）。<b>作品自报测量，待独立复核。</b></div>
+      </div>
+
+      <div class="sec">
+        <h2>逐块姿态</h2>
+        <div class="card">
+          <table id="tbl"><thead><tr><th>牌</th><th>倾角</th><th>状态</th><th>核验</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h2>现场干预（事件节点前执行）</h2>
+        <div class="btnrow">
+          <button id="ivLock">① 锁跷跷板</button>
+          <button id="ivBarrier">② 车道挡板</button>
+          <button id="ivPart">③ 插隔板 k=6</button>
+        </div>
+        <div class="sliderrow"><span class="sl">隔板 k</span><input type="range" id="kSel" min="4" max="8" step="1" value="6"><span class="sv" id="kVal">6</span></div>
+        <div class="card" id="ivStatus" style="font-size:12px;">未插入任何干预。</div>
+      </div>
+
+      <div class="sec">
+        <h2>诊断</h2>
+        <div class="sliderrow"><span class="sl">慢放</span><input type="range" id="slowSel" min="1" max="20" step="1" value="1"><span class="sv" id="slowVal">1×</span></div>
+        <div class="btnrow">
+          <button id="btnPanel">3×3 稳定性面板</button>
+          <button id="btnHalfG">重力减半</button>
+          <button id="btnExport">导出数据</button>
+        </div>
+        <div class="btnrow">
+          <button id="btnReplay">回放首次异常帧</button>
+          <button id="btnReplayOff">退出回放</button>
+        </div>
+        <div class="sliderrow"><span class="sl">回放步</span><input type="range" id="repSel" min="0" max="100" step="2" value="0"><span class="sv" id="repVal">0</span></div>
+        <div class="card">
+          <div class="kv"><span class="k">异常事件（数值容差内）</span><span class="v" id="rAnom">0</span></div>
+          <div class="kv"><span class="k">明显穿透（&gt;5mm）</span><span class="v" id="rViol">0</span></div>
+          <div class="kv"><span class="k">声音请求 / 轨迹帧</span><span class="v" id="rSnd">0 / 0</span></div>
+        </div>
+        <div class="btnrow"><button id="btnWire">碰撞轮廓 开/关</button></div>
+        <div class="card"><div class="note" style="margin:0 0 4px;">异常明细（同对象对同段合并）：</div>
+          <table id="tblAnom"><thead><tr><th>对象对</th><th>最大深度</th><th>持续</th><th>step</th></tr></thead><tbody></tbody></table></div>
+        <div id="log"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+
+<script>/*!
+ * matter-js 0.20.0 by @liabru
+ * http://brm.io/matter-js/
+ * License MIT
+ */
+!function(e,t){"object"==typeof exports&&"object"==typeof module?module.exports=t():"function"==typeof define&&define.amd?define("Matter",[],t):"object"==typeof exports?exports.Matter=t():e.Matter=t()}(this,(function(){return function(e){var t={};function n(o){if(t[o])return t[o].exports;var i=t[o]={i:o,l:!1,exports:{}};return e[o].call(i.exports,i,i.exports,n),i.l=!0,i.exports}return n.m=e,n.c=t,n.d=function(e,t,o){n.o(e,t)||Object.defineProperty(e,t,{enumerable:!0,get:o})},n.r=function(e){"undefined"!=typeof Symbol&&Symbol.toStringTag&&Object.defineProperty(e,Symbol.toStringTag,{value:"Module"}),Object.defineProperty(e,"__esModule",{value:!0})},n.t=function(e,t){if(1&t&&(e=n(e)),8&t)return e;if(4&t&&"object"==typeof e&&e&&e.__esModule)return e;var o=Object.create(null);if(n.r(o),Object.defineProperty(o,"default",{enumerable:!0,value:e}),2&t&&"string"!=typeof e)for(var i in e)n.d(o,i,function(t){return e[t]}.bind(null,i));return o},n.n=function(e){var t=e&&e.__esModule?function(){return e.default}:function(){return e};return n.d(t,"a",t),t},n.o=function(e,t){return Object.prototype.hasOwnProperty.call(e,t)},n.p="",n(n.s=20)}([function(e,t){var n={};e.exports=n,function(){n._baseDelta=1e3/60,n._nextId=0,n._seed=0,n._nowStartTime=+new Date,n._warnedOnce={},n._decomp=null,n.extend=function(e,t){var o,i;"boolean"==typeof t?(o=2,i=t):(o=1,i=!0);for(var r=o;r<arguments.length;r++){var a=arguments[r];if(a)for(var s in a)i&&a[s]&&a[s].constructor===Object?e[s]&&e[s].constructor!==Object?e[s]=a[s]:(e[s]=e[s]||{},n.extend(e[s],i,a[s])):e[s]=a[s]}return e},n.clone=function(e,t){return n.extend({},t,e)},n.keys=function(e){if(Object.keys)return Object.keys(e);var t=[];for(var n in e)t.push(n);return t},n.values=function(e){var t=[];if(Object.keys){for(var n=Object.keys(e),o=0;o<n.length;o++)t.push(e[n[o]]);return t}for(var i in e)t.push(e[i]);return t},n.get=function(e,t,n,o){t=t.split(".").slice(n,o);for(var i=0;i<t.length;i+=1)e=e[t[i]];return e},n.set=function(e,t,o,i,r){var a=t.split(".").slice(i,r);return n.get(e,t,0,-1)[a[a.length-1]]=o,o},n.shuffle=function(e){for(var t=e.length-1;t>0;t--){var o=Math.floor(n.random()*(t+1)),i=e[t];e[t]=e[o],e[o]=i}return e},n.choose=function(e){return e[Math.floor(n.random()*e.length)]},n.isElement=function(e){return"undefined"!=typeof HTMLElement?e instanceof HTMLElement:!!(e&&e.nodeType&&e.nodeName)},n.isArray=function(e){return"[object Array]"===Object.prototype.toString.call(e)},n.isFunction=function(e){return"function"==typeof e},n.isPlainObject=function(e){return"object"==typeof e&&e.constructor===Object},n.isString=function(e){return"[object String]"===toString.call(e)},n.clamp=function(e,t,n){return e<t?t:e>n?n:e},n.sign=function(e){return e<0?-1:1},n.now=function(){if("undefined"!=typeof window&&window.performance){if(window.performance.now)return window.performance.now();if(window.performance.webkitNow)return window.performance.webkitNow()}return Date.now?Date.now():new Date-n._nowStartTime},n.random=function(t,n){return n=void 0!==n?n:1,(t=void 0!==t?t:0)+e()*(n-t)};var e=function(){return n._seed=(9301*n._seed+49297)%233280,n._seed/233280};n.colorToNumber=function(e){return 3==(e=e.replace("#","")).length&&(e=e.charAt(0)+e.charAt(0)+e.charAt(1)+e.charAt(1)+e.charAt(2)+e.charAt(2)),parseInt(e,16)},n.logLevel=1,n.log=function(){console&&n.logLevel>0&&n.logLevel<=3&&console.log.apply(console,["matter-js:"].concat(Array.prototype.slice.call(arguments)))},n.info=function(){console&&n.logLevel>0&&n.logLevel<=2&&console.info.apply(console,["matter-js:"].concat(Array.prototype.slice.call(arguments)))},n.warn=function(){console&&n.logLevel>0&&n.logLevel<=3&&console.warn.apply(console,["matter-js:"].concat(Array.prototype.slice.call(arguments)))},n.warnOnce=function(){var e=Array.prototype.slice.call(arguments).join(" ");n._warnedOnce[e]||(n.warn(e),n._warnedOnce[e]=!0)},n.deprecated=function(e,t,o){e[t]=n.chain((function(){n.warnOnce("🔅 deprecated 🔅",o)}),e[t])},n.nextId=function(){return n._nextId++},n.indexOf=function(e,t){if(e.indexOf)return e.indexOf(t);for(var n=0;n<e.length;n++)if(e[n]===t)return n;return-1},n.map=function(e,t){if(e.map)return e.map(t);for(var n=[],o=0;o<e.length;o+=1)n.push(t(e[o]));return n},n.topologicalSort=function(e){var t=[],o=[],i=[];for(var r in e)o[r]||i[r]||n._topologicalSort(r,o,i,e,t);return t},n._topologicalSort=function(e,t,o,i,r){var a=i[e]||[];o[e]=!0;for(var s=0;s<a.length;s+=1){var l=a[s];o[l]||(t[l]||n._topologicalSort(l,t,o,i,r))}o[e]=!1,t[e]=!0,r.push(e)},n.chain=function(){for(var e=[],t=0;t<arguments.length;t+=1){var n=arguments[t];n._chained?e.push.apply(e,n._chained):e.push(n)}var o=function(){for(var t,n=new Array(arguments.length),o=0,i=arguments.length;o<i;o++)n[o]=arguments[o];for(o=0;o<e.length;o+=1){var r=e[o].apply(t,n);void 0!==r&&(t=r)}return t};return o._chained=e,o},n.chainPathBefore=function(e,t,o){return n.set(e,t,n.chain(o,n.get(e,t)))},n.chainPathAfter=function(e,t,o){return n.set(e,t,n.chain(n.get(e,t),o))},n.setDecomp=function(e){n._decomp=e},n.getDecomp=function(){var e=n._decomp;try{e||"undefined"==typeof window||(e=window.decomp),e||"undefined"==typeof global||(e=global.decomp)}catch(t){e=null}return e}}()},function(e,t){var n={};e.exports=n,n.create=function(e){var t={min:{x:0,y:0},max:{x:0,y:0}};return e&&n.update(t,e),t},n.update=function(e,t,n){e.min.x=1/0,e.max.x=-1/0,e.min.y=1/0,e.max.y=-1/0;for(var o=0;o<t.length;o++){var i=t[o];i.x>e.max.x&&(e.max.x=i.x),i.x<e.min.x&&(e.min.x=i.x),i.y>e.max.y&&(e.max.y=i.y),i.y<e.min.y&&(e.min.y=i.y)}n&&(n.x>0?e.max.x+=n.x:e.min.x+=n.x,n.y>0?e.max.y+=n.y:e.min.y+=n.y)},n.contains=function(e,t){return t.x>=e.min.x&&t.x<=e.max.x&&t.y>=e.min.y&&t.y<=e.max.y},n.overlaps=function(e,t){return e.min.x<=t.max.x&&e.max.x>=t.min.x&&e.max.y>=t.min.y&&e.min.y<=t.max.y},n.translate=function(e,t){e.min.x+=t.x,e.max.x+=t.x,e.min.y+=t.y,e.max.y+=t.y},n.shift=function(e,t){var n=e.max.x-e.min.x,o=e.max.y-e.min.y;e.min.x=t.x,e.max.x=t.x+n,e.min.y=t.y,e.max.y=t.y+o}},function(e,t){var n={};e.exports=n,n.create=function(e,t){return{x:e||0,y:t||0}},n.clone=function(e){return{x:e.x,y:e.y}},n.magnitude=function(e){return Math.sqrt(e.x*e.x+e.y*e.y)},n.magnitudeSquared=function(e){return e.x*e.x+e.y*e.y},n.rotate=function(e,t,n){var o=Math.cos(t),i=Math.sin(t);n||(n={});var r=e.x*o-e.y*i;return n.y=e.x*i+e.y*o,n.x=r,n},n.rotateAbout=function(e,t,n,o){var i=Math.cos(t),r=Math.sin(t);o||(o={});var a=n.x+((e.x-n.x)*i-(e.y-n.y)*r);return o.y=n.y+((e.x-n.x)*r+(e.y-n.y)*i),o.x=a,o},n.normalise=function(e){var t=n.magnitude(e);return 0===t?{x:0,y:0}:{x:e.x/t,y:e.y/t}},n.dot=function(e,t){return e.x*t.x+e.y*t.y},n.cross=function(e,t){return e.x*t.y-e.y*t.x},n.cross3=function(e,t,n){return(t.x-e.x)*(n.y-e.y)-(t.y-e.y)*(n.x-e.x)},n.add=function(e,t,n){return n||(n={}),n.x=e.x+t.x,n.y=e.y+t.y,n},n.sub=function(e,t,n){return n||(n={}),n.x=e.x-t.x,n.y=e.y-t.y,n},n.mult=function(e,t){return{x:e.x*t,y:e.y*t}},n.div=function(e,t){return{x:e.x/t,y:e.y/t}},n.perp=function(e,t){return{x:(t=!0===t?-1:1)*-e.y,y:t*e.x}},n.neg=function(e){return{x:-e.x,y:-e.y}},n.angle=function(e,t){return Math.atan2(t.y-e.y,t.x-e.x)},n._temp=[n.create(),n.create(),n.create(),n.create(),n.create(),n.create()]},function(e,t,n){var o={};e.exports=o;var i=n(2),r=n(0);o.create=function(e,t){for(var n=[],o=0;o<e.length;o++){var i=e[o],r={x:i.x,y:i.y,index:o,body:t,isInternal:!1};n.push(r)}return n},o.fromPath=function(e,t){var n=[];return e.replace(/L?\s*([-\d.e]+)[\s,]*([-\d.e]+)*/gi,(function(e,t,o){n.push({x:parseFloat(t),y:parseFloat(o)})})),o.create(n,t)},o.centre=function(e){for(var t,n,r,a=o.area(e,!0),s={x:0,y:0},l=0;l<e.length;l++)r=(l+1)%e.length,t=i.cross(e[l],e[r]),n=i.mult(i.add(e[l],e[r]),t),s=i.add(s,n);return i.div(s,6*a)},o.mean=function(e){for(var t={x:0,y:0},n=0;n<e.length;n++)t.x+=e[n].x,t.y+=e[n].y;return i.div(t,e.length)},o.area=function(e,t){for(var n=0,o=e.length-1,i=0;i<e.length;i++)n+=(e[o].x-e[i].x)*(e[o].y+e[i].y),o=i;return t?n/2:Math.abs(n)/2},o.inertia=function(e,t){for(var n,o,r=0,a=0,s=e,l=0;l<s.length;l++)o=(l+1)%s.length,r+=(n=Math.abs(i.cross(s[o],s[l])))*(i.dot(s[o],s[o])+i.dot(s[o],s[l])+i.dot(s[l],s[l])),a+=n;return t/6*(r/a)},o.translate=function(e,t,n){n=void 0!==n?n:1;var o,i=e.length,r=t.x*n,a=t.y*n;for(o=0;o<i;o++)e[o].x+=r,e[o].y+=a;return e},o.rotate=function(e,t,n){if(0!==t){var o,i,r,a,s=Math.cos(t),l=Math.sin(t),c=n.x,u=n.y,d=e.length;for(a=0;a<d;a++)i=(o=e[a]).x-c,r=o.y-u,o.x=c+(i*s-r*l),o.y=u+(i*l+r*s);return e}},o.contains=function(e,t){for(var n,o=t.x,i=t.y,r=e.length,a=e[r-1],s=0;s<r;s++){if(n=e[s],(o-a.x)*(n.y-a.y)+(i-a.y)*(a.x-n.x)>0)return!1;a=n}return!0},o.scale=function(e,t,n,r){if(1===t&&1===n)return e;var a,s;r=r||o.centre(e);for(var l=0;l<e.length;l++)a=e[l],s=i.sub(a,r),e[l].x=r.x+s.x*t,e[l].y=r.y+s.y*n;return e},o.chamfer=function(e,t,n,o,a){t="number"==typeof t?[t]:t||[8],n=void 0!==n?n:-1,o=o||2,a=a||14;for(var s=[],l=0;l<e.length;l++){var c=e[l-1>=0?l-1:e.length-1],u=e[l],d=e[(l+1)%e.length],p=t[l<t.length?l:t.length-1];if(0!==p){var f=i.normalise({x:u.y-c.y,y:c.x-u.x}),v=i.normalise({x:d.y-u.y,y:u.x-d.x}),m=Math.sqrt(2*Math.pow(p,2)),y=i.mult(r.clone(f),p),g=i.normalise(i.mult(i.add(f,v),.5)),x=i.sub(u,i.mult(g,m)),h=n;-1===n&&(h=1.75*Math.pow(p,.32)),(h=r.clamp(h,o,a))%2==1&&(h+=1);for(var b=Math.acos(i.dot(f,v))/h,S=0;S<h;S++)s.push(i.add(i.rotate(y,b*S),x))}else s.push(u)}return s},o.clockwiseSort=function(e){var t=o.mean(e);return e.sort((function(e,n){return i.angle(t,e)-i.angle(t,n)})),e},o.isConvex=function(e){var t,n,o,i,r=0,a=e.length;if(a<3)return null;for(t=0;t<a;t++)if(o=(t+2)%a,i=(e[n=(t+1)%a].x-e[t].x)*(e[o].y-e[n].y),(i-=(e[n].y-e[t].y)*(e[o].x-e[n].x))<0?r|=1:i>0&&(r|=2),3===r)return!1;return 0!==r||null},o.hull=function(e){var t,n,o=[],r=[];for((e=e.slice(0)).sort((function(e,t){var n=e.x-t.x;return 0!==n?n:e.y-t.y})),n=0;n<e.length;n+=1){for(t=e[n];r.length>=2&&i.cross3(r[r.length-2],r[r.length-1],t)<=0;)r.pop();r.push(t)}for(n=e.length-1;n>=0;n-=1){for(t=e[n];o.length>=2&&i.cross3(o[o.length-2],o[o.length-1],t)<=0;)o.pop();o.push(t)}return o.pop(),r.pop(),o.concat(r)}},function(e,t,n){var o={};e.exports=o;var i=n(3),r=n(2),a=n(7),s=n(0),l=n(1),c=n(11);!function(){o._timeCorrection=!0,o._inertiaScale=4,o._nextCollidingGroupId=1,o._nextNonCollidingGroupId=-1,o._nextCategory=1,o._baseDelta=1e3/60,o.create=function(t){var n={id:s.nextId(),type:"body",label:"Body",parts:[],plugin:{},angle:0,vertices:i.fromPath("L 0 0 L 40 0 L 40 40 L 0 40"),position:{x:0,y:0},force:{x:0,y:0},torque:0,positionImpulse:{x:0,y:0},constraintImpulse:{x:0,y:0,angle:0},totalContacts:0,speed:0,angularSpeed:0,velocity:{x:0,y:0},angularVelocity:0,isSensor:!1,isStatic:!1,isSleeping:!1,motion:0,sleepThreshold:60,density:.001,restitution:0,friction:.1,frictionStatic:.5,frictionAir:.01,collisionFilter:{category:1,mask:4294967295,group:0},slop:.05,timeScale:1,render:{visible:!0,opacity:1,strokeStyle:null,fillStyle:null,lineWidth:null,sprite:{xScale:1,yScale:1,xOffset:0,yOffset:0}},events:null,bounds:null,chamfer:null,circleRadius:0,positionPrev:null,anglePrev:0,parent:null,axes:null,area:0,mass:0,inertia:0,deltaTime:1e3/60,_original:null},o=s.extend(n,t);return e(o,t),o},o.nextGroup=function(e){return e?o._nextNonCollidingGroupId--:o._nextCollidingGroupId++},o.nextCategory=function(){return o._nextCategory=o._nextCategory<<1,o._nextCategory};var e=function(e,t){t=t||{},o.set(e,{bounds:e.bounds||l.create(e.vertices),positionPrev:e.positionPrev||r.clone(e.position),anglePrev:e.anglePrev||e.angle,vertices:e.vertices,parts:e.parts||[e],isStatic:e.isStatic,isSleeping:e.isSleeping,parent:e.parent||e}),i.rotate(e.vertices,e.angle,e.position),c.rotate(e.axes,e.angle),l.update(e.bounds,e.vertices,e.velocity),o.set(e,{axes:t.axes||e.axes,area:t.area||e.area,mass:t.mass||e.mass,inertia:t.inertia||e.inertia});var n=e.isStatic?"#14151f":s.choose(["#f19648","#f5d259","#f55a3c","#063e7b","#ececd1"]),a=e.isStatic?"#555":"#ccc",u=e.isStatic&&null===e.render.fillStyle?1:0;e.render.fillStyle=e.render.fillStyle||n,e.render.strokeStyle=e.render.strokeStyle||a,e.render.lineWidth=e.render.lineWidth||u,e.render.sprite.xOffset+=-(e.bounds.min.x-e.position.x)/(e.bounds.max.x-e.bounds.min.x),e.render.sprite.yOffset+=-(e.bounds.min.y-e.position.y)/(e.bounds.max.y-e.bounds.min.y)};o.set=function(e,t,n){var i;for(i in"string"==typeof t&&(i=t,(t={})[i]=n),t)if(Object.prototype.hasOwnProperty.call(t,i))switch(n=t[i],i){case"isStatic":o.setStatic(e,n);break;case"isSleeping":a.set(e,n);break;case"mass":o.setMass(e,n);break;case"density":o.setDensity(e,n);break;case"inertia":o.setInertia(e,n);break;case"vertices":o.setVertices(e,n);break;case"position":o.setPosition(e,n);break;case"angle":o.setAngle(e,n);break;case"velocity":o.setVelocity(e,n);break;case"angularVelocity":o.setAngularVelocity(e,n);break;case"speed":o.setSpeed(e,n);break;case"angularSpeed":o.setAngularSpeed(e,n);break;case"parts":o.setParts(e,n);break;case"centre":o.setCentre(e,n);break;default:e[i]=n}},o.setStatic=function(e,t){for(var n=0;n<e.parts.length;n++){var o=e.parts[n];t?(o.isStatic||(o._original={restitution:o.restitution,friction:o.friction,mass:o.mass,inertia:o.inertia,density:o.density,inverseMass:o.inverseMass,inverseInertia:o.inverseInertia}),o.restitution=0,o.friction=1,o.mass=o.inertia=o.density=1/0,o.inverseMass=o.inverseInertia=0,o.positionPrev.x=o.position.x,o.positionPrev.y=o.position.y,o.anglePrev=o.angle,o.angularVelocity=0,o.speed=0,o.angularSpeed=0,o.motion=0):o._original&&(o.restitution=o._original.restitution,o.friction=o._original.friction,o.mass=o._original.mass,o.inertia=o._original.inertia,o.density=o._original.density,o.inverseMass=o._original.inverseMass,o.inverseInertia=o._original.inverseInertia,o._original=null),o.isStatic=t}},o.setMass=function(e,t){var n=e.inertia/(e.mass/6);e.inertia=n*(t/6),e.inverseInertia=1/e.inertia,e.mass=t,e.inverseMass=1/e.mass,e.density=e.mass/e.area},o.setDensity=function(e,t){o.setMass(e,t*e.area),e.density=t},o.setInertia=function(e,t){e.inertia=t,e.inverseInertia=1/e.inertia},o.setVertices=function(e,t){t[0].body===e?e.vertices=t:e.vertices=i.create(t,e),e.axes=c.fromVertices(e.vertices),e.area=i.area(e.vertices),o.setMass(e,e.density*e.area);var n=i.centre(e.vertices);i.translate(e.vertices,n,-1),o.setInertia(e,o._inertiaScale*i.inertia(e.vertices,e.mass)),i.translate(e.vertices,e.position),l.update(e.bounds,e.vertices,e.velocity)},o.setParts=function(e,t,n){var r;for(t=t.slice(0),e.parts.length=0,e.parts.push(e),e.parent=e,r=0;r<t.length;r++){var a=t[r];a!==e&&(a.parent=e,e.parts.push(a))}if(1!==e.parts.length){if(n=void 0===n||n){var s=[];for(r=0;r<t.length;r++)s=s.concat(t[r].vertices);i.clockwiseSort(s);var l=i.hull(s),c=i.centre(l);o.setVertices(e,l),i.translate(e.vertices,c)}var u=o._totalProperties(e);e.area=u.area,e.parent=e,e.position.x=u.centre.x,e.position.y=u.centre.y,e.positionPrev.x=u.centre.x,e.positionPrev.y=u.centre.y,o.setMass(e,u.mass),o.setInertia(e,u.inertia),o.setPosition(e,u.centre)}},o.setCentre=function(e,t,n){n?(e.positionPrev.x+=t.x,e.positionPrev.y+=t.y,e.position.x+=t.x,e.position.y+=t.y):(e.positionPrev.x=t.x-(e.position.x-e.positionPrev.x),e.positionPrev.y=t.y-(e.position.y-e.positionPrev.y),e.position.x=t.x,e.position.y=t.y)},o.setPosition=function(e,t,n){var o=r.sub(t,e.position);n?(e.positionPrev.x=e.position.x,e.positionPrev.y=e.position.y,e.velocity.x=o.x,e.velocity.y=o.y,e.speed=r.magnitude(o)):(e.positionPrev.x+=o.x,e.positionPrev.y+=o.y);for(var a=0;a<e.parts.length;a++){var s=e.parts[a];s.position.x+=o.x,s.position.y+=o.y,i.translate(s.vertices,o),l.update(s.bounds,s.vertices,e.velocity)}},o.setAngle=function(e,t,n){var o=t-e.angle;n?(e.anglePrev=e.angle,e.angularVelocity=o,e.angularSpeed=Math.abs(o)):e.anglePrev+=o;for(var a=0;a<e.parts.length;a++){var s=e.parts[a];s.angle+=o,i.rotate(s.vertices,o,e.position),c.rotate(s.axes,o),l.update(s.bounds,s.vertices,e.velocity),a>0&&r.rotateAbout(s.position,o,e.position,s.position)}},o.setVelocity=function(e,t){var n=e.deltaTime/o._baseDelta;e.positionPrev.x=e.position.x-t.x*n,e.positionPrev.y=e.position.y-t.y*n,e.velocity.x=(e.position.x-e.positionPrev.x)/n,e.velocity.y=(e.position.y-e.positionPrev.y)/n,e.speed=r.magnitude(e.velocity)},o.getVelocity=function(e){var t=o._baseDelta/e.deltaTime;return{x:(e.position.x-e.positionPrev.x)*t,y:(e.position.y-e.positionPrev.y)*t}},o.getSpeed=function(e){return r.magnitude(o.getVelocity(e))},o.setSpeed=function(e,t){o.setVelocity(e,r.mult(r.normalise(o.getVelocity(e)),t))},o.setAngularVelocity=function(e,t){var n=e.deltaTime/o._baseDelta;e.anglePrev=e.angle-t*n,e.angularVelocity=(e.angle-e.anglePrev)/n,e.angularSpeed=Math.abs(e.angularVelocity)},o.getAngularVelocity=function(e){return(e.angle-e.anglePrev)*o._baseDelta/e.deltaTime},o.getAngularSpeed=function(e){return Math.abs(o.getAngularVelocity(e))},o.setAngularSpeed=function(e,t){o.setAngularVelocity(e,s.sign(o.getAngularVelocity(e))*t)},o.translate=function(e,t,n){o.setPosition(e,r.add(e.position,t),n)},o.rotate=function(e,t,n,i){if(n){var r=Math.cos(t),a=Math.sin(t),s=e.position.x-n.x,l=e.position.y-n.y;o.setPosition(e,{x:n.x+(s*r-l*a),y:n.y+(s*a+l*r)},i),o.setAngle(e,e.angle+t,i)}else o.setAngle(e,e.angle+t,i)},o.scale=function(e,t,n,r){var a=0,s=0;r=r||e.position;for(var u=0;u<e.parts.length;u++){var d=e.parts[u];i.scale(d.vertices,t,n,r),d.axes=c.fromVertices(d.vertices),d.area=i.area(d.vertices),o.setMass(d,e.density*d.area),i.translate(d.vertices,{x:-d.position.x,y:-d.position.y}),o.setInertia(d,o._inertiaScale*i.inertia(d.vertices,d.mass)),i.translate(d.vertices,{x:d.position.x,y:d.position.y}),u>0&&(a+=d.area,s+=d.inertia),d.position.x=r.x+(d.position.x-r.x)*t,d.position.y=r.y+(d.position.y-r.y)*n,l.update(d.bounds,d.vertices,e.velocity)}e.parts.length>1&&(e.area=a,e.isStatic||(o.setMass(e,e.density*a),o.setInertia(e,s))),e.circleRadius&&(t===n?e.circleRadius*=t:e.circleRadius=null)},o.update=function(e,t){var n=(t=(void 0!==t?t:1e3/60)*e.timeScale)*t,a=o._timeCorrection?t/(e.deltaTime||t):1,u=1-e.frictionAir*(t/s._baseDelta),d=(e.position.x-e.positionPrev.x)*a,p=(e.position.y-e.positionPrev.y)*a;e.velocity.x=d*u+e.force.x/e.mass*n,e.velocity.y=p*u+e.force.y/e.mass*n,e.positionPrev.x=e.position.x,e.positionPrev.y=e.position.y,e.position.x+=e.velocity.x,e.position.y+=e.velocity.y,e.deltaTime=t,e.angularVelocity=(e.angle-e.anglePrev)*u*a+e.torque/e.inertia*n,e.anglePrev=e.angle,e.angle+=e.angularVelocity;for(var f=0;f<e.parts.length;f++){var v=e.parts[f];i.translate(v.vertices,e.velocity),f>0&&(v.position.x+=e.velocity.x,v.position.y+=e.velocity.y),0!==e.angularVelocity&&(i.rotate(v.vertices,e.angularVelocity,e.position),c.rotate(v.axes,e.angularVelocity),f>0&&r.rotateAbout(v.position,e.angularVelocity,e.position,v.position)),l.update(v.bounds,v.vertices,e.velocity)}},o.updateVelocities=function(e){var t=o._baseDelta/e.deltaTime,n=e.velocity;n.x=(e.position.x-e.positionPrev.x)*t,n.y=(e.position.y-e.positionPrev.y)*t,e.speed=Math.sqrt(n.x*n.x+n.y*n.y),e.angularVelocity=(e.angle-e.anglePrev)*t,e.angularSpeed=Math.abs(e.angularVelocity)},o.applyForce=function(e,t,n){var o=t.x-e.position.x,i=t.y-e.position.y;e.force.x+=n.x,e.force.y+=n.y,e.torque+=o*n.y-i*n.x},o._totalProperties=function(e){for(var t={mass:0,area:0,inertia:0,centre:{x:0,y:0}},n=1===e.parts.length?0:1;n<e.parts.length;n++){var o=e.parts[n],i=o.mass!==1/0?o.mass:1;t.mass+=i,t.area+=o.area,t.inertia+=o.inertia,t.centre=r.add(t.centre,r.mult(o.position,i))}return t.centre=r.div(t.centre,t.mass),t}}()},function(e,t,n){var o={};e.exports=o;var i=n(0);o.on=function(e,t,n){for(var o,i=t.split(" "),r=0;r<i.length;r++)o=i[r],e.events=e.events||{},e.events[o]=e.events[o]||[],e.events[o].push(n);return n},o.off=function(e,t,n){if(t){"function"==typeof t&&(n=t,t=i.keys(e.events).join(" "));for(var o=t.split(" "),r=0;r<o.length;r++){var a=e.events[o[r]],s=[];if(n&&a)for(var l=0;l<a.length;l++)a[l]!==n&&s.push(a[l]);e.events[o[r]]=s}}else e.events={}},o.trigger=function(e,t,n){var o,r,a,s,l=e.events;if(l&&i.keys(l).length>0){n||(n={}),o=t.split(" ");for(var c=0;c<o.length;c++)if(a=l[r=o[c]]){(s=i.clone(n,!1)).name=r,s.source=e;for(var u=0;u<a.length;u++)a[u].apply(e,[s])}}}},function(e,t,n){var o={};e.exports=o;var i=n(5),r=n(0),a=n(1),s=n(4);o.create=function(e){return r.extend({id:r.nextId(),type:"composite",parent:null,isModified:!1,bodies:[],constraints:[],composites:[],label:"Composite",plugin:{},cache:{allBodies:null,allConstraints:null,allComposites:null}},e)},o.setModified=function(e,t,n,i){if(e.isModified=t,t&&e.cache&&(e.cache.allBodies=null,e.cache.allConstraints=null,e.cache.allComposites=null),n&&e.parent&&o.setModified(e.parent,t,n,i),i)for(var r=0;r<e.composites.length;r++){var a=e.composites[r];o.setModified(a,t,n,i)}},o.add=function(e,t){var n=[].concat(t);i.trigger(e,"beforeAdd",{object:t});for(var a=0;a<n.length;a++){var s=n[a];switch(s.type){case"body":if(s.parent!==s){r.warn("Composite.add: skipped adding a compound body part (you must add its parent instead)");break}o.addBody(e,s);break;case"constraint":o.addConstraint(e,s);break;case"composite":o.addComposite(e,s);break;case"mouseConstraint":o.addConstraint(e,s.constraint)}}return i.trigger(e,"afterAdd",{object:t}),e},o.remove=function(e,t,n){var r=[].concat(t);i.trigger(e,"beforeRemove",{object:t});for(var a=0;a<r.length;a++){var s=r[a];switch(s.type){case"body":o.removeBody(e,s,n);break;case"constraint":o.removeConstraint(e,s,n);break;case"composite":o.removeComposite(e,s,n);break;case"mouseConstraint":o.removeConstraint(e,s.constraint)}}return i.trigger(e,"afterRemove",{object:t}),e},o.addComposite=function(e,t){return e.composites.push(t),t.parent=e,o.setModified(e,!0,!0,!1),e},o.removeComposite=function(e,t,n){var i=r.indexOf(e.composites,t);if(-1!==i){var a=o.allBodies(t);o.removeCompositeAt(e,i);for(var s=0;s<a.length;s++)a[s].sleepCounter=0}if(n)for(s=0;s<e.composites.length;s++)o.removeComposite(e.composites[s],t,!0);return e},o.removeCompositeAt=function(e,t){return e.composites.splice(t,1),o.setModified(e,!0,!0,!1),e},o.addBody=function(e,t){return e.bodies.push(t),o.setModified(e,!0,!0,!1),e},o.removeBody=function(e,t,n){var i=r.indexOf(e.bodies,t);if(-1!==i&&(o.removeBodyAt(e,i),t.sleepCounter=0),n)for(var a=0;a<e.composites.length;a++)o.removeBody(e.composites[a],t,!0);return e},o.removeBodyAt=function(e,t){return e.bodies.splice(t,1),o.setModified(e,!0,!0,!1),e},o.addConstraint=function(e,t){return e.constraints.push(t),o.setModified(e,!0,!0,!1),e},o.removeConstraint=function(e,t,n){var i=r.indexOf(e.constraints,t);if(-1!==i&&o.removeConstraintAt(e,i),n)for(var a=0;a<e.composites.length;a++)o.removeConstraint(e.composites[a],t,!0);return e},o.removeConstraintAt=function(e,t){return e.constraints.splice(t,1),o.setModified(e,!0,!0,!1),e},o.clear=function(e,t,n){if(n)for(var i=0;i<e.composites.length;i++)o.clear(e.composites[i],t,!0);return t?e.bodies=e.bodies.filter((function(e){return e.isStatic})):e.bodies.length=0,e.constraints.length=0,e.composites.length=0,o.setModified(e,!0,!0,!1),e},o.allBodies=function(e){if(e.cache&&e.cache.allBodies)return e.cache.allBodies;for(var t=[].concat(e.bodies),n=0;n<e.composites.length;n++)t=t.concat(o.allBodies(e.composites[n]));return e.cache&&(e.cache.allBodies=t),t},o.allConstraints=function(e){if(e.cache&&e.cache.allConstraints)return e.cache.allConstraints;for(var t=[].concat(e.constraints),n=0;n<e.composites.length;n++)t=t.concat(o.allConstraints(e.composites[n]));return e.cache&&(e.cache.allConstraints=t),t},o.allComposites=function(e){if(e.cache&&e.cache.allComposites)return e.cache.allComposites;for(var t=[].concat(e.composites),n=0;n<e.composites.length;n++)t=t.concat(o.allComposites(e.composites[n]));return e.cache&&(e.cache.allComposites=t),t},o.get=function(e,t,n){var i,r;switch(n){case"body":i=o.allBodies(e);break;case"constraint":i=o.allConstraints(e);break;case"composite":i=o.allComposites(e).concat(e)}return i?0===(r=i.filter((function(e){return e.id.toString()===t.toString()}))).length?null:r[0]:null},o.move=function(e,t,n){return o.remove(e,t),o.add(n,t),e},o.rebase=function(e){for(var t=o.allBodies(e).concat(o.allConstraints(e)).concat(o.allComposites(e)),n=0;n<t.length;n++)t[n].id=r.nextId();return e},o.translate=function(e,t,n){for(var i=n?o.allBodies(e):e.bodies,r=0;r<i.length;r++)s.translate(i[r],t);return e},o.rotate=function(e,t,n,i){for(var r=Math.cos(t),a=Math.sin(t),l=i?o.allBodies(e):e.bodies,c=0;c<l.length;c++){var u=l[c],d=u.position.x-n.x,p=u.position.y-n.y;s.setPosition(u,{x:n.x+(d*r-p*a),y:n.y+(d*a+p*r)}),s.rotate(u,t)}return e},o.scale=function(e,t,n,i,r){for(var a=r?o.allBodies(e):e.bodies,l=0;l<a.length;l++){var c=a[l],u=c.position.x-i.x,d=c.position.y-i.y;s.setPosition(c,{x:i.x+u*t,y:i.y+d*n}),s.scale(c,t,n)}return e},o.bounds=function(e){for(var t=o.allBodies(e),n=[],i=0;i<t.length;i+=1){var r=t[i];n.push(r.bounds.min,r.bounds.max)}return a.create(n)}},function(e,t,n){var o={};e.exports=o;var i=n(4),r=n(5),a=n(0);o._motionWakeThreshold=.18,o._motionSleepThreshold=.08,o._minBias=.9,o.update=function(e,t){for(var n=t/a._baseDelta,r=o._motionSleepThreshold,s=0;s<e.length;s++){var l=e[s],c=i.getSpeed(l),u=i.getAngularSpeed(l),d=c*c+u*u;if(0===l.force.x&&0===l.force.y){var p=Math.min(l.motion,d),f=Math.max(l.motion,d);l.motion=o._minBias*p+(1-o._minBias)*f,l.sleepThreshold>0&&l.motion<r?(l.sleepCounter+=1,l.sleepCounter>=l.sleepThreshold/n&&o.set(l,!0)):l.sleepCounter>0&&(l.sleepCounter-=1)}else o.set(l,!1)}},o.afterCollisions=function(e){for(var t=o._motionSleepThreshold,n=0;n<e.length;n++){var i=e[n];if(i.isActive){var r=i.collision,a=r.bodyA.parent,s=r.bodyB.parent;if(!(a.isSleeping&&s.isSleeping||a.isStatic||s.isStatic)&&(a.isSleeping||s.isSleeping)){var l=a.isSleeping&&!a.isStatic?a:s,c=l===a?s:a;!l.isStatic&&c.motion>t&&o.set(l,!1)}}}},o.set=function(e,t){var n=e.isSleeping;t?(e.isSleeping=!0,e.sleepCounter=e.sleepThreshold,e.positionImpulse.x=0,e.positionImpulse.y=0,e.positionPrev.x=e.position.x,e.positionPrev.y=e.position.y,e.anglePrev=e.angle,e.speed=0,e.angularSpeed=0,e.motion=0,n||r.trigger(e,"sleepStart")):(e.isSleeping=!1,e.sleepCounter=0,n&&r.trigger(e,"sleepEnd"))}},function(e,t,n){var o={};e.exports=o;var i,r,a,s=n(3),l=n(9);i=[],r={overlap:0,axis:null},a={overlap:0,axis:null},o.create=function(e,t){return{pair:null,collided:!1,bodyA:e,bodyB:t,parentA:e.parent,parentB:t.parent,depth:0,normal:{x:0,y:0},tangent:{x:0,y:0},penetration:{x:0,y:0},supports:[null,null],supportCount:0}},o.collides=function(e,t,n){if(o._overlapAxes(r,e.vertices,t.vertices,e.axes),r.overlap<=0)return null;if(o._overlapAxes(a,t.vertices,e.vertices,t.axes),a.overlap<=0)return null;var i,c,u=n&&n.table[l.id(e,t)];u?i=u.collision:((i=o.create(e,t)).collided=!0,i.bodyA=e.id<t.id?e:t,i.bodyB=e.id<t.id?t:e,i.parentA=i.bodyA.parent,i.parentB=i.bodyB.parent),e=i.bodyA,t=i.bodyB,c=r.overlap<a.overlap?r:a;var d=i.normal,p=i.tangent,f=i.penetration,v=i.supports,m=c.overlap,y=c.axis,g=y.x,x=y.y;g*(t.position.x-e.position.x)+x*(t.position.y-e.position.y)>=0&&(g=-g,x=-x),d.x=g,d.y=x,p.x=-x,p.y=g,f.x=g*m,f.y=x*m,i.depth=m;var h=o._findSupports(e,t,d,1),b=0;if(s.contains(e.vertices,h[0])&&(v[b++]=h[0]),s.contains(e.vertices,h[1])&&(v[b++]=h[1]),b<2){var S=o._findSupports(t,e,d,-1);s.contains(t.vertices,S[0])&&(v[b++]=S[0]),b<2&&s.contains(t.vertices,S[1])&&(v[b++]=S[1])}return 0===b&&(v[b++]=h[0]),i.supportCount=b,i},o._overlapAxes=function(e,t,n,o){var i,r,a,s,l,c,u=t.length,d=n.length,p=t[0].x,f=t[0].y,v=n[0].x,m=n[0].y,y=o.length,g=Number.MAX_VALUE,x=0;for(l=0;l<y;l++){var h=o[l],b=h.x,S=h.y,w=p*b+f*S,A=v*b+m*S,P=w,B=A;for(c=1;c<u;c+=1)(s=t[c].x*b+t[c].y*S)>P?P=s:s<w&&(w=s);for(c=1;c<d;c+=1)(s=n[c].x*b+n[c].y*S)>B?B=s:s<A&&(A=s);if((i=(r=P-A)<(a=B-w)?r:a)<g&&(g=i,x=l,i<=0))break}e.axis=o[x],e.overlap=g},o._findSupports=function(e,t,n,o){var r,a,s,l=t.vertices,c=l.length,u=e.position.x,d=e.position.y,p=n.x*o,f=n.y*o,v=l[0],m=v,y=p*(u-m.x)+f*(d-m.y);for(s=1;s<c;s+=1)(a=p*(u-(m=l[s]).x)+f*(d-m.y))<y&&(y=a,v=m);return y=p*(u-(r=l[(c+v.index-1)%c]).x)+f*(d-r.y),p*(u-(m=l[(v.index+1)%c]).x)+f*(d-m.y)<y?(i[0]=v,i[1]=m,i):(i[0]=v,i[1]=r,i)}},function(e,t,n){var o={};e.exports=o;var i=n(16);o.create=function(e,t){var n=e.bodyA,r=e.bodyB,a={id:o.id(n,r),bodyA:n,bodyB:r,collision:e,contacts:[i.create(),i.create()],contactCount:0,separation:0,isActive:!0,isSensor:n.isSensor||r.isSensor,timeCreated:t,timeUpdated:t,inverseMass:0,friction:0,frictionStatic:0,restitution:0,slop:0};return o.update(a,e,t),a},o.update=function(e,t,n){var o=t.supports,i=t.supportCount,r=e.contacts,a=t.parentA,s=t.parentB;e.isActive=!0,e.timeUpdated=n,e.collision=t,e.separation=t.depth,e.inverseMass=a.inverseMass+s.inverseMass,e.friction=a.friction<s.friction?a.friction:s.friction,e.frictionStatic=a.frictionStatic>s.frictionStatic?a.frictionStatic:s.frictionStatic,e.restitution=a.restitution>s.restitution?a.restitution:s.restitution,e.slop=a.slop>s.slop?a.slop:s.slop,e.contactCount=i,t.pair=e;var l=o[0],c=r[0],u=o[1],d=r[1];d.vertex!==l&&c.vertex!==u||(r[1]=c,r[0]=c=d,d=r[1]),c.vertex=l,d.vertex=u},o.setActive=function(e,t,n){t?(e.isActive=!0,e.timeUpdated=n):(e.isActive=!1,e.contactCount=0)},o.id=function(e,t){return e.id<t.id?e.id.toString(36)+":"+t.id.toString(36):t.id.toString(36)+":"+e.id.toString(36)}},function(e,t,n){var o={};e.exports=o;var i=n(3),r=n(2),a=n(7),s=n(1),l=n(11),c=n(0);o._warming=.4,o._torqueDampen=1,o._minLength=1e-6,o.create=function(e){var t=e;t.bodyA&&!t.pointA&&(t.pointA={x:0,y:0}),t.bodyB&&!t.pointB&&(t.pointB={x:0,y:0});var n=t.bodyA?r.add(t.bodyA.position,t.pointA):t.pointA,o=t.bodyB?r.add(t.bodyB.position,t.pointB):t.pointB,i=r.magnitude(r.sub(n,o));t.length=void 0!==t.length?t.length:i,t.id=t.id||c.nextId(),t.label=t.label||"Constraint",t.type="constraint",t.stiffness=t.stiffness||(t.length>0?1:.7),t.damping=t.damping||0,t.angularStiffness=t.angularStiffness||0,t.angleA=t.bodyA?t.bodyA.angle:t.angleA,t.angleB=t.bodyB?t.bodyB.angle:t.angleB,t.plugin={};var a={visible:!0,lineWidth:2,strokeStyle:"#ffffff",type:"line",anchors:!0};return 0===t.length&&t.stiffness>.1?(a.type="pin",a.anchors=!1):t.stiffness<.9&&(a.type="spring"),t.render=c.extend(a,t.render),t},o.preSolveAll=function(e){for(var t=0;t<e.length;t+=1){var n=e[t],o=n.constraintImpulse;n.isStatic||0===o.x&&0===o.y&&0===o.angle||(n.position.x+=o.x,n.position.y+=o.y,n.angle+=o.angle)}},o.solveAll=function(e,t){for(var n=c.clamp(t/c._baseDelta,0,1),i=0;i<e.length;i+=1){var r=e[i],a=!r.bodyA||r.bodyA&&r.bodyA.isStatic,s=!r.bodyB||r.bodyB&&r.bodyB.isStatic;(a||s)&&o.solve(e[i],n)}for(i=0;i<e.length;i+=1)a=!(r=e[i]).bodyA||r.bodyA&&r.bodyA.isStatic,s=!r.bodyB||r.bodyB&&r.bodyB.isStatic,a||s||o.solve(e[i],n)},o.solve=function(e,t){var n=e.bodyA,i=e.bodyB,a=e.pointA,s=e.pointB;if(n||i){n&&!n.isStatic&&(r.rotate(a,n.angle-e.angleA,a),e.angleA=n.angle),i&&!i.isStatic&&(r.rotate(s,i.angle-e.angleB,s),e.angleB=i.angle);var l=a,c=s;if(n&&(l=r.add(n.position,a)),i&&(c=r.add(i.position,s)),l&&c){var u=r.sub(l,c),d=r.magnitude(u);d<o._minLength&&(d=o._minLength);var p,f,v,m,y,g=(d-e.length)/d,x=e.stiffness>=1||0===e.length?e.stiffness*t:e.stiffness*t*t,h=e.damping*t,b=r.mult(u,g*x),S=(n?n.inverseMass:0)+(i?i.inverseMass:0),w=S+((n?n.inverseInertia:0)+(i?i.inverseInertia:0));if(h>0){var A=r.create();v=r.div(u,d),y=r.sub(i&&r.sub(i.position,i.positionPrev)||A,n&&r.sub(n.position,n.positionPrev)||A),m=r.dot(v,y)}n&&!n.isStatic&&(f=n.inverseMass/S,n.constraintImpulse.x-=b.x*f,n.constraintImpulse.y-=b.y*f,n.position.x-=b.x*f,n.position.y-=b.y*f,h>0&&(n.positionPrev.x-=h*v.x*m*f,n.positionPrev.y-=h*v.y*m*f),p=r.cross(a,b)/w*o._torqueDampen*n.inverseInertia*(1-e.angularStiffness),n.constraintImpulse.angle-=p,n.angle-=p),i&&!i.isStatic&&(f=i.inverseMass/S,i.constraintImpulse.x+=b.x*f,i.constraintImpulse.y+=b.y*f,i.position.x+=b.x*f,i.position.y+=b.y*f,h>0&&(i.positionPrev.x+=h*v.x*m*f,i.positionPrev.y+=h*v.y*m*f),p=r.cross(s,b)/w*o._torqueDampen*i.inverseInertia*(1-e.angularStiffness),i.constraintImpulse.angle+=p,i.angle+=p)}}},o.postSolveAll=function(e){for(var t=0;t<e.length;t++){var n=e[t],c=n.constraintImpulse;if(!(n.isStatic||0===c.x&&0===c.y&&0===c.angle)){a.set(n,!1);for(var u=0;u<n.parts.length;u++){var d=n.parts[u];i.translate(d.vertices,c),u>0&&(d.position.x+=c.x,d.position.y+=c.y),0!==c.angle&&(i.rotate(d.vertices,c.angle,n.position),l.rotate(d.axes,c.angle),u>0&&r.rotateAbout(d.position,c.angle,n.position,d.position)),s.update(d.bounds,d.vertices,n.velocity)}c.angle*=o._warming,c.x*=o._warming,c.y*=o._warming}}},o.pointAWorld=function(e){return{x:(e.bodyA?e.bodyA.position.x:0)+(e.pointA?e.pointA.x:0),y:(e.bodyA?e.bodyA.position.y:0)+(e.pointA?e.pointA.y:0)}},o.pointBWorld=function(e){return{x:(e.bodyB?e.bodyB.position.x:0)+(e.pointB?e.pointB.x:0),y:(e.bodyB?e.bodyB.position.y:0)+(e.pointB?e.pointB.y:0)}},o.currentLength=function(e){var t=(e.bodyA?e.bodyA.position.x:0)+(e.pointA?e.pointA.x:0),n=(e.bodyA?e.bodyA.position.y:0)+(e.pointA?e.pointA.y:0),o=t-((e.bodyB?e.bodyB.position.x:0)+(e.pointB?e.pointB.x:0)),i=n-((e.bodyB?e.bodyB.position.y:0)+(e.pointB?e.pointB.y:0));return Math.sqrt(o*o+i*i)}},function(e,t,n){var o={};e.exports=o;var i=n(2),r=n(0);o.fromVertices=function(e){for(var t={},n=0;n<e.length;n++){var o=(n+1)%e.length,a=i.normalise({x:e[o].y-e[n].y,y:e[n].x-e[o].x}),s=0===a.y?1/0:a.x/a.y;t[s=s.toFixed(3).toString()]=a}return r.values(t)},o.rotate=function(e,t){if(0!==t)for(var n=Math.cos(t),o=Math.sin(t),i=0;i<e.length;i++){var r,a=e[i];r=a.x*n-a.y*o,a.y=a.x*o+a.y*n,a.x=r}}},function(e,t,n){var o={};e.exports=o;var i=n(3),r=n(0),a=n(4),s=n(1),l=n(2);o.rectangle=function(e,t,n,o,s){s=s||{};var l={label:"Rectangle Body",position:{x:e,y:t},vertices:i.fromPath("L 0 0 L "+n+" 0 L "+n+" "+o+" L 0 "+o)};if(s.chamfer){var c=s.chamfer;l.vertices=i.chamfer(l.vertices,c.radius,c.quality,c.qualityMin,c.qualityMax),delete s.chamfer}return a.create(r.extend({},l,s))},o.trapezoid=function(e,t,n,o,s,l){l=l||{},s>=1&&r.warn("Bodies.trapezoid: slope parameter must be < 1.");var c,u=n*(s*=.5),d=u+(1-2*s)*n,p=d+u;c=s<.5?"L 0 0 L "+u+" "+-o+" L "+d+" "+-o+" L "+p+" 0":"L 0 0 L "+d+" "+-o+" L "+p+" 0";var f={label:"Trapezoid Body",position:{x:e,y:t},vertices:i.fromPath(c)};if(l.chamfer){var v=l.chamfer;f.vertices=i.chamfer(f.vertices,v.radius,v.quality,v.qualityMin,v.qualityMax),delete l.chamfer}return a.create(r.extend({},f,l))},o.circle=function(e,t,n,i,a){i=i||{};var s={label:"Circle Body",circleRadius:n};a=a||25;var l=Math.ceil(Math.max(10,Math.min(a,n)));return l%2==1&&(l+=1),o.polygon(e,t,l,n,r.extend({},s,i))},o.polygon=function(e,t,n,s,l){if(l=l||{},n<3)return o.circle(e,t,s,l);for(var c=2*Math.PI/n,u="",d=.5*c,p=0;p<n;p+=1){var f=d+p*c,v=Math.cos(f)*s,m=Math.sin(f)*s;u+="L "+v.toFixed(3)+" "+m.toFixed(3)+" "}var y={label:"Polygon Body",position:{x:e,y:t},vertices:i.fromPath(u)};if(l.chamfer){var g=l.chamfer;y.vertices=i.chamfer(y.vertices,g.radius,g.quality,g.qualityMin,g.qualityMax),delete l.chamfer}return a.create(r.extend({},y,l))},o.fromVertices=function(e,t,n,o,c,u,d,p){var f,v,m,y,g,x,h,b,S,w,A=r.getDecomp();for(f=Boolean(A&&A.quickDecomp),o=o||{},m=[],c=void 0!==c&&c,u=void 0!==u?u:.01,d=void 0!==d?d:10,p=void 0!==p?p:.01,r.isArray(n[0])||(n=[n]),S=0;S<n.length;S+=1)if(g=n[S],!(y=i.isConvex(g))&&!f&&r.warnOnce("Bodies.fromVertices: Install the 'poly-decomp' library and use Common.setDecomp or provide 'decomp' as a global to decompose concave vertices."),y||!f)g=y?i.clockwiseSort(g):i.hull(g),m.push({position:{x:e,y:t},vertices:g});else{var P=g.map((function(e){return[e.x,e.y]}));A.makeCCW(P),!1!==u&&A.removeCollinearPoints(P,u),!1!==p&&A.removeDuplicatePoints&&A.removeDuplicatePoints(P,p);var B=A.quickDecomp(P);for(x=0;x<B.length;x++){var M=B[x].map((function(e){return{x:e[0],y:e[1]}}));d>0&&i.area(M)<d||m.push({position:i.centre(M),vertices:M})}}for(x=0;x<m.length;x++)m[x]=a.create(r.extend(m[x],o));if(c)for(x=0;x<m.length;x++){var _=m[x];for(h=x+1;h<m.length;h++){var C=m[h];if(s.overlaps(_.bounds,C.bounds)){var k=_.vertices,I=C.vertices;for(b=0;b<_.vertices.length;b++)for(w=0;w<C.vertices.length;w++){var T=l.magnitudeSquared(l.sub(k[(b+1)%k.length],I[w])),R=l.magnitudeSquared(l.sub(k[b],I[(w+1)%I.length]));T<5&&R<5&&(k[b].isInternal=!0,I[w].isInternal=!0)}}}}return m.length>1?(v=a.create(r.extend({parts:m.slice(0)},o)),a.setPosition(v,{x:e,y:t}),v):m[0]}},function(e,t,n){var o={};e.exports=o;var i=n(0),r=n(8);o.create=function(e){return i.extend({bodies:[],collisions:[],pairs:null},e)},o.setBodies=function(e,t){e.bodies=t.slice(0)},o.clear=function(e){e.bodies=[],e.collisions=[]},o.collisions=function(e){var t,n,i=e.pairs,a=e.bodies,s=a.length,l=o.canCollide,c=r.collides,u=e.collisions,d=0;for(a.sort(o._compareBoundsX),t=0;t<s;t++){var p=a[t],f=p.bounds,v=p.bounds.max.x,m=p.bounds.max.y,y=p.bounds.min.y,g=p.isStatic||p.isSleeping,x=p.parts.length,h=1===x;for(n=t+1;n<s;n++){var b=a[n];if((C=b.bounds).min.x>v)break;if(!(m<C.min.y||y>C.max.y)&&(!g||!b.isStatic&&!b.isSleeping)&&l(p.collisionFilter,b.collisionFilter)){var S=b.parts.length;if(h&&1===S)(M=c(p,b,i))&&(u[d++]=M);else for(var w=S>1?1:0,A=x>1?1:0;A<x;A++)for(var P=p.parts[A],B=(f=P.bounds,w);B<S;B++){var M,_=b.parts[B],C=_.bounds;f.min.x>C.max.x||f.max.x<C.min.x||f.max.y<C.min.y||f.min.y>C.max.y||(M=c(P,_,i))&&(u[d++]=M)}}}}return u.length!==d&&(u.length=d),u},o.canCollide=function(e,t){return e.group===t.group&&0!==e.group?e.group>0:0!=(e.mask&t.category)&&0!=(t.mask&e.category)},o._compareBoundsX=function(e,t){return e.bounds.min.x-t.bounds.min.x}},function(e,t,n){var o={};e.exports=o;var i=n(0);o.create=function(e){var t={};return e||i.log("Mouse.create: element was undefined, defaulting to document.body","warn"),t.element=e||document.body,t.absolute={x:0,y:0},t.position={x:0,y:0},t.mousedownPosition={x:0,y:0},t.mouseupPosition={x:0,y:0},t.offset={x:0,y:0},t.scale={x:1,y:1},t.wheelDelta=0,t.button=-1,t.pixelRatio=parseInt(t.element.getAttribute("data-pixel-ratio"),10)||1,t.sourceEvents={mousemove:null,mousedown:null,mouseup:null,mousewheel:null},t.mousemove=function(e){var n=o._getRelativeMousePosition(e,t.element,t.pixelRatio);e.changedTouches&&(t.button=0,e.preventDefault()),t.absolute.x=n.x,t.absolute.y=n.y,t.position.x=t.absolute.x*t.scale.x+t.offset.x,t.position.y=t.absolute.y*t.scale.y+t.offset.y,t.sourceEvents.mousemove=e},t.mousedown=function(e){var n=o._getRelativeMousePosition(e,t.element,t.pixelRatio);e.changedTouches?(t.button=0,e.preventDefault()):t.button=e.button,t.absolute.x=n.x,t.absolute.y=n.y,t.position.x=t.absolute.x*t.scale.x+t.offset.x,t.position.y=t.absolute.y*t.scale.y+t.offset.y,t.mousedownPosition.x=t.position.x,t.mousedownPosition.y=t.position.y,t.sourceEvents.mousedown=e},t.mouseup=function(e){var n=o._getRelativeMousePosition(e,t.element,t.pixelRatio);e.changedTouches&&e.preventDefault(),t.button=-1,t.absolute.x=n.x,t.absolute.y=n.y,t.position.x=t.absolute.x*t.scale.x+t.offset.x,t.position.y=t.absolute.y*t.scale.y+t.offset.y,t.mouseupPosition.x=t.position.x,t.mouseupPosition.y=t.position.y,t.sourceEvents.mouseup=e},t.mousewheel=function(e){t.wheelDelta=Math.max(-1,Math.min(1,e.wheelDelta||-e.detail)),e.preventDefault(),t.sourceEvents.mousewheel=e},o.setElement(t,t.element),t},o.setElement=function(e,t){e.element=t,t.addEventListener("mousemove",e.mousemove,{passive:!0}),t.addEventListener("mousedown",e.mousedown,{passive:!0}),t.addEventListener("mouseup",e.mouseup,{passive:!0}),t.addEventListener("wheel",e.mousewheel,{passive:!1}),t.addEventListener("touchmove",e.mousemove,{passive:!1}),t.addEventListener("touchstart",e.mousedown,{passive:!1}),t.addEventListener("touchend",e.mouseup,{passive:!1})},o.clearSourceEvents=function(e){e.sourceEvents.mousemove=null,e.sourceEvents.mousedown=null,e.sourceEvents.mouseup=null,e.sourceEvents.mousewheel=null,e.wheelDelta=0},o.setOffset=function(e,t){e.offset.x=t.x,e.offset.y=t.y,e.position.x=e.absolute.x*e.scale.x+e.offset.x,e.position.y=e.absolute.y*e.scale.y+e.offset.y},o.setScale=function(e,t){e.scale.x=t.x,e.scale.y=t.y,e.position.x=e.absolute.x*e.scale.x+e.offset.x,e.position.y=e.absolute.y*e.scale.y+e.offset.y},o._getRelativeMousePosition=function(e,t,n){var o,i,r=t.getBoundingClientRect(),a=document.documentElement||document.body.parentNode||document.body,s=void 0!==window.pageXOffset?window.pageXOffset:a.scrollLeft,l=void 0!==window.pageYOffset?window.pageYOffset:a.scrollTop,c=e.changedTouches;return c?(o=c[0].pageX-r.left-s,i=c[0].pageY-r.top-l):(o=e.pageX-r.left-s,i=e.pageY-r.top-l),{x:o/(t.clientWidth/(t.width||t.clientWidth)*n),y:i/(t.clientHeight/(t.height||t.clientHeight)*n)}}},function(e,t,n){var o={};e.exports=o;var i=n(0);o._registry={},o.register=function(e){if(o.isPlugin(e)||i.warn("Plugin.register:",o.toString(e),"does not implement all required fields."),e.name in o._registry){var t=o._registry[e.name],n=o.versionParse(e.version).number,r=o.versionParse(t.version).number;n>r?(i.warn("Plugin.register:",o.toString(t),"was upgraded to",o.toString(e)),o._registry[e.name]=e):n<r?i.warn("Plugin.register:",o.toString(t),"can not be downgraded to",o.toString(e)):e!==t&&i.warn("Plugin.register:",o.toString(e),"is already registered to different plugin object")}else o._registry[e.name]=e;return e},o.resolve=function(e){return o._registry[o.dependencyParse(e).name]},o.toString=function(e){return"string"==typeof e?e:(e.name||"anonymous")+"@"+(e.version||e.range||"0.0.0")},o.isPlugin=function(e){return e&&e.name&&e.version&&e.install},o.isUsed=function(e,t){return e.used.indexOf(t)>-1},o.isFor=function(e,t){var n=e.for&&o.dependencyParse(e.for);return!e.for||t.name===n.name&&o.versionSatisfies(t.version,n.range)},o.use=function(e,t){if(e.uses=(e.uses||[]).concat(t||[]),0!==e.uses.length){for(var n=o.dependencies(e),r=i.topologicalSort(n),a=[],s=0;s<r.length;s+=1)if(r[s]!==e.name){var l=o.resolve(r[s]);l?o.isUsed(e,l.name)||(o.isFor(l,e)||(i.warn("Plugin.use:",o.toString(l),"is for",l.for,"but installed on",o.toString(e)+"."),l._warned=!0),l.install?l.install(e):(i.warn("Plugin.use:",o.toString(l),"does not specify an install function."),l._warned=!0),l._warned?(a.push("🔶 "+o.toString(l)),delete l._warned):a.push("✅ "+o.toString(l)),e.used.push(l.name)):a.push("❌ "+r[s])}a.length>0&&i.info(a.join("  "))}else i.warn("Plugin.use:",o.toString(e),"does not specify any dependencies to install.")},o.dependencies=function(e,t){var n=o.dependencyParse(e),r=n.name;if(!(r in(t=t||{}))){e=o.resolve(e)||e,t[r]=i.map(e.uses||[],(function(t){o.isPlugin(t)&&o.register(t);var r=o.dependencyParse(t),a=o.resolve(t);return a&&!o.versionSatisfies(a.version,r.range)?(i.warn("Plugin.dependencies:",o.toString(a),"does not satisfy",o.toString(r),"used by",o.toString(n)+"."),a._warned=!0,e._warned=!0):a||(i.warn("Plugin.dependencies:",o.toString(t),"used by",o.toString(n),"could not be resolved."),e._warned=!0),r.name}));for(var a=0;a<t[r].length;a+=1)o.dependencies(t[r][a],t);return t}},o.dependencyParse=function(e){return i.isString(e)?(/^[\w-]+(@(\*|[\^~]?\d+\.\d+\.\d+(-[0-9A-Za-z-+]+)?))?$/.test(e)||i.warn("Plugin.dependencyParse:",e,"is not a valid dependency string."),{name:e.split("@")[0],range:e.split("@")[1]||"*"}):{name:e.name,range:e.range||e.version}},o.versionParse=function(e){var t=/^(\*)|(\^|~|>=|>)?\s*((\d+)\.(\d+)\.(\d+))(-[0-9A-Za-z-+]+)?$/;t.test(e)||i.warn("Plugin.versionParse:",e,"is not a valid version or range.");var n=t.exec(e),o=Number(n[4]),r=Number(n[5]),a=Number(n[6]);return{isRange:Boolean(n[1]||n[2]),version:n[3],range:e,operator:n[1]||n[2]||"",major:o,minor:r,patch:a,parts:[o,r,a],prerelease:n[7],number:1e8*o+1e4*r+a}},o.versionSatisfies=function(e,t){t=t||"*";var n=o.versionParse(t),i=o.versionParse(e);if(n.isRange){if("*"===n.operator||"*"===e)return!0;if(">"===n.operator)return i.number>n.number;if(">="===n.operator)return i.number>=n.number;if("~"===n.operator)return i.major===n.major&&i.minor===n.minor&&i.patch>=n.patch;if("^"===n.operator)return n.major>0?i.major===n.major&&i.number>=n.number:n.minor>0?i.minor===n.minor&&i.patch>=n.patch:i.patch===n.patch}return e===t||"*"===e}},function(e,t){var n={};e.exports=n,n.create=function(e){return{vertex:e,normalImpulse:0,tangentImpulse:0}}},function(e,t,n){var o={};e.exports=o;var i=n(7),r=n(18),a=n(13),s=n(19),l=n(5),c=n(6),u=n(10),d=n(0),p=n(4);o._deltaMax=1e3/60,o.create=function(e){e=e||{};var t=d.extend({positionIterations:6,velocityIterations:4,constraintIterations:2,enableSleeping:!1,events:[],plugin:{},gravity:{x:0,y:1,scale:.001},timing:{timestamp:0,timeScale:1,lastDelta:0,lastElapsed:0,lastUpdatesPerFrame:0}},e);return t.world=e.world||c.create({label:"World"}),t.pairs=e.pairs||s.create(),t.detector=e.detector||a.create(),t.detector.pairs=t.pairs,t.grid={buckets:[]},t.world.gravity=t.gravity,t.broadphase=t.grid,t.metrics={},t},o.update=function(e,t){var n,p=d.now(),f=e.world,v=e.detector,m=e.pairs,y=e.timing,g=y.timestamp;t>o._deltaMax&&d.warnOnce("Matter.Engine.update: delta argument is recommended to be less than or equal to",o._deltaMax.toFixed(3),"ms."),t=void 0!==t?t:d._baseDelta,t*=y.timeScale,y.timestamp+=t,y.lastDelta=t;var x={timestamp:y.timestamp,delta:t};l.trigger(e,"beforeUpdate",x);var h=c.allBodies(f),b=c.allConstraints(f);for(f.isModified&&(a.setBodies(v,h),c.setModified(f,!1,!1,!0)),e.enableSleeping&&i.update(h,t),o._bodiesApplyGravity(h,e.gravity),t>0&&o._bodiesUpdate(h,t),l.trigger(e,"beforeSolve",x),u.preSolveAll(h),n=0;n<e.constraintIterations;n++)u.solveAll(b,t);u.postSolveAll(h);var S=a.collisions(v);s.update(m,S,g),e.enableSleeping&&i.afterCollisions(m.list),m.collisionStart.length>0&&l.trigger(e,"collisionStart",{pairs:m.collisionStart,timestamp:y.timestamp,delta:t});var w=d.clamp(20/e.positionIterations,0,1);for(r.preSolvePosition(m.list),n=0;n<e.positionIterations;n++)r.solvePosition(m.list,t,w);for(r.postSolvePosition(h),u.preSolveAll(h),n=0;n<e.constraintIterations;n++)u.solveAll(b,t);for(u.postSolveAll(h),r.preSolveVelocity(m.list),n=0;n<e.velocityIterations;n++)r.solveVelocity(m.list,t);return o._bodiesUpdateVelocities(h),m.collisionActive.length>0&&l.trigger(e,"collisionActive",{pairs:m.collisionActive,timestamp:y.timestamp,delta:t}),m.collisionEnd.length>0&&l.trigger(e,"collisionEnd",{pairs:m.collisionEnd,timestamp:y.timestamp,delta:t}),o._bodiesClearForces(h),l.trigger(e,"afterUpdate",x),e.timing.lastElapsed=d.now()-p,e},o.merge=function(e,t){if(d.extend(e,t),t.world){e.world=t.world,o.clear(e);for(var n=c.allBodies(e.world),r=0;r<n.length;r++){var a=n[r];i.set(a,!1),a.id=d.nextId()}}},o.clear=function(e){s.clear(e.pairs),a.clear(e.detector)},o._bodiesClearForces=function(e){for(var t=e.length,n=0;n<t;n++){var o=e[n];o.force.x=0,o.force.y=0,o.torque=0}},o._bodiesApplyGravity=function(e,t){var n=void 0!==t.scale?t.scale:.001,o=e.length;if((0!==t.x||0!==t.y)&&0!==n)for(var i=0;i<o;i++){var r=e[i];r.isStatic||r.isSleeping||(r.force.y+=r.mass*t.y*n,r.force.x+=r.mass*t.x*n)}},o._bodiesUpdate=function(e,t){for(var n=e.length,o=0;o<n;o++){var i=e[o];i.isStatic||i.isSleeping||p.update(i,t)}},o._bodiesUpdateVelocities=function(e){for(var t=e.length,n=0;n<t;n++)p.updateVelocities(e[n])}},function(e,t,n){var o={};e.exports=o;var i=n(3),r=n(0),a=n(1);o._restingThresh=2,o._restingThreshTangent=Math.sqrt(6),o._positionDampen=.9,o._positionWarming=.8,o._frictionNormalMultiplier=5,o._frictionMaxStatic=Number.MAX_VALUE,o.preSolvePosition=function(e){var t,n,o,i=e.length;for(t=0;t<i;t++)(n=e[t]).isActive&&(o=n.contactCount,n.collision.parentA.totalContacts+=o,n.collision.parentB.totalContacts+=o)},o.solvePosition=function(e,t,n){var i,a,s,l,c,u,d,p,f=o._positionDampen*(n||1),v=r.clamp(t/r._baseDelta,0,1),m=e.length;for(i=0;i<m;i++)(a=e[i]).isActive&&!a.isSensor&&(l=(s=a.collision).parentA,c=s.parentB,u=s.normal,a.separation=s.depth+u.x*(c.positionImpulse.x-l.positionImpulse.x)+u.y*(c.positionImpulse.y-l.positionImpulse.y));for(i=0;i<m;i++)(a=e[i]).isActive&&!a.isSensor&&(l=(s=a.collision).parentA,c=s.parentB,u=s.normal,p=a.separation-a.slop*v,(l.isStatic||c.isStatic)&&(p*=2),l.isStatic||l.isSleeping||(d=f/l.totalContacts,l.positionImpulse.x+=u.x*p*d,l.positionImpulse.y+=u.y*p*d),c.isStatic||c.isSleeping||(d=f/c.totalContacts,c.positionImpulse.x-=u.x*p*d,c.positionImpulse.y-=u.y*p*d))},o.postSolvePosition=function(e){for(var t=o._positionWarming,n=e.length,r=i.translate,s=a.update,l=0;l<n;l++){var c=e[l],u=c.positionImpulse,d=u.x,p=u.y,f=c.velocity;if(c.totalContacts=0,0!==d||0!==p){for(var v=0;v<c.parts.length;v++){var m=c.parts[v];r(m.vertices,u),s(m.bounds,m.vertices,f),m.position.x+=d,m.position.y+=p}c.positionPrev.x+=d,c.positionPrev.y+=p,d*f.x+p*f.y<0?(u.x=0,u.y=0):(u.x*=t,u.y*=t)}}},o.preSolveVelocity=function(e){var t,n,o=e.length;for(t=0;t<o;t++){var i=e[t];if(i.isActive&&!i.isSensor){var r=i.contacts,a=i.contactCount,s=i.collision,l=s.parentA,c=s.parentB,u=s.normal,d=s.tangent;for(n=0;n<a;n++){var p=r[n],f=p.vertex,v=p.normalImpulse,m=p.tangentImpulse;if(0!==v||0!==m){var y=u.x*v+d.x*m,g=u.y*v+d.y*m;l.isStatic||l.isSleeping||(l.positionPrev.x+=y*l.inverseMass,l.positionPrev.y+=g*l.inverseMass,l.anglePrev+=l.inverseInertia*((f.x-l.position.x)*g-(f.y-l.position.y)*y)),c.isStatic||c.isSleeping||(c.positionPrev.x-=y*c.inverseMass,c.positionPrev.y-=g*c.inverseMass,c.anglePrev-=c.inverseInertia*((f.x-c.position.x)*g-(f.y-c.position.y)*y))}}}}},o.solveVelocity=function(e,t){var n,i,a,s,l=t/r._baseDelta,c=l*l*l,u=-o._restingThresh*l,d=o._restingThreshTangent,p=o._frictionNormalMultiplier*l,f=o._frictionMaxStatic,v=e.length;for(a=0;a<v;a++){var m=e[a];if(m.isActive&&!m.isSensor){var y=m.collision,g=y.parentA,x=y.parentB,h=y.normal.x,b=y.normal.y,S=y.tangent.x,w=y.tangent.y,A=m.inverseMass,P=m.friction*m.frictionStatic*p,B=m.contacts,M=m.contactCount,_=1/M,C=g.position.x-g.positionPrev.x,k=g.position.y-g.positionPrev.y,I=g.angle-g.anglePrev,T=x.position.x-x.positionPrev.x,R=x.position.y-x.positionPrev.y,D=x.angle-x.anglePrev;for(s=0;s<M;s++){var V=B[s],E=V.vertex,L=E.x-g.position.x,F=E.y-g.position.y,O=E.x-x.position.x,H=E.y-x.position.y,q=C-F*I-(T-H*D),j=k+L*I-(R+O*D),U=h*q+b*j,W=S*q+w*j,N=m.separation+U,G=Math.min(N,1),z=(G=N<0?0:G)*P;W<-z||W>z?(i=W>0?W:-W,(n=m.friction*(W>0?1:-1)*c)<-i?n=-i:n>i&&(n=i)):(n=W,i=f);var X=L*b-F*h,Q=O*b-H*h,Y=_/(A+g.inverseInertia*X*X+x.inverseInertia*Q*Q),Z=(1+m.restitution)*U*Y;if(n*=Y,U<u)V.normalImpulse=0;else{var $=V.normalImpulse;V.normalImpulse+=Z,V.normalImpulse>0&&(V.normalImpulse=0),Z=V.normalImpulse-$}if(W<-d||W>d)V.tangentImpulse=0;else{var J=V.tangentImpulse;V.tangentImpulse+=n,V.tangentImpulse<-i&&(V.tangentImpulse=-i),V.tangentImpulse>i&&(V.tangentImpulse=i),n=V.tangentImpulse-J}var K=h*Z+S*n,ee=b*Z+w*n;g.isStatic||g.isSleeping||(g.positionPrev.x+=K*g.inverseMass,g.positionPrev.y+=ee*g.inverseMass,g.anglePrev+=(L*ee-F*K)*g.inverseInertia),x.isStatic||x.isSleeping||(x.positionPrev.x-=K*x.inverseMass,x.positionPrev.y-=ee*x.inverseMass,x.anglePrev-=(O*ee-H*K)*x.inverseInertia)}}}}},function(e,t,n){var o={};e.exports=o;var i=n(9),r=n(0);o.create=function(e){return r.extend({table:{},list:[],collisionStart:[],collisionActive:[],collisionEnd:[]},e)},o.update=function(e,t,n){var o,r,a,s=i.update,l=i.create,c=i.setActive,u=e.table,d=e.list,p=d.length,f=p,v=e.collisionStart,m=e.collisionEnd,y=e.collisionActive,g=t.length,x=0,h=0,b=0;for(a=0;a<g;a++)(r=(o=t[a]).pair)?(r.isActive&&(y[b++]=r),s(r,o,n)):(u[(r=l(o,n)).id]=r,v[x++]=r,d[f++]=r);for(f=0,p=d.length,a=0;a<p;a++)(r=d[a]).timeUpdated>=n?d[f++]=r:(c(r,!1,n),r.collision.bodyA.sleepCounter>0&&r.collision.bodyB.sleepCounter>0?d[f++]=r:(m[h++]=r,delete u[r.id]));d.length!==f&&(d.length=f),v.length!==x&&(v.length=x),m.length!==h&&(m.length=h),y.length!==b&&(y.length=b)},o.clear=function(e){return e.table={},e.list.length=0,e.collisionStart.length=0,e.collisionActive.length=0,e.collisionEnd.length=0,e}},function(e,t,n){var o=e.exports=n(21);o.Axes=n(11),o.Bodies=n(12),o.Body=n(4),o.Bounds=n(1),o.Collision=n(8),o.Common=n(0),o.Composite=n(6),o.Composites=n(22),o.Constraint=n(10),o.Contact=n(16),o.Detector=n(13),o.Engine=n(17),o.Events=n(5),o.Grid=n(23),o.Mouse=n(14),o.MouseConstraint=n(24),o.Pair=n(9),o.Pairs=n(19),o.Plugin=n(15),o.Query=n(25),o.Render=n(26),o.Resolver=n(18),o.Runner=n(27),o.SAT=n(28),o.Sleeping=n(7),o.Svg=n(29),o.Vector=n(2),o.Vertices=n(3),o.World=n(30),o.Engine.run=o.Runner.run,o.Common.deprecated(o.Engine,"run","Engine.run ➤ use Matter.Runner.run(engine) instead")},function(e,t,n){var o={};e.exports=o;var i=n(15),r=n(0);o.name="matter-js",o.version="0.20.0",o.uses=[],o.used=[],o.use=function(){i.use(o,Array.prototype.slice.call(arguments))},o.before=function(e,t){return e=e.replace(/^Matter./,""),r.chainPathBefore(o,e,t)},o.after=function(e,t){return e=e.replace(/^Matter./,""),r.chainPathAfter(o,e,t)}},function(e,t,n){var o={};e.exports=o;var i=n(6),r=n(10),a=n(0),s=n(4),l=n(12),c=a.deprecated;o.stack=function(e,t,n,o,r,a,l){for(var c,u=i.create({label:"Stack"}),d=e,p=t,f=0,v=0;v<o;v++){for(var m=0,y=0;y<n;y++){var g=l(d,p,y,v,c,f);if(g){var x=g.bounds.max.y-g.bounds.min.y,h=g.bounds.max.x-g.bounds.min.x;x>m&&(m=x),s.translate(g,{x:.5*h,y:.5*x}),d=g.bounds.max.x+r,i.addBody(u,g),c=g,f+=1}else d+=r}p+=m+a,d=e}return u},o.chain=function(e,t,n,o,s,l){for(var c=e.bodies,u=1;u<c.length;u++){var d=c[u-1],p=c[u],f=d.bounds.max.y-d.bounds.min.y,v=d.bounds.max.x-d.bounds.min.x,m=p.bounds.max.y-p.bounds.min.y,y={bodyA:d,pointA:{x:v*t,y:f*n},bodyB:p,pointB:{x:(p.bounds.max.x-p.bounds.min.x)*o,y:m*s}},g=a.extend(y,l);i.addConstraint(e,r.create(g))}return e.label+=" Chain",e},o.mesh=function(e,t,n,o,s){var l,c,u,d,p,f=e.bodies;for(l=0;l<n;l++){for(c=1;c<t;c++)u=f[c-1+l*t],d=f[c+l*t],i.addConstraint(e,r.create(a.extend({bodyA:u,bodyB:d},s)));if(l>0)for(c=0;c<t;c++)u=f[c+(l-1)*t],d=f[c+l*t],i.addConstraint(e,r.create(a.extend({bodyA:u,bodyB:d},s))),o&&c>0&&(p=f[c-1+(l-1)*t],i.addConstraint(e,r.create(a.extend({bodyA:p,bodyB:d},s)))),o&&c<t-1&&(p=f[c+1+(l-1)*t],i.addConstraint(e,r.create(a.extend({bodyA:p,bodyB:d},s))))}return e.label+=" Mesh",e},o.pyramid=function(e,t,n,i,r,a,l){return o.stack(e,t,n,i,r,a,(function(t,o,a,c,u,d){var p=Math.min(i,Math.ceil(n/2)),f=u?u.bounds.max.x-u.bounds.min.x:0;if(!(c>p||a<(c=p-c)||a>n-1-c))return 1===d&&s.translate(u,{x:(a+(n%2==1?1:-1))*f,y:0}),l(e+(u?a*f:0)+a*r,o,a,c,u,d)}))},o.newtonsCradle=function(e,t,n,o,a){for(var s=i.create({label:"Newtons Cradle"}),c=0;c<n;c++){var u=l.circle(e+c*(1.9*o),t+a,o,{inertia:1/0,restitution:1,friction:0,frictionAir:1e-4,slop:1}),d=r.create({pointA:{x:e+c*(1.9*o),y:t},bodyB:u});i.addBody(s,u),i.addConstraint(s,d)}return s},c(o,"newtonsCradle","Composites.newtonsCradle ➤ moved to newtonsCradle example"),o.car=function(e,t,n,o,a){var c=s.nextGroup(!0),u=.5*-n+20,d=.5*n-20,p=i.create({label:"Car"}),f=l.rectangle(e,t,n,o,{collisionFilter:{group:c},chamfer:{radius:.5*o},density:2e-4}),v=l.circle(e+u,t+0,a,{collisionFilter:{group:c},friction:.8}),m=l.circle(e+d,t+0,a,{collisionFilter:{group:c},friction:.8}),y=r.create({bodyB:f,pointB:{x:u,y:0},bodyA:v,stiffness:1,length:0}),g=r.create({bodyB:f,pointB:{x:d,y:0},bodyA:m,stiffness:1,length:0});return i.addBody(p,f),i.addBody(p,v),i.addBody(p,m),i.addConstraint(p,y),i.addConstraint(p,g),p},c(o,"car","Composites.car ➤ moved to car example"),o.softBody=function(e,t,n,i,r,s,c,u,d,p){d=a.extend({inertia:1/0},d),p=a.extend({stiffness:.2,render:{type:"line",anchors:!1}},p);var f=o.stack(e,t,n,i,r,s,(function(e,t){return l.circle(e,t,u,d)}));return o.mesh(f,n,i,c,p),f.label="Soft Body",f},c(o,"softBody","Composites.softBody ➤ moved to softBody and cloth examples")},function(e,t,n){var o={};e.exports=o;var i=n(9),r=n(0),a=r.deprecated;o.create=function(e){return r.extend({buckets:{},pairs:{},pairsList:[],bucketWidth:48,bucketHeight:48},e)},o.update=function(e,t,n,i){var r,a,s,l,c,u=n.world,d=e.buckets,p=!1;for(r=0;r<t.length;r++){var f=t[r];if((!f.isSleeping||i)&&(!u.bounds||!(f.bounds.max.x<u.bounds.min.x||f.bounds.min.x>u.bounds.max.x||f.bounds.max.y<u.bounds.min.y||f.bounds.min.y>u.bounds.max.y))){var v=o._getRegion(e,f);if(!f.region||v.id!==f.region.id||i){f.region&&!i||(f.region=v);var m=o._regionUnion(v,f.region);for(a=m.startCol;a<=m.endCol;a++)for(s=m.startRow;s<=m.endRow;s++){l=d[c=o._getBucketId(a,s)];var y=a>=v.startCol&&a<=v.endCol&&s>=v.startRow&&s<=v.endRow,g=a>=f.region.startCol&&a<=f.region.endCol&&s>=f.region.startRow&&s<=f.region.endRow;!y&&g&&g&&l&&o._bucketRemoveBody(e,l,f),(f.region===v||y&&!g||i)&&(l||(l=o._createBucket(d,c)),o._bucketAddBody(e,l,f))}f.region=v,p=!0}}}p&&(e.pairsList=o._createActivePairsList(e))},a(o,"update","Grid.update ➤ replaced by Matter.Detector"),o.clear=function(e){e.buckets={},e.pairs={},e.pairsList=[]},a(o,"clear","Grid.clear ➤ replaced by Matter.Detector"),o._regionUnion=function(e,t){var n=Math.min(e.startCol,t.startCol),i=Math.max(e.endCol,t.endCol),r=Math.min(e.startRow,t.startRow),a=Math.max(e.endRow,t.endRow);return o._createRegion(n,i,r,a)},o._getRegion=function(e,t){var n=t.bounds,i=Math.floor(n.min.x/e.bucketWidth),r=Math.floor(n.max.x/e.bucketWidth),a=Math.floor(n.min.y/e.bucketHeight),s=Math.floor(n.max.y/e.bucketHeight);return o._createRegion(i,r,a,s)},o._createRegion=function(e,t,n,o){return{id:e+","+t+","+n+","+o,startCol:e,endCol:t,startRow:n,endRow:o}},o._getBucketId=function(e,t){return"C"+e+"R"+t},o._createBucket=function(e,t){return e[t]=[]},o._bucketAddBody=function(e,t,n){var o,r=e.pairs,a=i.id,s=t.length;for(o=0;o<s;o++){var l=t[o];if(!(n.id===l.id||n.isStatic&&l.isStatic)){var c=a(n,l),u=r[c];u?u[2]+=1:r[c]=[n,l,1]}}t.push(n)},o._bucketRemoveBody=function(e,t,n){var o,a=e.pairs,s=i.id;t.splice(r.indexOf(t,n),1);var l=t.length;for(o=0;o<l;o++){var c=a[s(n,t[o])];c&&(c[2]-=1)}},o._createActivePairsList=function(e){var t,n,o=e.pairs,i=r.keys(o),a=i.length,s=[];for(n=0;n<a;n++)(t=o[i[n]])[2]>0?s.push(t):delete o[i[n]];return s}},function(e,t,n){var o={};e.exports=o;var i=n(3),r=n(7),a=n(14),s=n(5),l=n(13),c=n(10),u=n(6),d=n(0),p=n(1);o.create=function(e,t){var n=(e?e.mouse:null)||(t?t.mouse:null);n||(e&&e.render&&e.render.canvas?n=a.create(e.render.canvas):t&&t.element?n=a.create(t.element):(n=a.create(),d.warn("MouseConstraint.create: options.mouse was undefined, options.element was undefined, may not function as expected")));var i={type:"mouseConstraint",mouse:n,element:null,body:null,constraint:c.create({label:"Mouse Constraint",pointA:n.position,pointB:{x:0,y:0},length:.01,stiffness:.1,angularStiffness:1,render:{strokeStyle:"#90EE90",lineWidth:3}}),collisionFilter:{category:1,mask:4294967295,group:0}},r=d.extend(i,t);return s.on(e,"beforeUpdate",(function(){var t=u.allBodies(e.world);o.update(r,t),o._triggerEvents(r)})),r},o.update=function(e,t){var n=e.mouse,o=e.constraint,a=e.body;if(0===n.button){if(o.bodyB)r.set(o.bodyB,!1),o.pointA=n.position;else for(var c=0;c<t.length;c++)if(a=t[c],p.contains(a.bounds,n.position)&&l.canCollide(a.collisionFilter,e.collisionFilter))for(var u=a.parts.length>1?1:0;u<a.parts.length;u++){var d=a.parts[u];if(i.contains(d.vertices,n.position)){o.pointA=n.position,o.bodyB=e.body=a,o.pointB={x:n.position.x-a.position.x,y:n.position.y-a.position.y},o.angleB=a.angle,r.set(a,!1),s.trigger(e,"startdrag",{mouse:n,body:a});break}}}else o.bodyB=e.body=null,o.pointB=null,a&&s.trigger(e,"enddrag",{mouse:n,body:a})},o._triggerEvents=function(e){var t=e.mouse,n=t.sourceEvents;n.mousemove&&s.trigger(e,"mousemove",{mouse:t}),n.mousedown&&s.trigger(e,"mousedown",{mouse:t}),n.mouseup&&s.trigger(e,"mouseup",{mouse:t}),a.clearSourceEvents(t)}},function(e,t,n){var o={};e.exports=o;var i=n(2),r=n(8),a=n(1),s=n(12),l=n(3);o.collides=function(e,t){for(var n=[],o=t.length,i=e.bounds,s=r.collides,l=a.overlaps,c=0;c<o;c++){var u=t[c],d=u.parts.length,p=1===d?0:1;if(l(u.bounds,i))for(var f=p;f<d;f++){var v=u.parts[f];if(l(v.bounds,i)){var m=s(v,e);if(m){n.push(m);break}}}}return n},o.ray=function(e,t,n,r){r=r||1e-100;for(var a=i.angle(t,n),l=i.magnitude(i.sub(t,n)),c=.5*(n.x+t.x),u=.5*(n.y+t.y),d=s.rectangle(c,u,l,r,{angle:a}),p=o.collides(d,e),f=0;f<p.length;f+=1){var v=p[f];v.body=v.bodyB=v.bodyA}return p},o.region=function(e,t,n){for(var o=[],i=0;i<e.length;i++){var r=e[i],s=a.overlaps(r.bounds,t);(s&&!n||!s&&n)&&o.push(r)}return o},o.point=function(e,t){for(var n=[],o=0;o<e.length;o++){var i=e[o];if(a.contains(i.bounds,t))for(var r=1===i.parts.length?0:1;r<i.parts.length;r++){var s=i.parts[r];if(a.contains(s.bounds,t)&&l.contains(s.vertices,t)){n.push(i);break}}}return n}},function(e,t,n){var o={};e.exports=o;var i=n(4),r=n(0),a=n(6),s=n(1),l=n(5),c=n(2),u=n(14);!function(){var e,t;"undefined"!=typeof window&&(e=window.requestAnimationFrame||window.webkitRequestAnimationFrame||window.mozRequestAnimationFrame||window.msRequestAnimationFrame||function(e){window.setTimeout((function(){e(r.now())}),1e3/60)},t=window.cancelAnimationFrame||window.mozCancelAnimationFrame||window.webkitCancelAnimationFrame||window.msCancelAnimationFrame),o._goodFps=30,o._goodDelta=1e3/60,o.create=function(e){var t={engine:null,element:null,canvas:null,mouse:null,frameRequestId:null,timing:{historySize:60,delta:0,deltaHistory:[],lastTime:0,lastTimestamp:0,lastElapsed:0,timestampElapsed:0,timestampElapsedHistory:[],engineDeltaHistory:[],engineElapsedHistory:[],engineUpdatesHistory:[],elapsedHistory:[]},options:{width:800,height:600,pixelRatio:1,background:"#14151f",wireframeBackground:"#14151f",wireframeStrokeStyle:"#bbb",hasBounds:!!e.bounds,enabled:!0,wireframes:!0,showSleeping:!0,showDebug:!1,showStats:!1,showPerformance:!1,showBounds:!1,showVelocity:!1,showCollisions:!1,showSeparations:!1,showAxes:!1,showPositions:!1,showAngleIndicator:!1,showIds:!1,showVertexNumbers:!1,showConvexHulls:!1,showInternalEdges:!1,showMousePosition:!1}},n=r.extend(t,e);return n.canvas&&(n.canvas.width=n.options.width||n.canvas.width,n.canvas.height=n.options.height||n.canvas.height),n.mouse=e.mouse,n.engine=e.engine,n.canvas=n.canvas||p(n.options.width,n.options.height),n.context=n.canvas.getContext("2d"),n.textures={},n.bounds=n.bounds||{min:{x:0,y:0},max:{x:n.canvas.width,y:n.canvas.height}},n.controller=o,n.options.showBroadphase=!1,1!==n.options.pixelRatio&&o.setPixelRatio(n,n.options.pixelRatio),r.isElement(n.element)&&n.element.appendChild(n.canvas),n},o.run=function(t){!function i(r){t.frameRequestId=e(i),n(t,r),o.world(t,r),t.context.setTransform(t.options.pixelRatio,0,0,t.options.pixelRatio,0,0),(t.options.showStats||t.options.showDebug)&&o.stats(t,t.context,r),(t.options.showPerformance||t.options.showDebug)&&o.performance(t,t.context,r),t.context.setTransform(1,0,0,1,0,0)}()},o.stop=function(e){t(e.frameRequestId)},o.setPixelRatio=function(e,t){var n=e.options,o=e.canvas;"auto"===t&&(t=f(o)),n.pixelRatio=t,o.setAttribute("data-pixel-ratio",t),o.width=n.width*t,o.height=n.height*t,o.style.width=n.width+"px",o.style.height=n.height+"px"},o.setSize=function(e,t,n){e.options.width=t,e.options.height=n,e.bounds.max.x=e.bounds.min.x+t,e.bounds.max.y=e.bounds.min.y+n,1!==e.options.pixelRatio?o.setPixelRatio(e,e.options.pixelRatio):(e.canvas.width=t,e.canvas.height=n)},o.lookAt=function(e,t,n,o){o=void 0===o||o,t=r.isArray(t)?t:[t],n=n||{x:0,y:0};for(var i={min:{x:1/0,y:1/0},max:{x:-1/0,y:-1/0}},a=0;a<t.length;a+=1){var s=t[a],l=s.bounds?s.bounds.min:s.min||s.position||s,c=s.bounds?s.bounds.max:s.max||s.position||s;l&&c&&(l.x<i.min.x&&(i.min.x=l.x),c.x>i.max.x&&(i.max.x=c.x),l.y<i.min.y&&(i.min.y=l.y),c.y>i.max.y&&(i.max.y=c.y))}var d=i.max.x-i.min.x+2*n.x,p=i.max.y-i.min.y+2*n.y,f=e.canvas.height,v=e.canvas.width/f,m=d/p,y=1,g=1;m>v?g=m/v:y=v/m,e.options.hasBounds=!0,e.bounds.min.x=i.min.x,e.bounds.max.x=i.min.x+d*y,e.bounds.min.y=i.min.y,e.bounds.max.y=i.min.y+p*g,o&&(e.bounds.min.x+=.5*d-d*y*.5,e.bounds.max.x+=.5*d-d*y*.5,e.bounds.min.y+=.5*p-p*g*.5,e.bounds.max.y+=.5*p-p*g*.5),e.bounds.min.x-=n.x,e.bounds.max.x-=n.x,e.bounds.min.y-=n.y,e.bounds.max.y-=n.y,e.mouse&&(u.setScale(e.mouse,{x:(e.bounds.max.x-e.bounds.min.x)/e.canvas.width,y:(e.bounds.max.y-e.bounds.min.y)/e.canvas.height}),u.setOffset(e.mouse,e.bounds.min))},o.startViewTransform=function(e){var t=e.bounds.max.x-e.bounds.min.x,n=e.bounds.max.y-e.bounds.min.y,o=t/e.options.width,i=n/e.options.height;e.context.setTransform(e.options.pixelRatio/o,0,0,e.options.pixelRatio/i,0,0),e.context.translate(-e.bounds.min.x,-e.bounds.min.y)},o.endViewTransform=function(e){e.context.setTransform(e.options.pixelRatio,0,0,e.options.pixelRatio,0,0)},o.world=function(e,t){var n,i=r.now(),d=e.engine,p=d.world,f=e.canvas,v=e.context,y=e.options,g=e.timing,x=a.allBodies(p),h=a.allConstraints(p),b=y.wireframes?y.wireframeBackground:y.background,S=[],w=[],A={timestamp:d.timing.timestamp};if(l.trigger(e,"beforeRender",A),e.currentBackground!==b&&m(e,b),v.globalCompositeOperation="source-in",v.fillStyle="transparent",v.fillRect(0,0,f.width,f.height),v.globalCompositeOperation="source-over",y.hasBounds){for(n=0;n<x.length;n++){var P=x[n];s.overlaps(P.bounds,e.bounds)&&S.push(P)}for(n=0;n<h.length;n++){var B=h[n],M=B.bodyA,_=B.bodyB,C=B.pointA,k=B.pointB;M&&(C=c.add(M.position,B.pointA)),_&&(k=c.add(_.position,B.pointB)),C&&k&&((s.contains(e.bounds,C)||s.contains(e.bounds,k))&&w.push(B))}o.startViewTransform(e),e.mouse&&(u.setScale(e.mouse,{x:(e.bounds.max.x-e.bounds.min.x)/e.options.width,y:(e.bounds.max.y-e.bounds.min.y)/e.options.height}),u.setOffset(e.mouse,e.bounds.min))}else w=h,S=x,1!==e.options.pixelRatio&&e.context.setTransform(e.options.pixelRatio,0,0,e.options.pixelRatio,0,0);!y.wireframes||d.enableSleeping&&y.showSleeping?o.bodies(e,S,v):(y.showConvexHulls&&o.bodyConvexHulls(e,S,v),o.bodyWireframes(e,S,v)),y.showBounds&&o.bodyBounds(e,S,v),(y.showAxes||y.showAngleIndicator)&&o.bodyAxes(e,S,v),y.showPositions&&o.bodyPositions(e,S,v),y.showVelocity&&o.bodyVelocity(e,S,v),y.showIds&&o.bodyIds(e,S,v),y.showSeparations&&o.separations(e,d.pairs.list,v),y.showCollisions&&o.collisions(e,d.pairs.list,v),y.showVertexNumbers&&o.vertexNumbers(e,S,v),y.showMousePosition&&o.mousePosition(e,e.mouse,v),o.constraints(w,v),y.hasBounds&&o.endViewTransform(e),l.trigger(e,"afterRender",A),g.lastElapsed=r.now()-i},o.stats=function(e,t,n){for(var o=e.engine,i=o.world,r=a.allBodies(i),s=0,l=0,c=0;c<r.length;c+=1)s+=r[c].parts.length;var u={Part:s,Body:r.length,Cons:a.allConstraints(i).length,Comp:a.allComposites(i).length,Pair:o.pairs.list.length};for(var d in t.fillStyle="#0e0f19",t.fillRect(l,0,302.5,44),t.font="12px Arial",t.textBaseline="top",t.textAlign="right",u){var p=u[d];t.fillStyle="#aaa",t.fillText(d,l+55,8),t.fillStyle="#eee",t.fillText(p,l+55,26),l+=55}},o.performance=function(e,t){var n=e.engine,i=e.timing,a=i.deltaHistory,s=i.elapsedHistory,l=i.timestampElapsedHistory,c=i.engineDeltaHistory,u=i.engineUpdatesHistory,p=i.engineElapsedHistory,f=n.timing.lastUpdatesPerFrame,v=n.timing.lastDelta,m=d(a),y=d(s),g=d(c),x=d(u),h=d(p),b=d(l)/m||0,S=Math.round(m/v),w=1e3/m||0,A=10,P=69;t.fillStyle="#0e0f19",t.fillRect(0,50,442,34),o.status(t,A,P,60,4,a.length,Math.round(w)+" fps",w/o._goodFps,(function(e){return a[e]/m-1})),o.status(t,82,P,60,4,c.length,v.toFixed(2)+" dt",o._goodDelta/v,(function(e){return c[e]/g-1})),o.status(t,154,P,60,4,u.length,f+" upf",Math.pow(r.clamp(x/S||1,0,1),4),(function(e){return u[e]/x-1})),o.status(t,226,P,60,4,p.length,h.toFixed(2)+" ut",1-f*h/o._goodFps,(function(e){return p[e]/h-1})),o.status(t,298,P,60,4,s.length,y.toFixed(2)+" rt",1-y/o._goodFps,(function(e){return s[e]/y-1})),o.status(t,370,P,60,4,l.length,b.toFixed(2)+" x",b*b*b,(function(e){return(l[e]/a[e]/b||0)-1}))},o.status=function(e,t,n,o,i,a,s,l,c){e.strokeStyle="#888",e.fillStyle="#444",e.lineWidth=1,e.fillRect(t,n+7,o,1),e.beginPath(),e.moveTo(t,n+7-i*r.clamp(.4*c(0),-2,2));for(var u=0;u<o;u+=1)e.lineTo(t+u,n+7-(u<a?i*r.clamp(.4*c(u),-2,2):0));e.stroke(),e.fillStyle="hsl("+r.clamp(25+95*l,0,120)+",100%,60%)",e.fillRect(t,n-7,4,4),e.font="12px Arial",e.textBaseline="middle",e.textAlign="right",e.fillStyle="#eee",e.fillText(s,t+o,n-5)},o.constraints=function(e,t){for(var n=t,o=0;o<e.length;o++){var i=e[o];if(i.render.visible&&i.pointA&&i.pointB){var a,s,l=i.bodyA,u=i.bodyB;if(a=l?c.add(l.position,i.pointA):i.pointA,"pin"===i.render.type)n.beginPath(),n.arc(a.x,a.y,3,0,2*Math.PI),n.closePath();else{if(s=u?c.add(u.position,i.pointB):i.pointB,n.beginPath(),n.moveTo(a.x,a.y),"spring"===i.render.type)for(var d,p=c.sub(s,a),f=c.perp(c.normalise(p)),v=Math.ceil(r.clamp(i.length/5,12,20)),m=1;m<v;m+=1)d=m%2==0?1:-1,n.lineTo(a.x+p.x*(m/v)+f.x*d*4,a.y+p.y*(m/v)+f.y*d*4);n.lineTo(s.x,s.y)}i.render.lineWidth&&(n.lineWidth=i.render.lineWidth,n.strokeStyle=i.render.strokeStyle,n.stroke()),i.render.anchors&&(n.fillStyle=i.render.strokeStyle,n.beginPath(),n.arc(a.x,a.y,3,0,2*Math.PI),n.arc(s.x,s.y,3,0,2*Math.PI),n.closePath(),n.fill())}}},o.bodies=function(e,t,n){var o,i,r,a,s=n,l=(e.engine,e.options),c=l.showInternalEdges||!l.wireframes;for(r=0;r<t.length;r++)if((o=t[r]).render.visible)for(a=o.parts.length>1?1:0;a<o.parts.length;a++)if((i=o.parts[a]).render.visible){if(l.showSleeping&&o.isSleeping?s.globalAlpha=.5*i.render.opacity:1!==i.render.opacity&&(s.globalAlpha=i.render.opacity),i.render.sprite&&i.render.sprite.texture&&!l.wireframes){var u=i.render.sprite,d=v(e,u.texture);s.translate(i.position.x,i.position.y),s.rotate(i.angle),s.drawImage(d,d.width*-u.xOffset*u.xScale,d.height*-u.yOffset*u.yScale,d.width*u.xScale,d.height*u.yScale),s.rotate(-i.angle),s.translate(-i.position.x,-i.position.y)}else{if(i.circleRadius)s.beginPath(),s.arc(i.position.x,i.position.y,i.circleRadius,0,2*Math.PI);else{s.beginPath(),s.moveTo(i.vertices[0].x,i.vertices[0].y);for(var p=1;p<i.vertices.length;p++)!i.vertices[p-1].isInternal||c?s.lineTo(i.vertices[p].x,i.vertices[p].y):s.moveTo(i.vertices[p].x,i.vertices[p].y),i.vertices[p].isInternal&&!c&&s.moveTo(i.vertices[(p+1)%i.vertices.length].x,i.vertices[(p+1)%i.vertices.length].y);s.lineTo(i.vertices[0].x,i.vertices[0].y),s.closePath()}l.wireframes?(s.lineWidth=1,s.strokeStyle=e.options.wireframeStrokeStyle,s.stroke()):(s.fillStyle=i.render.fillStyle,i.render.lineWidth&&(s.lineWidth=i.render.lineWidth,s.strokeStyle=i.render.strokeStyle,s.stroke()),s.fill())}s.globalAlpha=1}},o.bodyWireframes=function(e,t,n){var o,i,r,a,s,l=n,c=e.options.showInternalEdges;for(l.beginPath(),r=0;r<t.length;r++)if((o=t[r]).render.visible)for(s=o.parts.length>1?1:0;s<o.parts.length;s++){for(i=o.parts[s],l.moveTo(i.vertices[0].x,i.vertices[0].y),a=1;a<i.vertices.length;a++)!i.vertices[a-1].isInternal||c?l.lineTo(i.vertices[a].x,i.vertices[a].y):l.moveTo(i.vertices[a].x,i.vertices[a].y),i.vertices[a].isInternal&&!c&&l.moveTo(i.vertices[(a+1)%i.vertices.length].x,i.vertices[(a+1)%i.vertices.length].y);l.lineTo(i.vertices[0].x,i.vertices[0].y)}l.lineWidth=1,l.strokeStyle=e.options.wireframeStrokeStyle,l.stroke()},o.bodyConvexHulls=function(e,t,n){var o,i,r,a=n;for(a.beginPath(),i=0;i<t.length;i++)if((o=t[i]).render.visible&&1!==o.parts.length){for(a.moveTo(o.vertices[0].x,o.vertices[0].y),r=1;r<o.vertices.length;r++)a.lineTo(o.vertices[r].x,o.vertices[r].y);a.lineTo(o.vertices[0].x,o.vertices[0].y)}a.lineWidth=1,a.strokeStyle="rgba(255,255,255,0.2)",a.stroke()},o.vertexNumbers=function(e,t,n){var o,i,r,a=n;for(o=0;o<t.length;o++){var s=t[o].parts;for(r=s.length>1?1:0;r<s.length;r++){var l=s[r];for(i=0;i<l.vertices.length;i++)a.fillStyle="rgba(255,255,255,0.2)",a.fillText(o+"_"+i,l.position.x+.8*(l.vertices[i].x-l.position.x),l.position.y+.8*(l.vertices[i].y-l.position.y))}}},o.mousePosition=function(e,t,n){var o=n;o.fillStyle="rgba(255,255,255,0.8)",o.fillText(t.position.x+"  "+t.position.y,t.position.x+5,t.position.y-5)},o.bodyBounds=function(e,t,n){var o=n,i=(e.engine,e.options);o.beginPath();for(var r=0;r<t.length;r++){if(t[r].render.visible)for(var a=t[r].parts,s=a.length>1?1:0;s<a.length;s++){var l=a[s];o.rect(l.bounds.min.x,l.bounds.min.y,l.bounds.max.x-l.bounds.min.x,l.bounds.max.y-l.bounds.min.y)}}i.wireframes?o.strokeStyle="rgba(255,255,255,0.08)":o.strokeStyle="rgba(0,0,0,0.1)",o.lineWidth=1,o.stroke()},o.bodyAxes=function(e,t,n){var o,i,r,a,s=n,l=(e.engine,e.options);for(s.beginPath(),i=0;i<t.length;i++){var c=t[i],u=c.parts;if(c.render.visible)if(l.showAxes)for(r=u.length>1?1:0;r<u.length;r++)for(o=u[r],a=0;a<o.axes.length;a++){var d=o.axes[a];s.moveTo(o.position.x,o.position.y),s.lineTo(o.position.x+20*d.x,o.position.y+20*d.y)}else for(r=u.length>1?1:0;r<u.length;r++)for(o=u[r],a=0;a<o.axes.length;a++)s.moveTo(o.position.x,o.position.y),s.lineTo((o.vertices[0].x+o.vertices[o.vertices.length-1].x)/2,(o.vertices[0].y+o.vertices[o.vertices.length-1].y)/2)}l.wireframes?(s.strokeStyle="indianred",s.lineWidth=1):(s.strokeStyle="rgba(255, 255, 255, 0.4)",s.globalCompositeOperation="overlay",s.lineWidth=2),s.stroke(),s.globalCompositeOperation="source-over"},o.bodyPositions=function(e,t,n){var o,i,r,a,s=n,l=(e.engine,e.options);for(s.beginPath(),r=0;r<t.length;r++)if((o=t[r]).render.visible)for(a=0;a<o.parts.length;a++)i=o.parts[a],s.arc(i.position.x,i.position.y,3,0,2*Math.PI,!1),s.closePath();for(l.wireframes?s.fillStyle="indianred":s.fillStyle="rgba(0,0,0,0.5)",s.fill(),s.beginPath(),r=0;r<t.length;r++)(o=t[r]).render.visible&&(s.arc(o.positionPrev.x,o.positionPrev.y,2,0,2*Math.PI,!1),s.closePath());s.fillStyle="rgba(255,165,0,0.8)",s.fill()},o.bodyVelocity=function(e,t,n){var o=n;o.beginPath();for(var r=0;r<t.length;r++){var a=t[r];if(a.render.visible){var s=i.getVelocity(a);o.moveTo(a.position.x,a.position.y),o.lineTo(a.position.x+s.x,a.position.y+s.y)}}o.lineWidth=3,o.strokeStyle="cornflowerblue",o.stroke()},o.bodyIds=function(e,t,n){var o,i,r=n;for(o=0;o<t.length;o++)if(t[o].render.visible){var a=t[o].parts;for(i=a.length>1?1:0;i<a.length;i++){var s=a[i];r.font="12px Arial",r.fillStyle="rgba(255,255,255,0.5)",r.fillText(s.id,s.position.x+10,s.position.y-10)}}},o.collisions=function(e,t,n){var o,i,r,a,s=n,l=e.options;for(s.beginPath(),r=0;r<t.length;r++)if((o=t[r]).isActive)for(i=o.collision,a=0;a<o.contactCount;a++){var c=o.contacts[a].vertex;s.rect(c.x-1.5,c.y-1.5,3.5,3.5)}for(l.wireframes?s.fillStyle="rgba(255,255,255,0.7)":s.fillStyle="orange",s.fill(),s.beginPath(),r=0;r<t.length;r++)if((o=t[r]).isActive&&(i=o.collision,o.contactCount>0)){var u=o.contacts[0].vertex.x,d=o.contacts[0].vertex.y;2===o.contactCount&&(u=(o.contacts[0].vertex.x+o.contacts[1].vertex.x)/2,d=(o.contacts[0].vertex.y+o.contacts[1].vertex.y)/2),i.bodyB===i.supports[0].body||!0===i.bodyA.isStatic?s.moveTo(u-8*i.normal.x,d-8*i.normal.y):s.moveTo(u+8*i.normal.x,d+8*i.normal.y),s.lineTo(u,d)}l.wireframes?s.strokeStyle="rgba(255,165,0,0.7)":s.strokeStyle="orange",s.lineWidth=1,s.stroke()},o.separations=function(e,t,n){var o,i,r,a,s,l=n,c=e.options;for(l.beginPath(),s=0;s<t.length;s++)if((o=t[s]).isActive){r=(i=o.collision).bodyA;var u=1;(a=i.bodyB).isStatic||r.isStatic||(u=.5),a.isStatic&&(u=0),l.moveTo(a.position.x,a.position.y),l.lineTo(a.position.x-i.penetration.x*u,a.position.y-i.penetration.y*u),u=1,a.isStatic||r.isStatic||(u=.5),r.isStatic&&(u=0),l.moveTo(r.position.x,r.position.y),l.lineTo(r.position.x+i.penetration.x*u,r.position.y+i.penetration.y*u)}c.wireframes?l.strokeStyle="rgba(255,165,0,0.5)":l.strokeStyle="orange",l.stroke()},o.inspector=function(e,t){e.engine;var n,o=e.selected,i=e.render,r=i.options;if(r.hasBounds){var a=i.bounds.max.x-i.bounds.min.x,s=i.bounds.max.y-i.bounds.min.y,l=a/i.options.width,c=s/i.options.height;t.scale(1/l,1/c),t.translate(-i.bounds.min.x,-i.bounds.min.y)}for(var u=0;u<o.length;u++){var d=o[u].data;switch(t.translate(.5,.5),t.lineWidth=1,t.strokeStyle="rgba(255,165,0,0.9)",t.setLineDash([1,2]),d.type){case"body":n=d.bounds,t.beginPath(),t.rect(Math.floor(n.min.x-3),Math.floor(n.min.y-3),Math.floor(n.max.x-n.min.x+6),Math.floor(n.max.y-n.min.y+6)),t.closePath(),t.stroke();break;case"constraint":var p=d.pointA;d.bodyA&&(p=d.pointB),t.beginPath(),t.arc(p.x,p.y,10,0,2*Math.PI),t.closePath(),t.stroke()}t.setLineDash([]),t.translate(-.5,-.5)}null!==e.selectStart&&(t.translate(.5,.5),t.lineWidth=1,t.strokeStyle="rgba(255,165,0,0.6)",t.fillStyle="rgba(255,165,0,0.1)",n=e.selectBounds,t.beginPath(),t.rect(Math.floor(n.min.x),Math.floor(n.min.y),Math.floor(n.max.x-n.min.x),Math.floor(n.max.y-n.min.y)),t.closePath(),t.stroke(),t.fill(),t.translate(-.5,-.5)),r.hasBounds&&t.setTransform(1,0,0,1,0,0)};var n=function(e,t){var n=e.engine,i=e.timing,r=i.historySize,a=n.timing.timestamp;i.delta=t-i.lastTime||o._goodDelta,i.lastTime=t,i.timestampElapsed=a-i.lastTimestamp||0,i.lastTimestamp=a,i.deltaHistory.unshift(i.delta),i.deltaHistory.length=Math.min(i.deltaHistory.length,r),i.engineDeltaHistory.unshift(n.timing.lastDelta),i.engineDeltaHistory.length=Math.min(i.engineDeltaHistory.length,r),i.timestampElapsedHistory.unshift(i.timestampElapsed),i.timestampElapsedHistory.length=Math.min(i.timestampElapsedHistory.length,r),i.engineUpdatesHistory.unshift(n.timing.lastUpdatesPerFrame),i.engineUpdatesHistory.length=Math.min(i.engineUpdatesHistory.length,r),i.engineElapsedHistory.unshift(n.timing.lastElapsed),i.engineElapsedHistory.length=Math.min(i.engineElapsedHistory.length,r),i.elapsedHistory.unshift(i.lastElapsed),i.elapsedHistory.length=Math.min(i.elapsedHistory.length,r)},d=function(e){for(var t=0,n=0;n<e.length;n+=1)t+=e[n];return t/e.length||0},p=function(e,t){var n=document.createElement("canvas");return n.width=e,n.height=t,n.oncontextmenu=function(){return!1},n.onselectstart=function(){return!1},n},f=function(e){var t=e.getContext("2d");return(window.devicePixelRatio||1)/(t.webkitBackingStorePixelRatio||t.mozBackingStorePixelRatio||t.msBackingStorePixelRatio||t.oBackingStorePixelRatio||t.backingStorePixelRatio||1)},v=function(e,t){var n=e.textures[t];return n||((n=e.textures[t]=new Image).src=t,n)},m=function(e,t){var n=t;/(jpg|gif|png)$/.test(t)&&(n="url("+t+")"),e.canvas.style.background=n,e.canvas.style.backgroundSize="contain",e.currentBackground=t}}()},function(e,t,n){var o={};e.exports=o;var i=n(5),r=n(17),a=n(0);!function(){o._maxFrameDelta=1e3/15,o._frameDeltaFallback=1e3/60,o._timeBufferMargin=1.5,o._elapsedNextEstimate=1,o._smoothingLowerBound=.1,o._smoothingUpperBound=.9,o.create=function(e){var t=a.extend({delta:1e3/60,frameDelta:null,frameDeltaSmoothing:!0,frameDeltaSnapping:!0,frameDeltaHistory:[],frameDeltaHistorySize:100,frameRequestId:null,timeBuffer:0,timeLastTick:null,maxUpdates:null,maxFrameTime:1e3/30,lastUpdatesDeferred:0,enabled:!0},e);return t.fps=0,t},o.run=function(e,t){return e.timeBuffer=o._frameDeltaFallback,function n(i){e.frameRequestId=o._onNextFrame(e,n),i&&e.enabled&&o.tick(e,t,i)}(),e},o.tick=function(t,n,s){var l=a.now(),c=t.delta,u=0,d=s-t.timeLastTick;if((!d||!t.timeLastTick||d>Math.max(o._maxFrameDelta,t.maxFrameTime))&&(d=t.frameDelta||o._frameDeltaFallback),t.frameDeltaSmoothing){t.frameDeltaHistory.push(d),t.frameDeltaHistory=t.frameDeltaHistory.slice(-t.frameDeltaHistorySize);var p=t.frameDeltaHistory.slice(0).sort(),f=t.frameDeltaHistory.slice(p.length*o._smoothingLowerBound,p.length*o._smoothingUpperBound);d=e(f)||d}t.frameDeltaSnapping&&(d=1e3/Math.round(1e3/d)),t.frameDelta=d,t.timeLastTick=s,t.timeBuffer+=t.frameDelta,t.timeBuffer=a.clamp(t.timeBuffer,0,t.frameDelta+c*o._timeBufferMargin),t.lastUpdatesDeferred=0;var v=t.maxUpdates||Math.ceil(t.maxFrameTime/c),m={timestamp:n.timing.timestamp};i.trigger(t,"beforeTick",m),i.trigger(t,"tick",m);for(var y=a.now();c>0&&t.timeBuffer>=c*o._timeBufferMargin;){i.trigger(t,"beforeUpdate",m),r.update(n,c),i.trigger(t,"afterUpdate",m),t.timeBuffer-=c,u+=1;var g=a.now()-l,x=a.now()-y,h=g+o._elapsedNextEstimate*x/u;if(u>=v||h>t.maxFrameTime){t.lastUpdatesDeferred=Math.round(Math.max(0,t.timeBuffer/c-o._timeBufferMargin));break}}n.timing.lastUpdatesPerFrame=u,i.trigger(t,"afterTick",m),t.frameDeltaHistory.length>=100&&(t.lastUpdatesDeferred&&Math.round(t.frameDelta/c)>v?a.warnOnce("Matter.Runner: runner reached runner.maxUpdates, see docs."):t.lastUpdatesDeferred&&a.warnOnce("Matter.Runner: runner reached runner.maxFrameTime, see docs."),void 0!==t.isFixed&&a.warnOnce("Matter.Runner: runner.isFixed is now redundant, see docs."),(t.deltaMin||t.deltaMax)&&a.warnOnce("Matter.Runner: runner.deltaMin and runner.deltaMax were removed, see docs."),0!==t.fps&&a.warnOnce("Matter.Runner: runner.fps was replaced by runner.delta, see docs."))},o.stop=function(e){o._cancelNextFrame(e)},o._onNextFrame=function(e,t){if("undefined"==typeof window||!window.requestAnimationFrame)throw new Error("Matter.Runner: missing required global window.requestAnimationFrame.");return e.frameRequestId=window.requestAnimationFrame(t),e.frameRequestId},o._cancelNextFrame=function(e){if("undefined"==typeof window||!window.cancelAnimationFrame)throw new Error("Matter.Runner: missing required global window.cancelAnimationFrame.");window.cancelAnimationFrame(e.frameRequestId)};var e=function(e){for(var t=0,n=e.length,o=0;o<n;o+=1)t+=e[o];return t/n||0}}()},function(e,t,n){var o={};e.exports=o;var i=n(8),r=n(0).deprecated;o.collides=function(e,t){return i.collides(e,t)},r(o,"collides","SAT.collides ➤ replaced by Collision.collides")},function(e,t,n){var o={};e.exports=o;n(1);var i=n(0);o.pathToVertices=function(e,t){"undefined"==typeof window||"SVGPathSeg"in window||i.warn("Svg.pathToVertices: SVGPathSeg not defined, a polyfill is required.");var n,r,a,s,l,c,u,d,p,f,v,m=[],y=0,g=0,x=0;t=t||15;var h=function(e,t,n){var o=n%2==1&&n>1;if(!p||e!=p.x||t!=p.y){p&&o?(f=p.x,v=p.y):(f=0,v=0);var i={x:f+e,y:v+t};!o&&p||(p=i),m.push(i),g=f+e,x=v+t}},b=function(e){var t=e.pathSegTypeAsLetter.toUpperCase();if("Z"!==t){switch(t){case"M":case"L":case"T":case"C":case"S":case"Q":g=e.x,x=e.y;break;case"H":g=e.x;break;case"V":x=e.y}h(g,x,e.pathSegType)}};for(o._svgPathToAbsolute(e),a=e.getTotalLength(),c=[],n=0;n<e.pathSegList.numberOfItems;n+=1)c.push(e.pathSegList.getItem(n));for(u=c.concat();y<a;){if((l=c[e.getPathSegAtLength(y)])!=d){for(;u.length&&u[0]!=l;)b(u.shift());d=l}switch(l.pathSegTypeAsLetter.toUpperCase()){case"C":case"T":case"S":case"Q":case"A":s=e.getPointAtLength(y),h(s.x,s.y,0)}y+=t}for(n=0,r=u.length;n<r;++n)b(u[n]);return m},o._svgPathToAbsolute=function(e){for(var t,n,o,i,r,a,s=e.pathSegList,l=0,c=0,u=s.numberOfItems,d=0;d<u;++d){var p=s.getItem(d),f=p.pathSegTypeAsLetter;if(/[MLHVCSQTA]/.test(f))"x"in p&&(l=p.x),"y"in p&&(c=p.y);else switch("x1"in p&&(o=l+p.x1),"x2"in p&&(r=l+p.x2),"y1"in p&&(i=c+p.y1),"y2"in p&&(a=c+p.y2),"x"in p&&(l+=p.x),"y"in p&&(c+=p.y),f){case"m":s.replaceItem(e.createSVGPathSegMovetoAbs(l,c),d);break;case"l":s.replaceItem(e.createSVGPathSegLinetoAbs(l,c),d);break;case"h":s.replaceItem(e.createSVGPathSegLinetoHorizontalAbs(l),d);break;case"v":s.replaceItem(e.createSVGPathSegLinetoVerticalAbs(c),d);break;case"c":s.replaceItem(e.createSVGPathSegCurvetoCubicAbs(l,c,o,i,r,a),d);break;case"s":s.replaceItem(e.createSVGPathSegCurvetoCubicSmoothAbs(l,c,r,a),d);break;case"q":s.replaceItem(e.createSVGPathSegCurvetoQuadraticAbs(l,c,o,i),d);break;case"t":s.replaceItem(e.createSVGPathSegCurvetoQuadraticSmoothAbs(l,c),d);break;case"a":s.replaceItem(e.createSVGPathSegArcAbs(l,c,p.r1,p.r2,p.angle,p.largeArcFlag,p.sweepFlag),d);break;case"z":case"Z":l=t,c=n}"M"!=f&&"m"!=f||(t=l,n=c)}}},function(e,t,n){var o={};e.exports=o;var i=n(6);n(0);o.create=i.create,o.add=i.add,o.remove=i.remove,o.clear=i.clear,o.addComposite=i.addComposite,o.addBody=i.addBody,o.addConstraint=i.addConstraint}])}));
+</script>
+<script>/* =========================================================================
+ * world.js — 装置物理世界构建（无 DOM，可在 Node / 浏览器运行）
+ * 单位：毫米(mm)、克(g)、秒(s)。y 轴向上，地面 y=0。
+ * 依赖：Matter.js 0.20.0（全局 Matter 或 CommonJS require）
+ * ========================================================================= */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory(require('./matter.min.js'));
+  } else {
+    root.DominoWorld = factory(root.Matter);
+  }
+})(typeof self !== 'undefined' ? self : this, function (Matter) {
+  'use strict';
+
+  var Bodies = Matter.Bodies, Body = Matter.Body, Composite = Matter.Composite,
+      Constraint = Matter.Constraint, Vector = Matter.Vector;
+
+  /* ---------------- 冻结参数（作品参数，测试期间不得按编号调整） ---------------- */
+  var P = {
+    g: 9810,                 // mm/s²，标准重力（半重力时取一半）
+    dominoH: 60, dominoT: 6, dominoW: 30,
+    dominoSpacing: 42,       // 标称中心间距 = 0.70 × 高
+    dominoMass: 20,          // g
+    dominoFriction: 0.35, dominoRestitution: 0.02,
+    groundFriction: 0.6,
+    ballR: 14, ballMass: 120, ballFriction: 0.05, ballRestitution: 0.15,
+    armMass: 40, gateMass: 42,
+    carBodyMass: 240, carWheelMass: 30, carPoleMass: 8,
+    carFriction: 0.35, carWheelFriction: 0.03, carRestitution: 0.01,
+    strikerBallMass: 16, strikerArmMass: 8,
+    bellMass: 50,
+    triggerMass: 15,
+    signMass: 55, signBobMass: 9,
+    frictionAir: 0.0008,     // 极小空气阻尼，稳定数值积分
+    // 几何布局（标称，x 向右，y 向上，地面 y=0）
+    // 坡道
+    rampX0: -160, rampY0: 205, rampX1: 170, rampY1: 105, rampThick: 12,
+    // 跷跷板（左长右短的非对称杠杆；静止角由闸门脚坐于臂右端确定）
+    pivotX: 300, pivotY: 55, armX0: 235, armX1: 365, armThick: 8,
+    armRestDeg: -2.1,
+    cupX0: 233, cupX1: 237, cupY0: 58, cupY1: 68,
+    cupRX0: 266, cupRX1: 270, cupRY1: 82,
+    // 闸门（竖直滑动板 + 左悬臂脚；板底坐于落座挡，脚底坐于臂右端）
+    gateX: 438, gateW: 56, gateH: 100, gatePlateY0: 25.5,
+    gateFootY0: 57.09, gateFootY1: 61.09, gateFootX0: 352, gateFootX1: 444,
+    // 小车停止墙（推杆从槽中通过）
+    wallX: 570, wallThick: 6, wallTop: 110, slotY0: 16, slotY1: 30,
+    // 小车
+    carBodyL: 46, carBodyH: 22, carWheelR: 8, carPoleLen: 91.5, carPoleH: 6,
+    carPoleYC: 13.5,        // 推杆中心相对轮轴高
+    carStartFront: 341.8,   // 静止时推杆尖端停在闸门板左面前约 5mm（车自由滚过 5mm 顶住闸门）
+    // 多米诺
+    domino1X: 640, dominoBaseY: 2,
+    // 敲铃构件（钟摆锤）
+    strikerPivotDX: 43,     // 相对第12块中心
+    strikerPivotY: 125, strikerLen: 67, strikerBallR: 13,
+    // 铃
+    bellDX: 72, bellPivotY: 90,
+    // 触发牌（铃摆推倒它，它推指示牌）
+    triggerDX: 98,          // 1200..1206
+    triggerH: 60, triggerT: 6,
+    // 指示牌
+    signDX: 162,            // 中心 x = 1264
+    signPivotY: 80, signW: 56, signH: 88, signBobR: 9,
+    // h0 定义：第一颗球重心（释放点）相对跷跷板接球位置（球静置于杯中时的球心）的高度差
+    h0: 120,
+    // 物理步长
+    dtMs: 1000 / 240
+  };
+
+  /* ---------------- 工具 ---------------- */
+  function rect(x, y, w, h, opts) {
+    return Bodies.rectangle(x, y, w, h, opts || {});
+  }
+  function densityFor(mass, w, h) { return mass / (w * h); }
+
+  /* ---------------- 世界构建 ----------------
+   * cfg: { heightScale, spacingScale, gScale, seedLabel }
+   * 返回 world 对象：engine, bodies(命名), cfg, steps 计数器等
+   * ---------------------------------------------------- */
+  function buildWorld(cfg) {
+    cfg = cfg || {};
+    var heightScale = cfg.heightScale || 1;
+    var spacingScale = cfg.spacingScale || 1;
+    var gScale = cfg.gScale || 1;
+
+    var engine = Matter.Engine.create({ enableSleeping: false });
+    engine.gravity.x = 0;
+    engine.gravity.y = -P.g * gScale / 1000;   // y 向上，重力向下
+    engine.positionIterations = 8;
+    engine.velocityIterations = 6;
+    engine.constraintIterations = 4;
+
+    var world = engine.world;
+    var statics = [];
+    var dynamics = {};
+    var constraints = [];
+
+    var S = function (b) { Body.setStatic(b, true); statics.push(b); return b; };
+
+    /* ---------- 地面 ---------- */
+    S(rect(760, -30, 2000, 60, { friction: P.groundFriction, restitution: 0, label: 'ground' }));
+
+    /* ---------- 固定基座（接力区，防止绕过整排骨牌） ---------- */
+    var d1x = P.domino1X;
+    var d12x = d1x + 11 * P.dominoSpacing * spacingScale;
+    var baseX0 = d1x - 60, baseX1 = d12x + 120;
+    S(rect((baseX0 + baseX1) / 2, 1, baseX1 - baseX0, 2, { friction: P.dominoFriction, label: 'relayBase' }));
+
+    /* ---------- 跷跷板支座与下止挡 ---------- */
+    S(rect(238, 23.2, 20, 3.4, { friction: 0.4, label: 'armDownStop' })); // 顶 y=24.9，左端下压极限
+    S(rect(360, 45.37, 10, 2.5, { friction: 0.4, label: 'armRestStop' })); // x 355..365, y 44.12..46.62，配重底面坐于其上
+
+    /* ---------- 跷跷板臂（非对称杠杆）+ 接球杯（左右壁） ---------- */
+    var armC = (P.armX0 + P.armX1) / 2;
+    var arm = rect(armC, P.pivotY, P.armX1 - P.armX0, P.armThick, {
+      density: P.armMass / ((P.armX1 - P.armX0) * P.armThick),
+      friction: 0.3, restitution: 0.05, frictionAir: P.frictionAir, label: 'arm'
+    });
+    var cupL = rect((P.cupX0 + P.cupX1) / 2, (P.cupY0 + P.cupY1) / 2, P.cupX1 - P.cupX0, P.cupY1 - P.cupY0,
+      { density: 0.02, friction: 0.3, restitution: 0.05, label: 'cupL', chamfer: { radius: 3 } });
+    var cupR = rect((P.cupRX0 + P.cupRX1) / 2, (P.cupY0 + P.cupRY1) / 2, P.cupRX1 - P.cupRX0, P.cupRY1 - P.cupY0,
+      { density: 0.02, friction: 0.3, restitution: 0.05, label: 'cupR', chamfer: { radius: 3 } });
+    // 配重（臂右端下方）：使臂质心位于枢轴右侧，配重底面坐于静止挡块确定静止角
+    var cwt = rect(360, 52.25, 10, 8.5, { density: 0.2, friction: 0.3, restitution: 0.05, label: 'armCWT' });
+    var armBody = Body.create({ parts: [arm, cupL, cupR, cwt], friction: 0.3, restitution: 0.05, frictionAir: P.frictionAir, label: 'seesaw' });
+    Body.setAngle(armBody, P.armRestDeg * Math.PI / 180);
+    Composite.add(world, dynamics.seesaw = armBody);
+    // 枢轴销（真实转动约束）
+    var pin = Constraint.create({
+      pointA: { x: P.pivotX, y: P.pivotY }, bodyB: armBody,
+      pointB: { x: P.pivotX - armBody.position.x, y: P.pivotY - armBody.position.y },
+      length: 0, stiffness: 1, label: 'pivotPin'
+    });
+    constraints.push(pin);
+
+    /* ---------- 闸门：下挡板+横抬杆+上板 复合体（抬杆左端坐跷跷板臂右端；
+       下挡板从轨道面伸到抬杆下方，挡住小车推杆；门升起后推杆从下方通过） ---------- */
+    var gLower = rect(458, (14 + 52) / 2, 56, 52 - 14,
+      { density: 0.018, friction: 0.08, restitution: 0, label: 'gateLower' });
+    var gBar = rect(402, (56.5 + 62.5) / 2, 100, 6,
+      { density: 0.035, friction: 0.08, restitution: 0, label: 'gateBar' });
+    var gUpper = rect(458, (62 + 125.5) / 2, 56, 125.5 - 62,
+      { density: 0.006, friction: 0.08, restitution: 0, label: 'gateUpper' });
+    var gate = Body.create({ parts: [gLower, gBar, gUpper], friction: 0.08, restitution: 0,
+      frictionAir: P.frictionAir, label: 'gate' });
+    Body.setInertia(gate, Infinity);   // 竖直滑动副：两侧导轨约束，闸门只可竖直滑行、不可翻转
+    Composite.add(world, dynamics.gate = gate);
+    // 顶部导向：左右各一条，只夹住闸门上段两侧（每侧间隙1mm），限制抬升时的倾斜；
+    // 下段留空，让小车车身与推杆从闸门下方通过
+    S(rect(427.25, 137.5, 3.5, 85, { friction: 0.005, label: 'gateGuideL' })); // x 425.5..429, y 95..180
+    S(rect(488.75, 137.5, 3.5, 85, { friction: 0.005, label: 'gateGuideR' })); // x 487..490.5, y 95..180
+
+    /* ---------- 小车停止墙（可见机械限位，推杆从槽中通过） ---------- */
+    var wx = P.wallX;
+    S(rect(wx - P.wallThick / 2, P.slotY0 / 2, P.wallThick, P.slotY0, { friction: 0.3, label: 'wallLower' }));
+    S(rect(wx - P.wallThick / 2, (P.slotY1 + P.wallTop) / 2, P.wallThick, P.wallTop - P.slotY1, { friction: 0.3, label: 'wallUpper' }));
+
+    /* ---------- 小车（车身+推杆+两轮 复合体，整体沿轨道倾斜） ---------- */
+    var trackY = function (x) { return Math.max(0, (P.wallX - x) * Math.tan(4 * Math.PI / 180)); };
+    var slopeAng = -4 * Math.PI / 180;
+    var carX = P.carStartFront - P.carBodyL / 2;
+    var trX0 = 280, trX1 = P.wallX;
+    var trY0 = trackY(trX0), trY1 = trackY(trX1);
+    var trLen = Math.hypot(trX1 - trX0, trY1 - trY0);
+    var track = rect(0, 0, trLen, 6, { friction: 0.03, label: 'track' });
+    Body.setAngle(track, slopeAng);
+    Body.setPosition(track, { x: (trX0 + trX1) / 2, y: (trY0 + trY1) / 2 - 3 / Math.cos(slopeAng) });
+    S(track);
+
+    // 局部坐标系：原点=轮轴中点，x 沿轨道向下坡方向，y 向上；整体倾斜 slopeAng
+    var axleMid = { x: carX, y: (trackY(carX - 15) + trackY(carX + 15)) / 2 + P.carWheelR + 0.45 };
+    var cBody = rect(0, -4 + P.carBodyH / 2, P.carBodyL, P.carBodyH,
+      { density: densityFor(P.carBodyMass, P.carBodyL, P.carBodyH), friction: P.carFriction, restitution: P.carRestitution, label: 'carBody' });
+    // 推杆从车体前端伸出（local y=12，与质心同高），从跷跷板臂下方、横抬杆下方、左导轨下方通过
+    var cPole = rect(14 + P.carPoleLen / 2, 12, P.carPoleLen, P.carPoleH,
+      { density: densityFor(P.carPoleMass, P.carPoleLen, P.carPoleH), friction: 0.5, restitution: 0.01, label: 'carPole' });
+    var w1 = Bodies.circle(-15, 0, P.carWheelR,
+      { density: P.carWheelMass / (Math.PI * P.carWheelR * P.carWheelR), friction: P.carWheelFriction, restitution: P.carRestitution, label: 'carWheelF' });
+    var w2 = Bodies.circle(15, 0, P.carWheelR,
+      { density: P.carWheelMass / (Math.PI * P.carWheelR * P.carWheelR), friction: P.carWheelFriction, restitution: P.carRestitution, label: 'carWheelR' });
+    var car = Body.create({ parts: [cBody, cPole, w1, w2], friction: P.carFriction, restitution: P.carRestitution,
+      frictionAir: P.frictionAir, label: 'car' });
+    Body.setAngle(car, slopeAng);
+    var comL = { x: car.position.x, y: car.position.y };
+    var cA = Math.cos(slopeAng), sA = Math.sin(slopeAng);
+    Body.setPosition(car, { x: axleMid.x + comL.x * cA - comL.y * sA, y: axleMid.y + comL.x * sA + comL.y * cA });
+    Composite.add(world, dynamics.car = car);
+    var wheels = [];
+
+    /* ---------- 多米诺（12 块，编号 1..12） ---------- */
+    var dominoes = [];
+    var dMass = P.dominoMass;
+    for (var i = 0; i < 12; i++) {
+      var dx = d1x + i * P.dominoSpacing * spacingScale;
+      var d = rect(dx, P.dominoBaseY + P.dominoH / 2, P.dominoT, P.dominoH,
+        { density: dMass / (P.dominoT * P.dominoH), friction: P.dominoFriction, restitution: P.dominoRestitution,
+          frictionAir: P.frictionAir, label: 'domino' + (i + 1), chamfer: { radius: 0.6 } });
+      Composite.add(world, d);
+      dominoes.push(d);
+    }
+
+    /* ---------- 敲铃构件：钟摆锤（仅第 12 块倒下可触及） ---------- */
+    var spx = d12x + P.strikerPivotDX;   // 1145
+    var sArm = rect(spx, P.strikerPivotY - P.strikerLen / 2, 6, P.strikerLen,
+      { density: P.strikerArmMass / (6 * P.strikerLen), friction: 0.3, restitution: 0.1, label: 'strikerArm' });
+    var sBall = Bodies.circle(spx, P.strikerPivotY - P.strikerLen, P.strikerBallR,
+      { density: P.strikerBallMass / (Math.PI * P.strikerBallR * P.strikerBallR), friction: 0.3, restitution: 0.3, label: 'strikerBall' });
+    var striker = Body.create({ parts: [sArm, sBall], friction: 0.3, restitution: 0.2, frictionAir: 0.06, label: 'striker' });
+    Composite.add(world, dynamics.striker = striker);
+    // 摆锤回摆限位：挡住摆锤向左回摆，避免把第12块弹回
+    constraints.push(Constraint.create({
+      pointA: { x: spx, y: P.strikerPivotY }, bodyB: striker,
+      pointB: { x: spx - striker.position.x, y: P.strikerPivotY - striker.position.y },
+      length: 0, stiffness: 1, label: 'strikerPin'
+    }));
+
+    /* ---------- 铃（悬吊，受敲后摆动） ---------- */
+    var bx = d12x + P.bellDX;            // 1174
+    var bellVerts = [
+      { x: -6, y: 22 }, { x: 6, y: 22 }, { x: 13, y: -14 },
+      { x: 19, y: -22 }, { x: -19, y: -22 }, { x: -13, y: -14 }
+    ];
+    var bellBody = Bodies.fromVertices(bx, 46, [bellVerts],
+      { density: P.bellMass / 1100, friction: 0.4, restitution: 0.35, frictionAir: 0.004, label: 'bell' }, true);
+    var bellStem = rect(bx, 79, 6, 22, { density: 0.02, friction: 0.4, restitution: 0.35, label: 'bellStem' });
+    var bellAll = Body.create({ parts: [bellBody, bellStem], friction: 0.4, restitution: 0.35, frictionAir: 0.004, label: 'bell' });
+    Composite.add(world, dynamics.bell = bellAll);
+    constraints.push(Constraint.create({
+      pointA: { x: bx, y: P.bellPivotY }, bodyB: bellAll,
+      pointB: { x: bx - bellAll.position.x, y: P.bellPivotY - bellAll.position.y },
+      length: 0, stiffness: 1, label: 'bellPin'
+    }));
+
+    /* ---------- 触发牌（铃摆推倒它，它的上角推动指示牌翻面） ---------- */
+    var tx = d12x + P.triggerDX;         // 1200（左侧面）
+    var trigger = rect(tx + P.triggerT / 2, P.dominoBaseY + P.triggerH / 2, P.triggerT, P.triggerH,
+      { density: P.triggerMass / (P.triggerT * P.triggerH), friction: 0.35, restitution: 0.02,
+        frictionAir: P.frictionAir, label: 'trigger' });
+    Composite.add(world, dynamics.trigger = trigger);
+
+    /* ---------- 翻牌指示牌（营业/下班）：中心铰接翻板 + 顶部配重（重力驱动 180° 翻转） ---------- */
+    var sx = d12x + P.signDX;            // 1264
+    var signPlate = rect(sx, P.signPivotY, P.signW, P.signH,
+      { density: P.signMass / (P.signW * P.signH), friction: 0.3, restitution: 0.05, frictionAir: 0.002, label: 'signPlate' });
+    var signBob = Bodies.circle(sx, P.signPivotY + P.signH / 2 + P.signBobR, P.signBobR,
+      { density: P.signBobMass / (Math.PI * P.signBobR * P.signBobR), friction: 0.3, restitution: 0.05, label: 'signBob' });
+    var sign = Body.create({ parts: [signPlate, signBob], friction: 0.3, restitution: 0.05, frictionAir: 0.002, label: 'sign' });
+    // 静止姿态：配重微偏左（CCW 1.5°），左上角靠在静止挡块上确定姿态
+    Body.setAngle(sign, -1.5 * Math.PI / 180);
+    Composite.add(world, dynamics.sign = sign);
+    S(rect(sx + 15, 144, 6, 22, { friction: 0.4, label: 'signRest' }));   // x 1276..1282, y 133..155，托住配重右侧
+    constraints.push(Constraint.create({
+      pointA: { x: sx, y: P.signPivotY }, bodyB: sign,
+      pointB: { x: sx - sign.position.x, y: P.signPivotY - sign.position.y },
+      length: 0, stiffness: 1, label: 'signPin'
+    }));
+
+    /* ---------- 球 + 坡道 + 释放挡 ---------- */
+    var rampLen = Math.hypot(P.rampX1 - P.rampX0, P.rampY1 - P.rampY0);
+    var rampAng = Math.atan2(P.rampY1 - P.rampY0, P.rampX1 - P.rampX0);
+    var ramp = rect(0, 0, rampLen, P.rampThick, { friction: P.ballFriction, restitution: 0.02, label: 'ramp' });
+    Body.setAngle(ramp, rampAng);
+    Body.setPosition(ramp, { x: (P.rampX0 + P.rampX1) / 2, y: (P.rampY0 + P.rampY1) / 2 - P.rampThick / 2 / Math.cos(rampAng) });
+    S(ramp);
+    S(rect(P.rampX0 + 30, 95, 10, 190, { friction: 0.4, label: 'rampLegA' }));
+    S(rect(P.rampX1 - 20, 53, 10, 106, { friction: 0.4, label: 'rampLegB' }));
+
+    // 球释放点：沿坡道，使球心高度 = 接球位置球心高度 + h0*heightScale
+    var catchY = P.pivotY + P.armThick / 2 + P.ballR + 2.1 * Math.PI / 180 * (P.pivotX - 252); // 球静置杯中球心高度 ≈ 74.8
+    var targetY = catchY + P.h0 * heightScale;
+    var sY = targetY - P.ballR / Math.cos(rampAng);
+    var sX = P.rampX0 + (sY - P.rampY0) * (P.rampX1 - P.rampX0) / (P.rampY1 - P.rampY0);
+    var nx = Math.sin(-rampAng), ny = Math.cos(rampAng);
+    var ball = Bodies.circle(sX + nx * P.ballR, sY + ny * P.ballR, P.ballR,
+      { density: P.ballMass / (Math.PI * P.ballR * P.ballR), friction: P.ballFriction, restitution: P.ballRestitution,
+        frictionAir: P.frictionAir, label: 'ball' });
+    Composite.add(world, dynamics.ball = ball);
+    // 释放挡（用户点击后移除的真实锁扣），在球的上坡一侧
+    var relX = sX - Math.cos(rampAng) * (P.ballR + 4), relY = sY - Math.sin(rampAng) * (P.ballR + 4);
+    var release = rect(relX, relY, 8, 26, { friction: 0.1, restitution: 0, label: 'releasePin', isStatic: true });
+    Body.setAngle(release, rampAng);
+    S(release);
+
+    /* ---------- 干预体（初始不在场，按需添加） ---------- */
+    var interventionBodies = { seesawLock: null, carBarrier: null, partition: null };
+
+    Composite.add(world, statics);
+    Composite.add(world, constraints);
+
+    var W = {
+      engine: engine, world: world,
+      P: P, cfg: cfg, gEff: P.g * gScale,
+      statics: statics, dynamics: dynamics, constraints: constraints,
+      dominoes: dominoes, wheels: wheels,
+      d1x: d1x, d12x: d12x, spacing: P.dominoSpacing * spacingScale,
+      ballRelease: { x: ball.position.x, y: ball.position.y },
+      ballCatch: { x: 252, y: catchY },
+      // h0 实测值：球心（重心）释放高度 − 接球位置球心高度
+      h0: +(ball.position.y - catchY).toFixed(3),
+      trackY: trackY,
+      steps: 0, time: 0,
+      interventionBodies: interventionBodies,
+      releasePin: release
+    };
+    return W;
+  }
+
+  return { buildWorld: buildWorld, P: P };
+});
+</script>
+<script>/* =========================================================================
+ * sim.js — 物理步进、事件记录、读数测量（无 DOM，可在 Node / 浏览器运行）
+ * 依赖：Matter.js、world.js
+ * ========================================================================= */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory(require('./matter.min.js'), require('./world.js'));
+  } else {
+    root.DominoSim = factory(root.Matter, root.DominoWorld);
+  }
+})(typeof self !== 'undefined' ? self : this, function (Matter, W) {
+  'use strict';
+
+  var Body = Matter.Body, Composite = Matter.Composite, Events = Matter.Events, Vector = Matter.Vector;
+  var P = W.P;
+
+  /* ---------------- 常量 ---------------- */
+  var FALL_ANGLE = 60 * Math.PI / 180;   // 倾角阈值
+  var FALL_HOLD = 0.20;                  // 连续保持秒数
+  var DEPTH_NUM_TOL = 0.5;               // 数值接触容差(mm)
+  var DEPTH_VIOL = 5.0;                  // 明显穿透阈值(mm)
+  var EV_IMP_MIN = 2.0;                 // 有效传递冲量阈值（Matter 冲量单位，实测链路传递 3~13）
+  var EV_DEPTH_MIN = 0.01;              // 有效接触最小深度
+  var SOUND_MIN_GAP = 0.04;             // 同对声音最小间隔(模拟秒)
+  var OBSERVE_WINDOW = 5.0;             // 阻断后观察窗(模拟秒)
+  var RUN_TIMEOUT = 30.0;               // 运行超时(模拟秒)
+
+  var now = (typeof performance !== 'undefined' && performance.now)
+    ? function () { return performance.now(); }
+    : function () { return Date.now(); };
+
+  /* ---------------- 创建仿真 ---------------- */
+  function createSim(cfg, hooks) {
+    hooks = hooks || {};
+    var world = W.buildWorld(cfg);
+    var engine = world.engine;
+
+    var st = {
+      world: world, engine: engine, hooks: hooks,
+      cfg: cfg || {},
+      running: false, released: false, finished: false, timeout: false,
+      steps: 0, time: 0,
+      speed: 1,                     // 慢放系数（1=实时 240步/秒）
+      soundOn: true,
+      // 记录
+      traj: [],                     // 每2步一帧
+      trajEvery: 2,
+      events: [],                   // 接触事件（起/止）
+      constraintsLog: [],           // 约束事件
+      soundLog: [],                 // 声音请求
+      anomalous: [],                // 异常事件
+      pairStats: {},                // 对象对统计
+      contactsActive: new Map(),    // pairId -> 活跃接触信息
+      // 读数
+      dominoState: [],              // 每块：tilt/maxTilt/fallen/fellStep/streak
+      fallenCount: 0,
+      // 因果
+      chainEdges: [],               // {step,a,b,imp,depth,points}
+      verified: [],                 // 每块是否核验通过
+      verifiedCount: 0,
+      lastTransfer: null,
+      firstUnverified: null,
+      bellRang: false, bellStrikes: 0, bellFirstStep: null,
+      signFlipped: false, signFlipStep: null,
+      // 释放/到达
+      ballArriveStep: null,         // 球首次接触跷跷板
+      ballArriveTime: null,
+      // 干预
+      intervention: null,           // {type, ...}
+      interventionArmed: null,
+      blockEventStep: null,
+      observeUntil: null,
+      // 半重力
+      halfG: false,
+      // 异常
+      firstAnomalyStep: null,
+      // 相机无关
+      _lastSound: {},
+      _activeEv: {},
+      _startedAt: null,
+      _wallStart: null
+    };
+
+    world.dominoes.forEach(function (d, i) {
+      st.dominoState.push({
+        i: i + 1, body: d, fallen: false, fellStep: null, fellTime: null,
+        streakStart: null, maxTilt: 0, verified: false, verifiedStep: null,
+        firstTiltStep: null, contactEvidence: false
+      });
+      st.verified.push(false);
+    });
+
+    /* ---------- 接触事件 ---------- */
+    Events.on(engine, 'collisionStart', function (ev) {
+      for (var k = 0; k < ev.pairs.length; k++) {
+        var p = ev.pairs[k];
+        recordContact(p, 'start');
+      }
+    });
+    Events.on(engine, 'collisionEnd', function (ev) {
+      for (var k = 0; k < ev.pairs.length; k++) {
+        recordContact(p2(ev.pairs[k]), 'end');
+      }
+    });
+    // 求解器在 collisionStart 之后才写入 normalImpulse，故在 afterUpdate 回填本步冲量
+    Events.on(engine, 'afterUpdate', function () {
+      var table = engine.pairs.table;
+      for (var k in table) {
+        var p = table[k];
+        if (!p || !p.isActive || !p.collision) continue;
+        var imp = 0;
+        for (var i = 0; i < p.contactCount && i < 2; i++) imp += Math.abs((p.contacts[i] && p.contacts[i].normalImpulse) || 0);
+        var a = p.collision.parentA, b = p.collision.parentB;
+        if (!a || !b) continue;
+        var an = bodyName(a), bn = bodyName(b);
+        var pairId = an < bn ? an + '|' + bn : bn + '|' + an;
+        var act = st._activeEv[pairId];
+        if (act) {
+          if (imp > act.imp) act.imp = +imp.toFixed(3);
+          if (act._fresh) {
+            act._fresh = false;
+            maybeSound(an, bn, act.imp, act.depth, p);
+          }
+        }
+      }
+    });
+
+    function p2(p) { return p; }
+
+    function bodyName(b) {
+      return b.label || b.id;
+    }
+
+    function recordContact(p, phase) {
+      var a = p.collision.parentA, b = p.collision.parentB;
+      var an = bodyName(a), bn = bodyName(b);
+      var pairId = an < bn ? an + '|' + bn : bn + '|' + an;
+      var depth = p.collision.depth || 0;
+      var contacts = [];
+      for (var i = 0; i < p.contactCount && i < 2; i++) {
+        var c = p.contacts[i];
+        contacts.push({ x: +c.vertex.x.toFixed(2), y: +c.vertex.y.toFixed(2), ni: +(c.normalImpulse || 0).toFixed(3) });
+      }
+      // 冲量（本步碰撞脉冲，normalImpulse 为负值表示推力）
+      var imp = 0;
+      for (var i2 = 0; i2 < p.contactCount && i2 < 2; i2++) {
+        imp += Math.abs(p.contacts[i2].normalImpulse || 0);
+      }
+      var ev = {
+        step: st.steps, t: +st.time.toFixed(4), phase: phase,
+        a: an, b: bn, depth: +depth.toFixed(3),
+        nx: +p.collision.normal.x.toFixed(3), ny: +p.collision.normal.y.toFixed(3),
+        points: contacts, imp: +imp.toFixed(3)
+      };
+      if (phase === 'start') {
+        st.events.push(ev);
+        st.contactsActive.set(pairId, ev);
+        st._activeEv[pairId] = ev;
+        ev._fresh = true;
+        // 深度异常检测
+        checkDepth(an, bn, depth, ev);
+        // 关键事件检测
+        keyEvents(an, bn, imp, depth, contacts);
+        // 撞铃物理接触计数（与声音播放分开：声音按最小间隔合并，接触逐次记录）
+        if ((an === 'striker' && bn === 'bell') || (an === 'bell' && bn === 'striker')) {
+          st.bellStrikes++;
+          if (!st.bellRang) { st.bellRang = true; st.bellFirstStep = st.steps; }
+        }
+      } else {
+        var act = st.contactsActive.get(pairId);
+        if (act) {
+          act.duration = +(st.time - act.t).toFixed(4);
+          act.endStep = st.steps;
+          st.contactsActive.delete(pairId);
+          delete st._activeEv[pairId];
+          st.events.push({ step: st.steps, t: +st.time.toFixed(4), phase: 'end', a: an, b: bn, depth: +depth.toFixed(3), duration: act.duration });
+        }
+      }
+      // 对象对统计（穿透深度与持续时间）
+      var ps = st.pairStats[pairId];
+      if (!ps) ps = st.pairStats[pairId] = { a: an, b: bn, maxDepth: 0, maxDepthStep: 0, durationSteps: 0, violations: 0, numContacts: 0 };
+      if (depth > ps.maxDepth) { ps.maxDepth = depth; ps.maxDepthStep = st.steps; }
+      if (phase === 'start') {
+        if (depth > DEPTH_VIOL) ps.violations++;
+        else if (depth > 0) ps.numContacts++;
+      }
+    }
+
+    function checkDepth(an, bn, depth, ev) {
+      var isStatic = isStaticName(an) || isStaticName(bn);
+      var sev = null;
+      if (depth > DEPTH_VIOL) sev = 'obvious';
+      else if (depth > DEPTH_NUM_TOL) sev = 'excess';
+      if (sev) {
+        addAnomaly({
+          kind: sev === 'obvious' ? '明显穿透' : '过度接触',
+          pair: an + '↔' + bn, depth: +depth.toFixed(2), step: st.steps,
+          detail: (sev === 'obvious' ? '深度超过' : '深度超过数值容差') + '，接触点 ' + JSON.stringify(ev.points)
+        });
+      }
+    }
+
+    function isStaticName(n) {
+      return ['ground', 'relayBase', 'fulcrum', 'armDownStop', 'gateRailL', 'gateRailL2', 'gateRailR', 'gateSeat',
+        'wallLower', 'wallUpper', 'wallPost', 'track', 'apron', 'strikerPost', 'strikerStop',
+        'bellHanger', 'pawlPost', 'signPost', 'signStop', 'ramp', 'rampLegA', 'rampLegB',
+        'releasePin', 'latch', 'intervention'].indexOf(n) >= 0;
+    }
+
+    function addAnomaly(a) {
+      // 同一对象对的连续异常合并为一个事件
+      var last = st.anomalous[st.anomalous.length - 1];
+      if (last && last.pair === a.pair && last.kind === a.kind && st.steps - last.endStep < 24) {
+        last.endStep = st.steps; last.count = (last.count || 1) + 1;
+        if (a.depth > last.depth) last.depth = a.depth;
+        return;
+      }
+      a.endStep = st.steps; a.count = 1;
+      a.wallTime = +now().toFixed(1);
+      st.anomalous.push(a);
+      if (st.firstAnomalyStep === null) st.firstAnomalyStep = a.step;
+    }
+
+    function maybeSound(an, bn, imp, depth, p) {
+      if (!st.soundOn) return;
+      if (depth < 0.02) return;
+      var pairId = an < bn ? an + '|' + bn : bn + '|' + an;
+      var last = st._lastSound[pairId];
+      if (last !== undefined && st.time - last < SOUND_MIN_GAP) return;
+      var kind = null;
+      if ((an === 'striker' && bn === 'bell') || (an === 'bell' && bn === 'striker')) kind = 'bell';
+      else if (an.indexOf('domino') === 0 && bn.indexOf('domino') === 0) kind = 'domino';
+      else if ((an === 'ball' && bn === 'seesaw') || (an === 'seesaw' && bn === 'ball')) kind = 'thud';
+      else if ((an === 'car' && bn.indexOf('domino') === 0) || (an.indexOf('domino') === 0 && bn === 'car')) kind = 'thud';
+      else if (an === 'car' || bn === 'car') kind = 'clack';
+      else if (an === 'seesaw' || bn === 'seesaw') kind = 'clack';
+      else if (an === 'sign' || bn === 'sign' || an === 'latch' || bn === 'latch') kind = 'clack';
+      if (!kind) return;
+      if (kind !== 'bell' && imp < 1.5) return;   // 小接触不发声（除铃）
+      st._lastSound[pairId] = st.time;
+      st.soundLog.push({
+        step: st.steps, t: +st.time.toFixed(4), kind: kind,
+        reqWall: +now().toFixed(2), imp: +imp.toFixed(2), pair: pairId
+      });
+      if (hooks.onSound) hooks.onSound(kind, Math.min(1, imp / 60), st.soundLog[st.soundLog.length - 1]);
+      if (kind === 'bell' && !st.bellRang) {
+        st.bellRang = true; st.bellFirstStep = st.steps;
+      }
+    }
+
+    function keyEvents(an, bn, imp, depth, contacts) {
+      // 球到达跷跷板
+      if ((an === 'ball' && bn === 'seesaw') || (an === 'seesaw' && bn === 'ball')) {
+        if (st.ballArriveStep === null) {
+          st.ballArriveStep = st.steps; st.ballArriveTime = st.time;
+          st.constraintsLog.push({
+            step: st.steps, t: +st.time.toFixed(4), type: '球到达跷跷板',
+            detail: '接触对 ball↔seesaw，接触点 ' + JSON.stringify(contacts), imp: +imp.toFixed(2)
+          });
+        }
+      }
+      // 铃被敲
+      if ((an === 'striker' && bn === 'bell') || (an === 'bell' && bn === 'striker')) {
+        st.constraintsLog.push({
+          step: st.steps, t: +st.time.toFixed(4), type: '撞铃',
+          detail: 'striker↔bell，接触点 ' + JSON.stringify(contacts), imp: +imp.toFixed(2), depth: +depth.toFixed(2)
+        });
+      }
+    }
+
+    /* ---------- 轨迹记录 ---------- */
+    var trajBodies = null;
+    function buildTrajList() {
+      var list = [];
+      list.push(['ball', world.dynamics.ball]);
+      list.push(['seesaw', world.dynamics.seesaw]);
+      list.push(['gate', world.dynamics.gate]);
+      list.push(['car', world.dynamics.car]);
+      list.push(['striker', world.dynamics.striker]);
+      list.push(['bell', world.dynamics.bell]);
+      list.push(['sign', world.dynamics.sign]);
+      list.push(['trigger', world.dynamics.trigger]);
+      world.dominoes.forEach(function (d, i) { list.push(['d' + (i + 1), d]); });
+      var carParts = world.dynamics.car ? world.dynamics.car.parts : [];
+      carParts.forEach(function (p) {
+        if (p.label === 'carWheelF' || p.label === 'carWheelR') list.push([p.label, p]);
+      });
+      return list;
+    }
+    trajBodies = buildTrajList();
+
+    function recordTraj() {
+      var arr = new Array(trajBodies.length * 5);
+      for (var i = 0; i < trajBodies.length; i++) {
+        var b = trajBodies[i][1];
+        var j = i * 5;
+        arr[j] = +b.position.x.toFixed(2);
+        arr[j + 1] = +b.position.y.toFixed(2);
+        arr[j + 2] = +b.angle.toFixed(4);
+        var v = b.velocity;
+        arr[j + 3] = +v.x.toFixed(2);
+        arr[j + 4] = +v.y.toFixed(2);
+      }
+      st.traj.push({ s: st.steps, t: +st.time.toFixed(4), b: arr });
+    }
+
+    /* ---------- 因果核验 ---------- */
+    function isChainBody(n) {
+      return n === 'ball' || n === 'seesaw' || n === 'gate' || n === 'car' ||
+        n.indexOf('domino') === 0 || n === 'striker' || n === 'bell' || n === 'intervention';
+    }
+
+    function buildChain() {
+      // 有向边：从主动方到被动方（按标签序），仅链上对象、冲量达标
+      var edges = [];
+      for (var i = 0; i < st.events.length; i++) {
+        var e = st.events[i];
+        if (e.phase !== 'start') continue;
+        if (!isChainBody(e.a) || !isChainBody(e.b)) continue;
+        if (e.a === e.b) continue;
+        if (e.imp < EV_IMP_MIN || e.depth < EV_DEPTH_MIN) continue;
+        edges.push(e);
+      }
+      return edges;
+    }
+
+    function verifyChain() {
+      var edges = buildChain();
+      st.chainEdges = edges;
+      // 从球开始 BFS
+      var reach = { ball: true };
+      var queue = ['ball'];
+      var parent = {};
+      var transferList = [];
+      while (queue.length) {
+        var cur = queue.shift();
+        for (var i = 0; i < edges.length; i++) {
+          var e = edges[i], o = null;
+          if (e.a === cur && !reach[e.b]) o = e.b;
+          else if (e.b === cur && !reach[e.a]) o = e.a;
+          if (o) {
+            reach[o] = true; parent[o] = { from: cur, step: e.step, imp: e.imp, depth: e.depth };
+            queue.push(o);
+            transferList.push({ from: cur, to: o, a: cur, b: o, step: e.step, imp: e.imp, depth: e.depth });
+          }
+        }
+      }
+      // 每块多米诺：reach 中且已倒下
+      var m = 0;
+      for (var d = 0; d < 12; d++) {
+        var name = 'domino' + (d + 1);
+        var ds = st.dominoState[d];
+        if (ds.fallen && reach[name]) {
+          ds.verified = true; ds.verifiedStep = ds.fellStep;
+          st.verified[d] = true; m++;
+        } else {
+          ds.verified = false; st.verified[d] = false;
+        }
+      }
+      st.verifiedCount = m;
+      // 最后有依据的传递
+      var last = null;
+      for (var t = 0; t < transferList.length; t++) {
+        var tr = transferList[t];
+        if (tr.to.indexOf('domino') === 0 || tr.to === 'striker' || tr.to === 'bell' ||
+          tr.from === 'car' || tr.to === 'intervention') {
+          if (!last || tr.step >= last.step) last = tr;
+        }
+      }
+      st.lastTransfer = last;
+      // 首次缺少依据的下游动作：第一块已倾倒/倒下但未核验的牌
+      st.firstUnverified = null;
+      for (var d2 = 0; d2 < 12; d2++) {
+        var ds2 = st.dominoState[d2];
+        if ((ds2.fallen || ds2.maxTilt > 0.05) && !ds2.verified) {
+          st.firstUnverified = { domino: d2 + 1, tilt: +(ds2.maxTilt * 180 / Math.PI).toFixed(1), fallen: ds2.fallen };
+          break;
+        }
+      }
+    }
+
+    /* ---------- 主步进 ---------- */
+    function stepOnce() {
+      Matter.Engine.update(engine, P.dtMs);
+      st.steps++;
+      st.time += P.dtMs / 1000;
+      measureDominoes();
+      if (st.steps % st.trajEvery === 0) recordTraj();
+      if (st.steps % 24 === 0) verifyChain();
+      checkInterventionOutcome();
+      checkFinish();
+      observeStopCheck();
+    }
+
+    function tiltOf(d) {
+      var a = d.angle % (2 * Math.PI);
+      if (a > Math.PI) a -= 2 * Math.PI;
+      if (a < -Math.PI) a += 2 * Math.PI;
+      return Math.abs(a);
+    }
+
+    function measureDominoes() {
+      for (var i = 0; i < 12; i++) {
+        var ds = st.dominoState[i];
+        var tilt = tiltOf(ds.body);
+        if (tilt > ds.maxTilt) ds.maxTilt = tilt;
+        if (tilt > 0.05 && ds.firstTiltStep === null) ds.firstTiltStep = st.steps;
+        if (tilt > FALL_ANGLE) {
+          if (ds.streakStart === null) ds.streakStart = st.steps;
+          if (!ds.fallen && (st.steps - ds.streakStart) * P.dtMs / 1000 >= FALL_HOLD) {
+            ds.fallen = true; ds.fellStep = ds.streakStart; ds.fellTime = st.time;
+            st.fallenCount++;
+          }
+        } else {
+          ds.streakStart = null;
+        }
+      }
+    }
+
+    function checkFinish() {
+      if (st.finished) return;
+      if (st.time >= RUN_TIMEOUT) { st.finished = true; st.timeout = true; }
+      // 指示牌翻转检测（真实姿态：绕枢轴转角>90°）
+      if (!st.signFlipped) {
+        var sa = Math.abs(world.dynamics.sign.angle);
+        if (sa > Math.PI / 2) {
+          st.signFlipped = true; st.signFlipStep = st.steps;
+          st.constraintsLog.push({
+            step: st.steps, t: +st.time.toFixed(4), type: '指示牌切换',
+            detail: '指示牌绕枢轴转角 ' + (sa * 180 / Math.PI).toFixed(1) + '°，已翻面'
+          });
+        }
+      }
+      if (st.bellRang && st.signFlipped && st.time > 1.0) {
+        // 完成后再跑 1 秒观察
+        if (!st._doneAt) st._doneAt = st.time;
+        if (st.time - st._doneAt > 1.0) st.finished = true;
+      }
+    }
+
+    function observeStopCheck() {
+      if (st.observeUntil !== null && st.time >= st.observeUntil && !st.finished) {
+        st.finished = true;
+      }
+    }
+
+    /* ---------- 干预 ---------- */
+    function addIntervention(type, arg) {
+      // 前置守卫：干预必须在对应事件节点之前插入（不能插进正在运动的物体内部）
+      var guard = null;
+      if (type === 'seesawLock') {
+        if (st.ballArriveStep !== null) guard = '球已到达跷跷板，不能再锁';
+      } else if (type === 'carBarrier') {
+        if (world.dynamics.car.position.x > 492) guard = '小车已越过挡板位置 x=500';
+      } else if (type === 'partition') {
+        var kname = 'domino' + (arg || 6);
+        var idx = (arg || 6) - 1;
+        if (idx < 1 || idx > 11) guard = 'k 只支持 4..8';
+        else if (st.dominoState[idx].maxTilt > 0.09) guard = (arg) + '号牌已开始倾倒，不能插隔板';
+        else if (st.dominoState[idx-1] && st.dominoState[idx-1].maxTilt > 1.2) guard = '上游已传到 ' + (arg) + '号，隔板会插进运动物体';
+      }
+      if (guard) {
+        st.interventionBlocked = { type: type, reason: guard, step: st.steps, t: +st.time.toFixed(4) };
+        st.constraintsLog.push({
+          step: st.steps, t: +st.time.toFixed(4), type: '干预被拒绝',
+          detail: type + '：' + guard
+        });
+        return false;
+      }
+      var S = function (b) { Body.setStatic(b, true); Composite.add(world.world, b); world.interventionBodies[type] = b; return b; };
+      if (type === 'seesawLock') {
+        // 锁销：插入跷跷板左臂下方，限制其下压
+        var lock = Matter.Bodies.rectangle(268, 33, 16, 14, { friction: 0.4, label: 'intervention' });
+        S(lock);
+        st.intervention = { type: type, step: st.steps, t: st.time, detail: '锁销插入跷跷板左臂下方，限制下压' };
+      } else if (type === 'carBarrier') {
+        var bar = Matter.Bodies.rectangle(500, 20, 8, 40, { friction: 0.3, label: 'intervention' });
+        S(bar);
+        st.intervention = { type: type, step: st.steps, t: st.time, detail: '固定挡板插入小车轨道 x=500' };
+      } else if (type === 'partition') {
+        var k = arg || 6;
+        var gx = world.d1x + (k - 1) * world.spacing + world.spacing / 2;
+        var part = Matter.Bodies.rectangle(gx, 62, 8, 124, { friction: 0.1, restitution: 0.02, label: 'intervention' });
+        S(part);
+        st.intervention = { type: type, k: k, step: st.steps, t: st.time, detail: '固定隔板插入 ' + k + '号与' + (k + 1) + '号之间' };
+      }
+      st.constraintsLog.push({
+        step: st.steps, t: +st.time.toFixed(4), type: '干预',
+        detail: st.intervention.detail
+      });
+      return true;
+    }
+
+    function checkInterventionOutcome() {
+      if (!st.intervention || st.blockEventStep !== null) return;
+      var it = st.intervention;
+      if (it.type === 'seesawLock') {
+        if (st.ballArriveStep !== null) {
+          st.blockEventStep = st.steps;
+          st.observeUntil = st.time + OBSERVE_WINDOW;
+        }
+      } else if (it.type === 'carBarrier') {
+        // 小车接触挡板且速度近零
+        var car = world.dynamics.car;
+        if (car.speed < 3 && st.time > 0.5) {
+          var hit = false;
+          for (var i = 0; i < st.events.length; i++) {
+            var e = st.events[i];
+            if (e.phase === 'start' && ((e.a === 'car' && e.b === 'intervention') || (e.a === 'intervention' && e.b === 'car'))) { hit = true; break; }
+          }
+          if (hit) { st.blockEventStep = st.steps; st.observeUntil = st.time + OBSERVE_WINDOW; }
+        }
+      } else if (it.type === 'partition') {
+        // 上游链传到隔板：k号牌与隔板有接触证据
+        var kname = 'domino' + it.k;
+        var hit2 = false;
+        for (var j = 0; j < st.events.length; j++) {
+          var e2 = st.events[j];
+          if (e2.phase !== 'start') continue;
+          if ((e2.a === kname && e2.b === 'intervention') || (e2.a === 'intervention' && e2.b === kname)) {
+            if (e2.imp >= EV_IMP_MIN) { hit2 = true; break; }
+          }
+        }
+        if (hit2) { st.blockEventStep = st.steps; st.observeUntil = st.time + OBSERVE_WINDOW; }
+      }
+    }
+
+    /* ---------- 释放球（唯一入口） ---------- */
+    function releaseBall() {
+      if (st.released) return false;
+      st.released = true;
+      Composite.remove(world.world, world.releasePin);
+      st.constraintsLog.push({
+        step: st.steps, t: +st.time.toFixed(4), type: '释放',
+        detail: '移除释放挡，球开始滚动', wall: +now().toFixed(2)
+      });
+      st.running = true;
+      st._wallStart = now();
+      return true;
+    }
+
+    /* ---------- 重置 ---------- */
+    function reset(cfg2) {
+      // 清理 engine 事件（重新创建即可）
+      return createSim(cfg2 || st.cfg, st.hooks);
+    }
+
+    st.stepOnce = stepOnce;
+    st.releaseBall = releaseBall;
+    st.addIntervention = addIntervention;
+    st.verifyChain = verifyChain;
+    st.measureDominoes = measureDominoes;
+    st.buildChain = buildChain;
+    st.reset = reset;
+    return st;
+  }
+
+  /* ---------------- 完整运行（无头） ---------------- */
+  function runHeadless(cfg, opts) {
+    opts = opts || {};
+    var sounds = [];
+    var sim = createSim(cfg, { onSound: function (kind, vol, meta) { sounds.push(meta); } });
+    sim.releaseBall();
+    var maxSteps = Math.ceil((opts.maxTime || RUN_TIMEOUT) * 240);
+    var n = 0;
+    while (!sim.finished && n < maxSteps) { sim.stepOnce(); n++; }
+    sim.verifyChain();
+    return { sim: sim, sounds: sounds, stepsRun: n };
+  }
+
+  return {
+    createSim: createSim, runHeadless: runHeadless,
+    CONST: {
+      FALL_ANGLE: FALL_ANGLE, FALL_HOLD: FALL_HOLD, DEPTH_NUM_TOL: DEPTH_NUM_TOL,
+      DEPTH_VIOL: DEPTH_VIOL, EV_IMP_MIN: EV_IMP_MIN, EV_DEPTH_MIN: EV_DEPTH_MIN,
+      OBSERVE_WINDOW: OBSERVE_WINDOW, RUN_TIMEOUT: RUN_TIMEOUT, SOUND_MIN_GAP: SOUND_MIN_GAP
+    }
+  };
+});
+</script>
+<script>
+'use strict';
+/* =========================================================================
+ * 交互壳：渲染 + HUD + 控件。物理与读数全部来自 sim.js（作品自报测量）。
+ * ========================================================================= */
+var Matter = window.Matter, W = window.DominoWorld, S = window.DominoSim;
+var P = W.P;
+var BODY_NAMES = ['ball','seesaw','gate','car','striker','bell','sign','trigger',
+  'd1','d2','d3','d4','d5','d6','d7','d8','d9','d10','d11','d12','carWheelF','carWheelR'];
+
+var sim = null, running = false, raf = null, acc = 0, lastWall = 0;
+var slowMo = 1;                 // 慢放：每墙钟步数减少 N 倍
+var soundOn = true;
+var audioCtx = null;
+var view = { x: 0, y: 0, zoom: 1 };   // 相机（世界 mm → 屏幕）
+var followBall = false;
+var flashUntil = 0;
+var panelResults = [];
+var replayStep = null;   // 回放帧的物理步号（null=正常渲染）
+var showWire = false;    // 碰撞轮廓
+
+/* ---------- 画布 ---------- */
+var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+function fit(){
+  var r = cv.parentNode.getBoundingClientRect();
+  var d = window.devicePixelRatio || 1;
+  cv.width = r.width * d; cv.height = r.height * d;
+  ctx.setTransform(d,0,0,d,0,0);
+  cv.style.width = r.width+'px'; cv.style.height = r.height+'px';
+  cv._w = r.width; cv._h = r.height;
+}
+window.addEventListener('resize', fit);
+
+/* ---------- 声音（WebAudio 合成，真实碰撞请求） ---------- */
+function ensureAudio(){
+  if (!audioCtx) { try { audioCtx = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){} }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+function playSound(kind, vol){
+  if (!soundOn || !audioCtx) return;
+  var t = audioCtx.currentTime;
+  var g = audioCtx.createGain();
+  g.connect(audioCtx.destination);
+  if (kind === 'bell'){
+    // 铃：多正弦衰减
+    var freqs = [1568, 2349, 3136];
+    freqs.forEach(function(f, i){
+      var o = audioCtx.createOscillator(); o.type='sine'; o.frequency.value=f;
+      var gg = audioCtx.createGain();
+      gg.gain.setValueAtTime(0.16*vol/(i+1), t);
+      gg.gain.exponentialRampToValueAtTime(0.0001, t+1.6);
+      o.connect(gg); gg.connect(audioCtx.destination);
+      o.start(t); o.stop(t+1.6);
+    });
+  } else if (kind === 'domino'){
+    var o = audioCtx.createOscillator(); o.type='triangle'; o.frequency.value=180+Math.random()*60;
+    var gg = audioCtx.createGain();
+    gg.gain.setValueAtTime(0.10*vol, t);
+    gg.gain.exponentialRampToValueAtTime(0.0001, t+0.09);
+    o.connect(gg); gg.connect(audioCtx.destination);
+    o.start(t); o.stop(t+0.09);
+  } else if (kind === 'thud'){
+    var o = audioCtx.createOscillator(); o.type='sine'; o.frequency.value=95;
+    var gg = audioCtx.createGain();
+    gg.gain.setValueAtTime(0.13*vol, t);
+    gg.gain.exponentialRampToValueAtTime(0.0001, t+0.13);
+    o.connect(gg); gg.connect(audioCtx.destination);
+    o.start(t); o.stop(t+0.13);
+  } else { // clack
+    var buf = audioCtx.createBuffer(1, 800, audioCtx.sampleRate);
+    var d = buf.getChannelData(0);
+    for (var i=0;i<800;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/800, 3);
+    var src = audioCtx.createBufferSource(); src.buffer = buf;
+    var gg = audioCtx.createGain(); gg.gain.value = 0.09*vol;
+    src.connect(gg); gg.connect(audioCtx.destination);
+    src.start(t);
+  }
+}
+
+/* ---------- 世界构建 ---------- */
+function buildSim(cfg, hooks){
+  return S.createSim(cfg, hooks);
+}
+function newRun(cfg){
+  cfg = cfg || {};
+  sim = buildSim(cfg, {
+    onSound: function(kind, vol, meta){ if (soundOn) playSound(kind, Math.min(1, vol)); logLine(meta && meta.step, '声音 ' + kind + '（imp ' + (meta&&meta.imp?meta.imp.toFixed(1):'?') + '）'); }
+  });
+  running = false;
+  acc = 0;
+  replayStep = null;
+  updateHUD();
+  draw();
+}
+
+/* ---------- 主循环：固定物理步长，墙钟驱动 ---------- */
+var STEP_MS = P.dtMs;
+function loop(ts){
+  raf = requestAnimationFrame(loop);
+  if (!lastWall) lastWall = ts;
+  var wall = Math.min(100, ts - lastWall);
+  lastWall = ts;
+  if (running && sim && !sim.finished){
+    acc += wall;
+    // 慢放：每 wall ms 推进 wall/slowMo 的模拟时间
+    var budget = acc / slowMo;
+    var n = 0;
+    while (budget >= STEP_MS && n < 600){
+      sim.stepOnce();
+      budget -= STEP_MS;
+      n++;
+      if (sim.finished) break;
+    }
+    acc = budget * slowMo;
+    if (sim.finished) { running = false; onFinished(); }
+  }
+  updateHUD();
+  draw();
+}
+
+/* ---------- 渲染 ---------- */
+function w2s(x, y){
+  return [ (x - view.x) * view.zoom + cv._w/2, cv._h/2 - (y - view.y) * view.zoom ];
+}
+function drawPoly(verts, fill, stroke){
+  ctx.beginPath();
+  for (var i=0;i<verts.length;i++){
+    var p = w2s(verts[i].x, verts[i].y);
+    if (i===0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+  }
+  ctx.closePath();
+  if (fill){ ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke){ ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+}
+function drawCircle(pos, r, fill, stroke){
+  var p = w2s(pos.x, pos.y);
+  ctx.beginPath(); ctx.arc(p[0], p[1], r*view.zoom, 0, 6.2832);
+  if (fill){ ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke){ ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+}
+function label(txt, x, y, color, size){
+  var p = w2s(x, y);
+  ctx.fillStyle = color || '#c8ced9';
+  ctx.font = (size||10) + 'px "PingFang SC",system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText(txt, p[0], p[1]);
+  ctx.textAlign = 'left';
+}
+var COLORS = {
+  ground:'#2c2f36', base:'#3a3f4a', static_: '#4a5060',
+  ramp:'#5a6272', seesaw:'#d99a4e', gate:'#7f8ba0', car:'#c8544f',
+  domino:'#e8eaf0', dominoFallen:'#6f7787', dominoVerified:'#5dd39e',
+  bell:'#ffd166', striker:'#c8a24f', sign:'#6fb3e0', trigger:'#b58ae0',
+  ball:'#f2f2f2', intervention:'#ff6b6b'
+};
+function frameBodies(step){
+  var f = null;
+  for (var i=0;i<sim.traj.length;i++){
+    if (sim.traj[i].s <= step) f = sim.traj[i]; else break;
+  }
+  return f;
+}
+function drawGhost(f){
+  if (!f) return;
+  ctx.globalAlpha = 0.5;
+  for (var i=0;i<BODY_NAMES.length;i++){
+    var j = i*5;
+    var p = w2s(f.b[j], f.b[j+1]);
+    ctx.save();
+    ctx.translate(p[0], p[1]);
+    ctx.rotate(-f.b[j+2]);
+    ctx.fillStyle = '#ffb454';
+    ctx.fillRect(-3, -3, 6, 6);
+    ctx.strokeStyle = '#ffb454';
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(14,0); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+function drawStaticOnly(w){
+  var ground = w.statics.filter(function(b){return b.label==='ground';})[0];
+  if (ground) drawPoly(ground.vertices, COLORS.ground);
+  w.statics.forEach(function(b){
+    var c = COLORS.static_;
+    if (b.label === 'ramp' || b.label==='rampLegA' || b.label==='rampLegB') c = COLORS.ramp;
+    else if (b.label === 'relayBase') c = COLORS.base;
+    else if (b.label === 'track') c = '#555c6b';
+    else if (b.label === 'intervention') c = COLORS.intervention;
+    drawPoly(b.vertices, c, '#1a1d23');
+  });
+}
+function draw(){
+  if (!ctx._w) fit();
+  ctx.clearRect(0,0,cv._w,cv._h);
+  ctx.fillStyle = '#101216'; ctx.fillRect(0,0,cv._w,cv._h);
+  if (!sim) return;
+  var st = sim, w = st.world;
+  // 回放模式：静态结构 + 指定步号的 ghost 帧
+  if (replayStep !== null){
+    drawStaticOnly(w);
+    drawGhost(frameBodies(replayStep));
+    var fa0 = st.anomalous[0];
+    var p0 = w2s(640, 155);
+    ctx.fillStyle = '#ff6b6b'; ctx.font='bold 13px system-ui'; ctx.textAlign='center';
+    ctx.fillText('回放 step ' + replayStep + (fa0 ? '（首次异常 @'+fa0.step+' '+fa0.pair+' depth '+fa0.depth.toFixed(2)+'mm）' : '（无异常）'), p0[0], p0[1]);
+    ctx.textAlign='left';
+    return;
+  }
+
+  // 地面
+  var ground = w.statics.filter(function(b){return b.label==='ground';})[0];
+  if (ground) drawPoly(ground.vertices, COLORS.ground);
+
+  // 静态结构
+  w.statics.forEach(function(b){
+    var c = COLORS.static_;
+    if (b.label === 'ramp' || b.label==='rampLegA' || b.label==='rampLegB') c = COLORS.ramp;
+    else if (b.label === 'relayBase') c = COLORS.base;
+    else if (b.label === 'track') c = '#555c6b';
+    else if (b.label === 'intervention') c = COLORS.intervention;
+    drawPoly(b.vertices, c, '#1a1d23');
+  });
+
+  // 跷跷板（复合体 parts）
+  var arm = w.dynamics.seesaw;
+  arm.parts.forEach(function(p){
+    if (p.label === 'seesaw') return;
+    drawPoly(p.vertices, p.label==='armCWT' ? '#b5793a' : COLORS.seesaw, '#1a1d23');
+  });
+  // 球
+  drawCircle(w.dynamics.ball.position, w.dynamics.ball.circleRadius, COLORS.ball, '#999');
+  label('球', w.dynamics.ball.position.x, w.dynamics.ball.position.y - 20, '#fff', 10);
+
+  // 闸门
+  w.dynamics.gate.parts.forEach(function(p){
+    if (p.label === 'gate') return;
+    drawPoly(p.vertices, COLORS.gate, '#1a1d23');
+  });
+
+  // 小车（复合体）
+  w.dynamics.car.parts.forEach(function(p){
+    if (p.label === 'car') return;
+    var c = p.label==='carPole' ? '#a8433f' : COLORS.car;
+    if (p.label==='carWheelF' || p.label==='carWheelR') c = '#3a3d45';
+    drawPoly(p.vertices, c, '#1a1d23');
+  });
+
+  // 多米诺
+  w.dominoes.forEach(function(d, i){
+    var ds = st.dominoState[i];
+    var tilt = Math.abs(d.angle) * 180 / Math.PI;
+    var c = COLORS.domino;
+    if (ds.fallen) c = ds.verified ? COLORS.dominoVerified : COLORS.dominoFallen;
+    drawPoly(d.vertices, c, '#111');
+    var p = w2s(d.position.x, d.position.y + 34);
+    ctx.fillStyle = ds.fallen ? '#9aa3b2' : '#20242c';
+    ctx.font = 'bold 11px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(i+1), p[0], p[1]);
+    ctx.textAlign='left';
+  });
+
+  // 敲铃摆
+  var striker = w.dynamics.striker;
+  striker.parts.forEach(function(p){
+    if (p.label === 'striker') return;
+    drawPoly(p.vertices, p.label==='strikerBall' ? '#d9b25f' : '#8a7440', '#1a1d23');
+  });
+  // 铃
+  var bell = w.dynamics.bell;
+  bell.parts.forEach(function(p){
+    if (p.label === 'bell') return;
+    drawPoly(p.vertices, COLORS.bell, '#7a6420');
+  });
+  label('铃', bell.position.x, bell.position.y - 34, '#ffd166', 10);
+
+  // 触发牌
+  drawPoly(w.dynamics.trigger.vertices, COLORS.trigger, '#1a1d23');
+
+  // 指示牌
+  var sign = w.dynamics.sign;
+  sign.parts.forEach(function(p){
+    if (p.label === 'sign') return;
+    drawPoly(p.vertices, p.label==='signBob' ? '#3f7fb0' : COLORS.sign, '#1a1d23');
+  });
+  // 牌面文字（营业/下班）随角度
+  var sa = sign.angle;
+  var sp = w2s(sign.position.x, sign.position.y);
+  ctx.save();
+  ctx.translate(sp[0], sp[1]);
+  ctx.rotate(-sa);
+  ctx.fillStyle = '#0d2740';
+  ctx.font = 'bold 12px "PingFang SC"';
+  ctx.textAlign='center';
+  var flipped = Math.abs(sa) > Math.PI/2;
+  ctx.fillText(flipped ? '下班' : '营业', 0, 4);
+  ctx.restore();
+  ctx.textAlign='left';
+
+  // 干预体
+  Object.keys(w.interventionBodies).forEach(function(k){
+    var b = w.interventionBodies[k];
+    if (!b) return;
+    drawPoly(b.vertices, 'rgba(255,107,107,.75)', '#7a2f2f');
+  });
+
+  // 碰撞轮廓（所有动态/静态体的顶点线框）
+  if (showWire){
+    ctx.strokeStyle = 'rgba(93,211,158,.55)'; ctx.lineWidth = 1;
+    var all = w.statics.concat(w.dominoes);
+    all.forEach(function(b){
+      ctx.beginPath();
+      for (var i=0;i<b.vertices.length;i++){
+        var p = w2s(b.vertices[i].x, b.vertices[i].y);
+        if (i===0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]);
+      }
+      ctx.closePath(); ctx.stroke();
+    });
+    ['seesaw','gate','car','striker','bell','sign','trigger'].forEach(function(k){
+      var b = w.dynamics[k]; if (!b) return;
+      b.parts.forEach(function(p2){
+        if (p2.label === k) return;
+        ctx.beginPath();
+        for (var i=0;i<p2.vertices.length;i++){
+          var p = w2s(p2.vertices[i].x, p2.vertices[i].y);
+          if (i===0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]);
+        }
+        ctx.closePath(); ctx.stroke();
+      });
+    });
+  }
+  // 关键接触位置（最近 90 步内的接触事件）
+  if (st.events.length){
+    var recent = st.events.filter(function(e){ return e.phase==='start' && st.steps - e.step < 90; });
+    recent.slice(-40).forEach(function(e){
+      if (!e.points || !e.points.length) return;
+      var p = w2s(e.points[0].x, e.points[0].y);
+      ctx.beginPath(); ctx.arc(p[0], p[1], 3, 0, 6.2832);
+      ctx.fillStyle = 'rgba(255,180,84,.85)'; ctx.fill();
+    });
+  }
+}
+
+/* ---------- HUD ---------- */
+function fmtTransfer(t){
+  if (!t) return '—';
+  return t.a + '→' + t.b + ' @' + t.step;
+}
+function updateHUD(){
+  if (!sim) return;
+  var st = sim;
+  var fallen = st.dominoState.filter(function(d){return d.fallen;});
+  document.getElementById('rFallen').textContent = fallen.length;
+  var rv = document.getElementById('rVerified');
+  rv.textContent = st.verifiedCount;
+  rv.className = 'v ' + (st.verifiedCount === fallen.length && fallen.length>0 ? 'ok' : (st.verifiedCount<fallen.length ? 'warn':''));
+  document.getElementById('rLast').textContent = fmtTransfer(st.lastTransfer);
+  var fu = st.firstUnverified;
+  var fuEl = document.getElementById('rFirstUn');
+  fuEl.textContent = fu ? ('d' + fu.domino + '（倾角 ' + fu.tilt + '°' + (fu.fallen?', 已倒':'') + '）') : (fallen.length===12 && st.verifiedCount===12 ? '无' : '—');
+  fuEl.className = 'v ' + (fu ? 'bad' : 'ok');
+  document.getElementById('rBell').textContent = st.bellRang ? ('响 · ' + st.bellStrikes + ' 次接触 / ' + st.soundLog.filter(function(s){return s.kind==='bell';}).length + ' 次发声') : '未响';
+  document.getElementById('rSign').textContent = st.signFlipped ? ('已翻 @' + st.signFlipStep) : '未翻';
+  document.getElementById('rTime').textContent = st.time.toFixed(2) + 's / ' + st.steps;
+  document.getElementById('rG').textContent = st.world.gEff.toFixed(1);
+  document.getElementById('rBallArr').textContent = st.ballArriveStep ? ('step ' + st.ballArriveStep + ' / ' + st.ballArriveTime.toFixed(3) + 's') : '—';
+  var anomNum = st.anomalous.filter(function(a){return a.depth <= 5;}).length;
+  var viol = st.anomalous.filter(function(a){return a.depth > 5;}).length;
+  document.getElementById('rAnom').textContent = anomNum;
+  var rv2 = document.getElementById('rViol');
+  rv2.textContent = viol;
+  rv2.className = 'v ' + (viol? 'bad':'ok');
+  document.getElementById('rSnd').textContent = st.soundLog.length + ' / ' + st.traj.length;
+  // 逐块表
+  var tb = document.querySelector('#tbl tbody');
+  var html = '';
+  st.dominoState.forEach(function(d){
+    var tilt = Math.abs(d.body.angle)*180/Math.PI;
+    var stt = d.fallen ? '<span class="pill ok">已倒</span>' : (d.maxTilt*180/Math.PI > 10 ? '<span class="pill dim">倾 ' + (d.maxTilt*180/Math.PI).toFixed(0) + '°</span>' : '<span class="pill dim">立</span>');
+    var vv = d.verified ? '<span class="pill ok">✓</span>' : (d.fallen ? '<span class="pill bad">待核验</span>' : '<span class="pill dim">—</span>');
+    html += '<tr' + (d.fallen && !d.verified ? ' class="hl"' : '') + '><td>d' + d.i + '</td><td>' + tilt.toFixed(0) + '°</td><td>' + stt + '</td><td>' + vv + '</td></tr>';
+  });
+  tb.innerHTML = html;
+  // 干预状态
+  var ivEl = document.getElementById('ivStatus');
+  if (st.intervention){
+    var it = st.intervention;
+    var done = st.blockEventStep !== null;
+    ivEl.innerHTML = '<b>' + it.detail + '</b><br>' +
+      (done ? '<span class="pill ok">已确认接触/到位 · 阻断事件 step ' + st.blockEventStep + '</span>' :
+              '<span class="pill dim">已插入，等待确认…</span>') +
+      (st.observeUntil ? '<br>观察窗运行至 ' + st.observeUntil.toFixed(2) + 's' : '');
+  } else {
+    ivEl.textContent = '未插入任何干预。';
+  }
+  // 异常明细表
+  var ta = document.querySelector('#tblAnom tbody');
+  if (ta){
+    var ah = '';
+    st.anomalous.slice(0,14).forEach(function(a){
+      var dur = a.endStep !== undefined ? ((a.endStep-a.step)*P.dtMs/1000).toFixed(2)+'s' : '—';
+      var cls = a.depth > 5 ? ' class="hl"' : '';
+      ah += '<tr'+cls+'><td>' + a.pair + '</td><td>' + a.depth.toFixed(2) + 'mm</td><td>' + dur + '</td><td>' + a.step + '</td></tr>';
+    });
+    if (!ah) ah = '<tr><td colspan="4" style="color:var(--dim)">无</td></tr>';
+    ta.innerHTML = ah;
+  }
+  // HUD 覆盖层
+  var ov = document.getElementById('hudOverlay');
+  var state = st.finished ? (st.timeout ? '超时' : '完成') : (running ? '运行中' : '待释放');
+  ov.innerHTML =
+    '<div class="row"><span class="lbl">状态</span><span class="big">' + state + '</span></div>' +
+    '<div class="row"><span class="lbl">实际倒下</span><span class="big">' + fallen.length + ' / 12</span></div>' +
+    '<div class="row"><span class="lbl">因果核验通过</span><span class="big">' + st.verifiedCount + ' / 12</span></div>' +
+    '<div class="row"><span class="lbl">最后传递</span><span>' + fmtTransfer(st.lastTransfer) + '</span></div>';
+}
+function logLine(step, txt){
+  var el = document.getElementById('log');
+  var d = document.createElement('div');
+  d.innerHTML = '<span class="step">' + (step!==undefined&&step!==null ? 's'+step : '·') + '</span> ' + txt;
+  el.appendChild(d);
+  while (el.childNodes.length > 120) el.removeChild(el.firstChild);
+  el.scrollTop = el.scrollHeight;
+}
+
+/* ---------- 完成 / 违规提示 ---------- */
+function onFinished(){
+  var st = sim;
+  var viol = st.anomalous.filter(function(a){return a.depth > 5;});
+  if (viol.length){
+    var f = document.getElementById('flash');
+    f.classList.add('show');
+    setTimeout(function(){ f.classList.remove('show'); }, 700);
+  }
+  var fallen = st.dominoState.filter(function(d){return d.fallen;}).length;
+  logLine(null, '<b>结束</b> 倒牌 ' + fallen + '/12 · 核验 ' + st.verifiedCount + '/12 · 铃 ' + (st.bellRang?'✓':'✗') + ' · 牌翻 ' + (st.signFlipped?'✓':'✗'));
+}
+
+/* ---------- 控件 ---------- */
+document.getElementById('btnReset').onclick = function(){
+  if (raf) cancelAnimationFrame(raf);
+  document.getElementById('log').innerHTML = '';
+  newRun(curCfg);
+  raf = requestAnimationFrame(loop);
+  logLine(null, '重置：已清空动态状态、回调、旧声音与统计');
+};
+document.getElementById('btnRelease').onclick = function(){
+  if (!sim) return;
+  ensureAudio();
+  if (sim.released) return;
+  sim.releaseBall();
+  running = true;
+  logLine(sim.steps, '<b>释放第一颗球</b>（唯一能量入口：初始重力势能 h0=' + sim.world.h0.toFixed(0) + 'mm）');
+};
+document.getElementById('btnPause').onclick = function(){
+  if (!sim) return;
+  running = !running;
+  this.textContent = running ? '暂停' : '继续';
+};
+document.getElementById('btnSound').onclick = function(){
+  soundOn = !soundOn;
+  this.textContent = soundOn ? '声音 开' : '声音 关';
+  this.classList.toggle('on', soundOn);
+  if (soundOn) ensureAudio();
+};
+document.getElementById('btnHelp').onclick = showHelp;
+
+/* 干预 */
+function tryIv(type, arg, label){
+  if (!sim) return;
+  if (sim.intervention){ alert('本次运行已插入过干预（每运行一种）。请先重置。'); return; }
+  var ok = sim.addIntervention(type, arg);
+  if (ok) logLine(sim.steps, '<b>' + label + '</b> ' + sim.intervention.detail);
+  else {
+    var r = sim.interventionBlocked;
+    logLine(sim.steps, '<b>' + label + '</b> 被拒绝：' + (r && r.reason));
+    alert('前置条件未满足：' + (r && r.reason));
+  }
+  updateHUD();
+}
+document.getElementById('ivLock').onclick = function(){ tryIv('seesawLock', null, '干预①'); };
+document.getElementById('ivBarrier').onclick = function(){ tryIv('carBarrier', null, '干预②'); };
+var curCfg = {};
+document.getElementById('kSel').oninput = function(){
+  document.getElementById('kVal').textContent = this.value;
+};
+document.getElementById('ivPart').onclick = function(){
+  var k = +document.getElementById('kSel').value;
+  tryIv('partition', k, '干预③');
+};
+
+/* 慢放 */
+document.getElementById('slowSel').oninput = function(){
+  slowMo = +this.value;
+  document.getElementById('slowVal').textContent = slowMo + '×';
+};
+
+/* 重力减半 */
+document.getElementById('btnHalfG').onclick = function(){
+  if (sim && sim.released && !sim.finished) { alert('请在重置后、释放前切换重力。'); return; }
+  curCfg.gScale = (curCfg.gScale === 0.5) ? 1 : 0.5;
+  newRun(curCfg);
+  document.getElementById('btnHalfG').textContent = curCfg.gScale===0.5 ? '重力恢复' : '重力减半';
+  document.getElementById('btnHalfG').classList.toggle('on', curCfg.gScale===0.5);
+  logLine(null, '<b>重力</b> g = ' + (9810*curCfg.gScale).toFixed(1) + ' mm/s²');
+};
+
+/* 3×3 面板 */
+document.getElementById('btnPanel').onclick = function(){
+  var box = document.getElementById('modalBox');
+  box.innerHTML = '<h3>3×3 稳定性面板（每格完整重置）</h3><div id="pgrid" class="grid9"></div>' +
+    '<div class="note">释放高度 0.95/1.00/1.05×h0 × 间距 0.95/1.00/1.05×42mm。改间距时第1块不动、末端铃及连接构件随阵列平移。<br>点击某格可在主视图以该配置重跑。标称基线另需连续重置 3 次。</div>' +
+    '<div id="pbase" class="note"></div><button class="close" onclick="document.getElementById(\'modal\').classList.remove(\'show\')">关闭</button>';
+  document.getElementById('modal').classList.add('show');
+  var grid = document.getElementById('pgrid');
+  grid.innerHTML = '';
+  panelResults = [];
+  var cfgs = [];
+  [0.95,1.0,1.05].forEach(function(h){ [0.95,1.0,1.05].forEach(function(s){ cfgs.push({h:h,s:s}); }); });
+  // 同步逐格运行（每格完整重置）
+  var idx = 0;
+  function runNext(){
+    if (idx >= cfgs.length) { runBase3(); return; }
+    var c = cfgs[idx];
+    var s = S.createSim({ heightScale: c.h, spacingScale: c.s }, {});
+    s.releaseBall();
+    var n=0; while(!s.finished && n<30*240){ s.stepOnce(); n++; }
+    s.verifyChain();
+    var fallen = s.dominoState.filter(function(d){return d.fallen;}).length;
+    var cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.innerHTML = 'h' + c.h.toFixed(2) + ' s' + c.s.toFixed(2) +
+      '<div class="n">' + fallen + '/12</div><div class="m">核验 ' + s.verifiedCount + '/12</div>' +
+      '<div class="sub">' + (s.bellRang?'铃✓':'铃✗') + ' ' + (s.signFlipped?'牌✓':'牌✗') + ' ' + s.time.toFixed(1) + 's</div>';
+    cell.onclick = function(){
+      curCfg = { heightScale: c.h, spacingScale: c.s };
+      document.getElementById('modal').classList.remove('show');
+      newRun(curCfg);
+      logLine(null, '面板配置 h=' + c.h + ' 间距=' + c.s + ' 已载入主视图');
+    };
+    grid.appendChild(cell);
+    panelResults.push({ h:c.h, s:c.s, fallen:fallen, verified:s.verifiedCount, bell:s.bellRang, sign:s.signFlipped, time:+s.time.toFixed(2), anomalous:s.anomalous.length });
+    idx++;
+    setTimeout(runNext, 10);
+  }
+  function runBase3(){
+    var out = [];
+    for (var r=0;r<3;r++){
+      var s = S.createSim({}, {});
+      s.releaseBall();
+      var n=0; while(!s.finished && n<30*240){ s.stepOnce(); n++; }
+      s.verifyChain();
+      out.push(s.dominoState.filter(function(d){return d.fallen;}).length + '/' + s.verifiedCount + (s.bellRang?'铃✓':'铃✗'));
+    }
+    var pass = panelResults.filter(function(p){return p.fallen===12 && p.bell && p.sign;}).length;
+    document.getElementById('pbase').innerHTML = '<b>标称基线连续重置 3 次：</b>' + out.join(' ｜ ') +
+      '<br><b>9 格有效通关数：' + pass + '/9</b>（完整重置后统计，非独立样本）';
+  }
+  runNext();
+};
+
+/* 导出 */
+/* 回放首次异常 */
+document.getElementById('btnReplay').onclick = function(){
+  if (!sim) return;
+  var fa = sim.anomalous[0];
+  if (!fa){ alert('本次运行无异常记录。'); return; }
+  replayStep = Math.max(0, fa.step - 12);
+  var sel = document.getElementById('repSel');
+  sel.max = sim.steps;
+  sel.value = replayStep;
+  document.getElementById('repVal').textContent = replayStep;
+  view.zoom = 2.2;
+  view.x = 640; view.y = 90;
+  logLine(null, '回放：跳到首次异常（' + fa.pair + ' depth ' + fa.depth.toFixed(2) + 'mm @step ' + fa.step + '）之前');
+};
+document.getElementById('btnReplayOff').onclick = function(){ replayStep = null; };
+document.getElementById('btnWire').onclick = function(){
+  showWire = !showWire;
+  this.classList.toggle('on', showWire);
+};
+document.getElementById('repSel').oninput = function(){
+  replayStep = +this.value;
+  document.getElementById('repVal').textContent = replayStep;
+};
+
+document.getElementById('btnExport').onclick = function(){
+  if (!sim) return;
+  var st = sim;
+  var names = BODY_NAMES;
+  var lines = [];
+  lines.push('# 多米诺连锁装置 — 原始轨迹与读数导出');
+  lines.push('# 单位 mm / g / s；y 轴向上，地面 y=0；物理步长 ' + P.dtMs + 'ms（240 步/s）');
+  lines.push('# 轨迹每 ' + st.trajEvery + ' 步一帧，体顺序: ' + names.join(','));
+  lines.push('# 每体 5 个数: x,y,angle,vx,vy');
+  lines.push('# 配置: ' + JSON.stringify(st.cfg));
+  lines.push('# g=' + st.world.gEff.toFixed(1) + ' h0=' + st.world.h0.toFixed(1) + ' spacing=' + st.world.spacing.toFixed(2));
+  lines.push('');
+  lines.push('## 轨迹');
+  lines.push('step,time,' + names.map(function(n){return n+'.x,'+n+'.y,'+n+'.ang,'+n+'.vx,'+n+'.vy';}).join(','));
+  st.traj.forEach(function(f){
+    lines.push(f.s + ',' + f.t.toFixed(4) + ',' + f.b.join(','));
+  });
+  lines.push('');
+  lines.push('## 接触事件（start/end，imp 为求解器回填的本步法向冲量）');
+  lines.push('step,time,phase,a,b,depth_mm,imp,px,py');
+  st.events.forEach(function(e){
+    var pts = e.points && e.points.length ? e.points[0].x.toFixed(2)+','+e.points[0].y.toFixed(2) : ',';
+    lines.push([e.step, e.t.toFixed(4), e.phase, e.a, e.b, e.depth.toFixed(3), e.imp===undefined?'':e.imp.toFixed(3), pts].join(','));
+  });
+  lines.push('');
+  lines.push('## 异常');
+  lines.push('kind,pair,depth_mm,step,count');
+  st.anomalous.forEach(function(a){
+    lines.push([a.kind, a.pair, a.depth.toFixed(3), a.step, a.count].join(','));
+  });
+  lines.push('');
+  lines.push('## 声音请求');
+  lines.push('step,time,kind,imp,pair');
+  st.soundLog.forEach(function(s){
+    lines.push([s.step, s.t.toFixed(4), s.kind, s.imp, s.pair].join(','));
+  });
+  lines.push('');
+  lines.push('## 约束事件');
+  lines.push('step,time,type,detail');
+  st.constraintsLog.forEach(function(c){
+    lines.push([c.step, c.t.toFixed(4), c.type, c.detail].join(','));
+  });
+  lines.push('');
+  lines.push('## 读数汇总');
+  lines.push('倒牌 ' + st.dominoState.filter(function(d){return d.fallen;}).length + '/12，核验 ' + st.verifiedCount + '/12');
+  lines.push('最后传递 ' + fmtTransfer(st.lastTransfer) + '；首个缺依据 ' + JSON.stringify(st.firstUnverified));
+  lines.push('铃响 ' + st.bellRang + '（' + st.bellStrikes + ' 次物理接触，step ' + st.bellFirstStep + '）；牌翻 ' + st.signFlipped);
+  lines.push('作品自报测量，待独立复核。');
+  var blob = new Blob([lines.join('\n')], {type:'text/plain'});
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'domino-run-' + Date.now() + '.csv';
+  a.click();
+  logLine(null, '已导出轨迹/事件/异常/声音 CSV');
+};
+
+/* 帮助 */
+function showHelp(){
+  var box = document.getElementById('modalBox');
+  box.innerHTML = '<h3>运行说明</h3>' +
+    '<p><b>能量来源：</b>唯一入口是第一颗球的重力势能（释放高度 h0 = ' + (sim?sim.world.h0.toFixed(1):'120') + ' mm，相对跷跷板接球位置重心差）。无预载弹簧、无隐形加速。所有运动由 Matter.js 刚体接触/约束真实传递。</p>' +
+    '<p><b>操作：</b>① 「释放第一颗球」启动；② 干预按钮必须在释放前插入（事件节点前）；③ 慢放只减少单位墙钟步数，不改物理参数；④ 重置清空全部动态状态。</p>' +
+    '<p><b>读数：</b>倾角&gt;60° 且保持 0.20s 计「已倒下」（每块一次）。因果核验：从球出发，沿真实接触（冲量≥2、深度≥0.01mm）BFS 追溯到该牌。断点读数给出最后有依据的传递与首个缺依据的下游动作。</p>' +
+    '<p><b>异常分级：</b>数值容差 0.5mm 内为正常接触；&gt;5mm 计「明显穿透」并红色警示。同一对象对同段异常合并为一个事件。</p>' +
+    '<p><b>已知近似：</b>Matter.js 2D 刚体、摩擦取两体较小值、复合体单一惯性；铃与摆为复合刚体；冲量在求解器后回填。单位 mm/g/s，重力 9810 mm/s²。</p>' +
+    '<p class="note"><b>作品自报测量，待独立复核。</b>计数从对象姿态/接触重算，不信任任何阶段标签。</p>' +
+    '<button class="close" onclick="document.getElementById(\'modal\').classList.remove(\'show\')">关闭</button>';
+  document.getElementById('modal').classList.add('show');
+}
+document.getElementById('modal').onclick = function(e){
+  if (e.target === this) this.classList.remove('show');
+};
+
+/* ---------- 相机 ---------- */
+cv.addEventListener('wheel', function(e){
+  e.preventDefault();
+  var r = cv.getBoundingClientRect();
+  var mx = e.clientX - r.left, my = e.clientY - r.top;
+  var wx = (mx - cv._w/2)/view.zoom + view.x;
+  var wy = (cv._h/2 - my)/view.zoom + view.y;
+  var k = e.deltaY < 0 ? 1.12 : 0.89;
+  view.zoom = Math.max(0.35, Math.min(6, view.zoom*k));
+  view.x = wx - (mx - cv._w/2)/view.zoom;
+  view.y = wy + (my - cv._h/2)/view.zoom;
+}, {passive:false});
+var drag = null;
+cv.addEventListener('mousedown', function(e){ drag = {x:e.clientX, y:e.clientY, vx:view.x, vy:view.y}; });
+window.addEventListener('mousemove', function(e){
+  if (!drag) return;
+  view.x = drag.vx - (e.clientX-drag.x)/view.zoom;
+  view.y = drag.vy + (e.clientY-drag.y)/view.zoom;
+});
+window.addEventListener('mouseup', function(){ drag = null; });
+
+/* ---------- 启动 ---------- */
+fit();
+newSim();
+function newSim(){ newSim2(); }
+function newSim2(){
+  curCfg = {};
+  newRun(curCfg);
+  // 初始视野：整机
+  view.x = 640; view.y = 90; view.zoom = Math.min(cv._w/1400, cv._h/230);
+  logLine(null, '装置就绪。h0 = ' + sim.world.h0.toFixed(1) + ' mm（球相对跷跷板接球位置重心差）');
+  logLine(null, '能量来源：仅第一颗球初始重力势能（无预载弹簧）');
+}
+raf = requestAnimationFrame(loop);
+</script>
+</body>
+</html>

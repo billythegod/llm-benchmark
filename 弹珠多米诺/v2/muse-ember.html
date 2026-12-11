@@ -1,0 +1,1508 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>桌面连锁机械装置 · 球—跷跷板—闸门—小车—多米诺—铃</title>
+<style>
+:root{--bg:#14171c;--panel:#20242c;--panel2:#262b34;--line:#39404c;--ink:#e8ecf1;--mut:#9aa5b3;--amber:#ffb454;--teal:#45cfc0;--red:#ff6b6b;--green:#63d68a;--blue:#7aa7ff}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+header{padding:18px 22px 8px;max-width:1440px;margin:0 auto}
+h1{font-size:22px;margin:0 0 5px;letter-spacing:.02em}h1 .sub{color:var(--amber)}
+header p{margin:0;color:var(--mut);font-size:13px;line-height:1.6}
+.badge{display:inline-block;border:1px solid #7a5a24;color:#ffd08a;background:#2b2110;border-radius:999px;padding:2px 9px;font-size:12px;margin-left:8px;vertical-align:2px}
+main{max-width:1440px;margin:0 auto;padding:10px 22px 26px}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.card h2{font-size:15px;margin:2px 0 8px}.card h3{font-size:13px;margin:10px 0 6px;color:#cfd6df}
+#scene{width:100%;height:auto;display:block;border-radius:10px;background:#1b1e24}
+.readout{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:10px;margin-top:10px}
+.stat{background:#171b21;border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-height:58px}
+.stat .k{font-size:11px;color:var(--mut);letter-spacing:.04em}.stat .v{font-size:21px;font-weight:750;margin-top:2px}.stat .s{font-size:11.5px;color:var(--mut);line-height:1.45;margin-top:2px}
+.v.good{color:var(--green)}.v.warn{color:var(--amber)}.v.bad{color:var(--red)}
+.grid3{display:grid;grid-template-columns:340px 1fr 1fr;gap:12px;align-items:start}
+@media(max-width:1050px){.grid3{grid-template-columns:1fr}.readout{grid-template-columns:repeat(2,1fr)}}
+button{background:#2e3541;color:var(--ink);border:1px solid #4a5364;border-radius:9px;padding:8px 11px;font-size:13px;cursor:pointer;margin:2px 3px 2px 0}
+button:hover{background:#394252}button:disabled{opacity:.42;cursor:not-allowed}
+button.primary{background:#8a5410;border-color:#c17d24;color:#fff;font-weight:700}
+button.on{background:#0d5b53;border-color:var(--teal);color:#d9fff8}
+button.danger.on{background:#6b1f1f;border-color:var(--red)}
+select{background:#171b21;color:var(--ink);border:1px solid #4a5364;border-radius:8px;padding:6px 7px;font-size:13px}
+label{font-size:12.5px;color:#c8d0db}
+.btnrow{display:flex;flex-wrap:wrap;align-items:center;gap:2px}
+.status{font-size:12.5px;line-height:1.65;color:#c3ccd7;background:#171b21;border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-top:8px;white-space:pre-line}
+.status b{color:#fff}.ok{color:var(--green)}.warn2{color:var(--amber)}.bad{color:var(--red)}
+.chain{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:12px;margin:6px 0}
+.chip{border:1px solid #4a5364;border-radius:999px;padding:4px 9px;background:#171b21;color:#cfd6df}
+.chip.yes{border-color:#2f7d4a;color:#a9e8bd;background:#12231a}.chip.no{border-color:#7d2f2f;color:#ffb3b3;background:#2a1414}.chip.unk{border-color:#8a6d24;color:#ffe1a3;background:#2b2110}
+.arrow{color:#667180}
+table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid var(--line);padding:5px 6px;text-align:center}th{background:#171b21;color:#aeb9c6;font-weight:600}td{background:#1a1f27}
+td.pass{background:#14301f;color:#a9e8bd;font-weight:700}td.fail{background:#331a1a;color:#ffb3b3}td.nom{background:#2e2410;color:#ffe1a3;font-weight:700}
+small{color:var(--mut);line-height:1.55}.mono{font-family:ui-monospace,Menlo,monospace;font-size:11.5px}
+input[type=range]{width:100%}
+details{margin-top:8px}summary{cursor:pointer;font-size:13px;color:#cfd6df}
+ul.tight{margin:4px 0;padding-left:18px;font-size:12.5px;line-height:1.6;color:#c3ccd7}
+footer{max-width:1440px;margin:0 auto;padding:0 22px 28px;color:var(--mut);font-size:12px;line-height:1.7}
+.kbd{border:1px solid #4a5364;border-bottom-width:2px;border-radius:5px;padding:0 5px;background:#171b21;color:#dbe2ea}
+</style>
+</head>
+<body>
+<header>
+<h1>桌面连锁机械装置<span class="sub"> —— 人只释放第一颗球</span><span class="badge">作品自报测量，待独立复核</span></h1>
+<p>球滚下坡道 → 压下跷跷板 → 抬起闸门锁舌 → 预载弹簧小车 → 推倒 1 号牌 → 12 块多米诺接力（每块高 60&nbsp;mm、厚 6&nbsp;mm、宽 30&nbsp;mm，中心距 42&nbsp;mm）→ 末牌撞敲铃摆臂 → 真实撞铃 → 指示牌翻到“下班”。所有关键事件由接触 / 约束变化触发；计数由姿态与接触轨迹重算，不使用“阶段完成”标签播放动画。</p>
+</header>
+<main>
+<section class="card" aria-label="装置画面">
+<canvas id="scene" width="1280" height="280" role="img" aria-label="连锁装置剖面画面"></canvas>
+<div class="readout">
+<div class="stat"><div class="k">实际倒下（姿态重算：&gt;60° 持续 ≥0.20 s）</div><div class="v" id="rFallen">0/12</div><div class="s" id="rFallenList">尚无牌达到计数条件</div></div>
+<div class="stat"><div class="k">因果核验通过的倒牌</div><div class="v" id="rVerified">0/12</div><div class="s" id="rVerifiedSub">需从球起逐环接触证据成立</div></div>
+<div class="stat"><div class="k">断点读数</div><div class="v" id="rBreak" style="font-size:15px;padding-top:4px">尚未释放</div><div class="s" id="rBreakSub">最后有据传递 / 首次缺据的下游动作将显示于此</div></div>
+<div class="stat"><div class="k">敲铃与声音（时间基准分开记录）</div><div class="v" id="rBell" style="font-size:15px;padding-top:4px">未撞铃</div><div class="s mono" id="rBellSub">物理步 — · 请求墙钟/音频钟不与模拟时间直接相减</div></div>
+<div class="stat"><div class="k">模拟时钟</div><div class="v mono" id="rTime" style="font-size:17px">t=0.000 s · step 0</div><div class="s" id="rTimeSub">释放后开始计时（含释放前稳定段）</div></div>
+<div class="stat"><div class="k">标称释放高度 h₀（球心，现配置）</div><div class="v mono" id="rH" style="font-size:17px">—</div><div class="s" id="rHSub">定义：第一颗球球心相对其落入跷跷板接球杯时球心高度之差</div></div>
+<div class="stat"><div class="k">重力与间距（现配置）</div><div class="v mono" id="rG" style="font-size:17px">g = 9.81 m/s²</div><div class="s mono" id="rGSub">中心距标称 42.0 mm</div></div>
+<div class="stat"><div class="k">标称有效敲铃 / 9 格有效通关</div><div class="v" id="rOutcome" style="font-size:15px;padding-top:3px">尚未运行考核</div><div class="s" id="rOutcomeSub">运行 9 格后如实填充；不预填未运行成绩</div></div>
+</div>
+<div class="chain" id="chain" aria-label="因果链核验状态"></div>
+</section>
+
+<div class="grid3">
+<section class="card">
+<h2>操作与现场干预</h2>
+<div class="btnrow">
+<button id="bRelease" class="primary">● 释放第一颗球（唯一人工启动）</button>
+<button id="bPause">暂停物理</button>
+<button id="bSlow" aria-pressed="false">慢放 0.25×</button>
+<button id="bReset">重置</button>
+</div>
+<div class="btnrow">
+<label>释放高度 <select id="selH" aria-label="释放高度配置"><option value="0.95">0.95 h₀</option><option value="1" selected>h₀</option><option value="1.05">1.05 h₀</option></select></label>
+<label>牌间距 <select id="selS" aria-label="骨牌间距配置"><option value="0.95">0.95×42 mm</option><option value="1" selected>1.00×42 mm</option><option value="1.05">1.05×42 mm</option></select></label>
+</div>
+<div class="btnrow">
+<button id="bGrav" aria-pressed="false">重力减半（当前关）</button>
+<label><input type="checkbox" id="ckSound" checked> 撞铃声响</label>
+<label><input type="checkbox" id="ckContacts" checked> 碰撞点/轮廓</label>
+</div>
+<small>暂停：冻结物理时间，恢复不补放后台事件。慢放：仅减少每墙钟秒推进的模拟步数，不改物理参数。改高度/间距会完整重置（不搬运运动中的物体）。</small>
+<h3>干预（只能在对应接触发生前插入实体障碍/约束）</h3>
+<div class="btnrow"><button id="bLock">1 · 锁住跷跷板</button></div>
+<div class="btnrow"><button id="bBarrier">2 · 小车路径插挡板</button></div>
+<div class="btnrow">
+<label>隔板置于 <select id="selK" aria-label="隔板位置"><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option></select> 号与后牌之间</label>
+<button id="bDivider">3 · 插入固定透明隔板</button>
+</div>
+<div class="status" id="intervStatus">干预尚未执行。</div>
+</section>
+
+<section class="card">
+<h2>阻断验收（重算）</h2>
+<div class="status" id="blockStatus">尚未执行阻断操作。阻断后须继续运行 ≥5 s 观察下游，不提前停仿真。</div>
+<h3>需要诊断的物理量（现世界重算）</h3>
+<div class="status mono" id="diagStatus">—</div>
+<h3>异常与回放</h3>
+<div class="status" id="anomStatus">尚无异常事件（穿透分“容差内重叠”与“明显穿透 &gt;2.2 mm”分开报告；同一对象对同一段异常只计一次）。</div>
+<div class="btnrow">
+<button id="bFirstViol" disabled>回放首次异常前一帧</button>
+<button id="bLive" disabled>返回实时</button>
+</div>
+<label>轨迹回放（60 Hz 快照）<input type="range" id="scrub" min="0" max="0" value="0" disabled></label>
+<div class="status mono" id="replayStatus">实时模式。快照含每步变换/速度导出（见下方导出）。</div>
+<details><summary>最近接触事件（对象对 · 最大冲量 · 最大穿透 · 时长）</summary><div class="status mono" id="contactStatus" style="max-height:190px;overflow:auto">—</div></details>
+</section>
+
+<section class="card">
+<h2>同一成品 9 格稳定性检查</h2>
+<small>行 = 释放高度 0.95h₀ / h₀ / 1.05h₀；列 = 间距 0.95 / 1.00 / 1.05 倍。间距改变时 1 号牌起点不变，末端铃与指示牌随牌阵末端平移、保持相对几何。每格完整重置，超时上限 30 s 模拟时间；停住如实记录，不补力。</small>
+<div class="btnrow" style="margin-top:8px">
+<button id="bGrid" class="primary">运行 9 格（快速仿真）</button>
+<button id="bBase3">标称基线连续重置 ×3</button>
+</div>
+<table id="gridTable" aria-label="9格结果">
+<thead><tr><th>h \ 间距</th><th>0.95×</th><th>1.00×</th><th>1.05×</th></tr></thead>
+<tbody>
+<tr><th>0.95 h₀</th><td data-cell="0.95,0.95">未运行</td><td data-cell="0.95,1">未运行</td><td data-cell="0.95,1.05">未运行</td></tr>
+<tr><th>h₀</th><td data-cell="1,0.95">未运行</td><td data-cell="1,1">未运行</td><td data-cell="1,1.05">未运行</td></tr>
+<tr><th>1.05 h₀</th><td data-cell="1.05,0.95">未运行</td><td data-cell="1.05,1">未运行</td><td data-cell="1.05,1.05">未运行</td></tr>
+</tbody></table>
+<div class="status" id="gridStatus">9 格尚未运行。标称重复 ×3 仅查复位状态，不作独立样本。</div>
+<div class="btnrow" style="margin-top:8px">
+<button id="bExport">导出原始轨迹 / 配置 JSON</button>
+</div>
+<small>导出含：物理步号、模拟时间、对象变换与速度快照（60 Hz）、接触对象对/位置/穿透/冲量、约束与干预事件、参数与能量来源、9 格与基线结果、声音请求记录（独立时间基准）。</small>
+</section>
+</div>
+</main>
+<footer>
+<b>能量来源（冻结）：</b>仅第一颗球初始重力势能（高度 h₀，已标示）与小车后方预载弹簧的初始压缩势能（弹簧在测试中可见、压缩量可量；行程过自然长后脱离小车，不再做功）。无中途隐形加速；固定止挡、导轨、限位柱为被动约束。<br>
+<b>图例：</b>限位柱分前（半透明）后（实线）两根，小车宽体被两柱挡停，窄推杆从两柱中缝穿过只推 1 号牌；隔板经独立地面支脚落入基座槽。<br><b>近似模型：</b>自写二维刚体冲量求解器（SAT 接触、摩擦、恢复系数、位置修正）；小车轮以“轨面法向支承 + 滚动阻力”近似，轮辐转角由位移导出；深度分层（小车宽体与窄推杆、限位前后柱）以半透明前柱标示；铃架—指示牌为可见连杆杠杆近似，指示牌角冲量按真实撞铃冲量比例施加、翻转由过中心势垒决定并由棘爪锁定于“下班”面，只在真实撞铃接触事件发生时施加；声学为合成铃音（程序内请求延迟 ≠ 扬声器出声延迟，音画同步须以带声录屏复核）。<br>
+<b>尺寸换算：</b>1 物理单位 = 10 mm；导出、界面与几何均以此换算（牌高 6 单位=60 mm、厚 0.6=6 mm、宽 3=30 mm、标称距 4.2=42 mm、h₀=5.5 单位=55.0 mm）。测试中不改变牌尺寸/质量，参数在成品内冻结。
+</footer>
+
+<script id="core">
+"use strict";
+/* ================= 物理核心（无 DOM 依赖，可在浏览器或 Node 中运行） =================
+   单位：1 单位 = 10 mm。重力 g0 = 981 单位/s² (=9.81 m/s²)。y 向上，角度为数学角(弧度)。
+   刚体以复合形状(矩形/圆)组成；接触用 SAT/圆-矩形生成流形，速度冲量迭代(含摩擦/恢复) + 位置修正。
+   约束类型: free / static / pivot(定轴转动) / sliderX / sliderY / kinematic(脚本插入物)。
+   深度层(layer): 0 主通道面，1 小车宽体面，9 与两面皆碰撞（锁舌/挡板等跨面件），2 仅景物不碰撞。
+=================================================================================== */
+const DT = 1/720, G0 = 981;
+const DIM = {domH:6, domT:0.6, domW:3, spacing0:4.2, h0:5.5, ballR:1.05, platY:2};
+const clamp=(v,a,b)=>v<a?a:(v>b?b:v), lerp=(a,b,t)=>a+(b-a)*t;
+function rot2(x,y,a){const c=Math.cos(a),s=Math.sin(a);return{x:x*c-y*s,y:x*s+y*c};}
+function normAng(a){while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a;}
+function cxSafe(m,k){return (m.get(k)||0)+1;}
+function rectShape(w,h,dx,dy,da,layer,name,mu){return{t:'r',hw:w/2,hh:h/2,dx:dx||0,dy:dy||0,da:da||0,layer:layer===undefined?0:layer,name:name||'',mu};}
+function circShape(r,dx,dy,layer,name,mu){return{t:'c',r:r,dx:dx||0,dy:dy||0,da:0,layer:layer===undefined?0:layer,name:name||'',mu};}
+function shapeArea(s){return s.t==='r'?4*s.hw*s.hh:Math.PI*s.r*s.r;}
+function shapeBound(s){return Math.hypot(s.dx,s.dy)+(s.t==='r'?Math.hypot(s.hw,s.hh):s.r);}
+
+let NEXT_ID=1;
+class World{
+  constructor(cfg){
+    this.cfg=cfg; this.stepN=0; this.time=0; this.gravity=cfg.gravity;
+    this.bodies=[]; this.byName={}; this.events=[]; this.episodes=[]; this.activeEp=new Map();
+    this.bellHits=[]; this.soundReqNote=[]; this.violations=[]; this.warnings=[];
+    this.movers=[]; this.snapshots=[]; this.record=cfg.record!==false;
+    this.released=false; this.releaseStep=-1; this.releaseTime=null;
+    this.sign={angle:0,omega:0,flipCount:0,locked:false};
+    this.bellJiggle=0; this.lastBellPoint=null; this.lastContacts=[];
+    this.metrics={gateMaxLift:0,cartMaxDisp:0,ballSeesawTime:null,gateClearTime:null,cartMoveTime:null,firstBellTime:null,ballPath:[]};
+    this.interventions={lock:null,barrier:null,divider:null};
+    this.endReason=null;
+  }
+  log(type,data){const e=Object.assign({type:type,step:this.stepN,time:this.time},data||{});this.events.push(e);return e;}
+  addBody(o){
+    const b={id:NEXT_ID++,name:o.name,kind:o.kind||o.name,type:o.type||'free',
+      x:o.x,y:o.y,vx:0,vy:0,angle:o.angle||0,w:0,
+      mass:o.mass||1, friction:o.friction!==undefined?o.friction:0.4, restitution:o.restitution||0.1,
+      shapes:o.shapes||[], style:o.style||{}, data:o.data||{}, damp:o.damp||0, disabled:false};
+    b.invM=(b.type==='free'||b.type==='sliderX'||b.type==='sliderY')?1/b.mass:0;
+    // 质量/惯量（按形状面积比例分配总质量）
+    let tot=0;const areas=b.shapes.map(s=>{const a=shapeArea(s);tot+=a;return a;});
+    let I=0,cx=0,cy=0;
+    b.shapes.forEach((s,i)=>{const mi=b.mass*areas[i]/Math.max(tot,1e-9);s._mi=mi;
+      cx+=mi*s.dx;b.cyOff=0;cy+=mi*s.dy;
+      const Ic=s.t==='r'?mi*((2*s.hw)*(2*s.hw)+(2*s.hh)*(2*s.hh))/12:0.5*mi*s.r*s.r;
+      I+=Ic+mi*(s.dx*s.dx+s.dy*s.dy);});
+    b.com={x:tot?cx/b.mass:0,y:tot?cy/b.mass:0};
+    b.I=I>1e-9?I:0.1; b.invI=(b.type==='free'||b.type==='pivot')?1/b.I:0;
+    b.boundR=0.5; b.shapes.forEach(s=>{b.boundR=Math.max(b.boundR,shapeBound(s));});
+    b.x0=o.x;b.y0=o.y;b.angle0=o.angle||0;
+    this.bodies.push(b); this.byName[b.name]=b; return b;
+  }
+  body(name){return this.byName[name];}
+  closeEpisodes(){
+    for(const ep of this.activeEp.values()) this.finishEp(ep);
+    this.activeEp.clear();
+  }
+  finishEp(ep){
+    this.episodes.push(ep);
+    if(ep.maxPen>0.22) this.violations.push({kind:'penetration',severity:'明显穿透(>2.2mm)',pair:ep.pair,startStep:ep.startStep,startTime:ep.startTime,maxPen:+ep.maxPen.toFixed(3),maxJn:+ep.maxJnStep.toFixed(3),point:{x:+ep.maxPoint.x.toFixed(2),y:+ep.maxPoint.y.toFixed(2)},snapshotIndex:ep.startSnapshot});
+    else if(ep.maxPen>0.10) this.warnings.push({kind:'penetration-tolerance',severity:'容差内重叠(1.0–2.2mm)',pair:ep.pair,startStep:ep.startStep,startTime:ep.startTime,maxPen:+ep.maxPen.toFixed(3),snapshotIndex:ep.startSnapshot});
+  }
+  releaseBall(){
+    if(this.released) return false;
+    this.released=true; this.releaseStep=this.stepN; this.releaseTime=this.time;
+    const peg=this.byName['releasePeg'];
+    if(peg){const n=this.cfg.rampNormal; this.movers.push({body:peg,tx:peg.x-n.x*2.0,ty:peg.y-n.y*2.0,speed:9,onDone:b=>{b.disabled=true;b.type='static';},label:'释放销缩回'});}
+    this.log('release',{by:'human',peg:'releasePeg'});
+    return true;
+  }
+  /* ---- 冲击/约束求解 ---- */
+  velAt(b,px,py){if(b.asleep)return{x:0,y:0}; let vx=b.type==='kinematic'?(b._kvx||0):b.vx, vy=b.type==='kinematic'?(b._kvy||0):b.vy;
+    if(b.type==='free'||b.type==='pivot'){vx+=-b.w*(py-b.y);vy+=b.w*(px-b.x);} return{x:vx,y:vy};}
+  effDenom(b,rx,ry,dx,dy){
+    if(b.asleep)return 0;
+    let d=0;
+    if(b.type==='free')d+=b.invM;
+    else if(b.type==='sliderX')d+=b.invM*dx*dx;
+    else if(b.type==='sliderY')d+=b.invM*dy*dy;
+    if(b.type==='free'||b.type==='pivot'){const cr=rx*dy-ry*dx;d+=b.invI*cr*cr;}
+    return d;
+  }
+  applyImpulse(b,jx,jy,px,py){
+    if(b.asleep)return;
+    const rx=px-b.x,ry=py-b.y;
+    if(b.type==='free'){b.vx+=jx*b.invM;b.vy+=jy*b.invM;b.w+=(rx*jy-ry*jx)*b.invI;}
+    else if(b.type==='pivot'){b.w+=(rx*jy-ry*jx)*b.invI;}
+    else if(b.type==='sliderX'){b.vx+=jx*b.invM;}
+    else if(b.type==='sliderY'){b.vy+=jy*b.invM;}
+  }
+  applyPositional(b,jx,jy,px,py){
+    if(b.asleep)return;
+    const rx=px-b.x,ry=py-b.y;
+    if(b.type==='free'){b.x+=jx*b.invM;b.y+=jy*b.invM;b.angle=normAng(b.angle+(rx*jy-ry*jx)*b.invI);}
+    else if(b.type==='pivot'){b.angle=normAng(b.angle+(rx*jy-ry*jx)*b.invI);}
+    else if(b.type==='sliderX'){b.x+=jx*b.invM;}
+    else if(b.type==='sliderY'){b.y+=jy*b.invM;}
+  }
+  updateShapeCache(b){
+    b._ws=b.shapes.map(s=>{
+      const c=rot2(s.dx,s.dy,b.angle);
+      if(s.t==='r')return{t:'r',cx:b.x+c.x,cy:b.y+c.y,hw:s.hw,hh:s.hh,angle:b.angle+s.da,layer:s.layer,name:s.name,mu:s.mu,body:b};
+      return{t:'c',cx:b.x+c.x,cy:b.y+c.y,r:s.r,layer:s.layer,name:s.name,mu:s.mu,body:b};
+    });
+  }
+  step(dt){
+    this.stepN++; this.time=this.stepN*dt;
+    // 1) 脚本运动件（释放销/插入中的干预件）
+    for(const m of this.movers){
+      const b=m.body; if(b.disabled)continue;
+      const dx=m.tx-b.x,dy=m.ty-b.y,d=Math.hypot(dx,dy),mv=Math.min(d,m.speed*dt);
+      if(d>1e-9){b._kvx=dx/d*mv/dt;b._kvy=dy/d*mv/dt;b.x+=dx/d*mv;b.y+=dy/d*mv;}
+      else{b._kvx=0;b._kvy=0;}
+      if(d<=mv+1e-9||d<0.002){b._kvx=0;b._kvy=0;if(b.type==='kinematic')b.type='static';if(m.onDone)m.onDone(b);m.done=true;}
+    }
+    this.movers=this.movers.filter(m=>!m.done);
+    // 2) 外力：重力、弹簧、滚动阻力、指示牌翻转势能
+    const g=this.gravity;
+    for(const b of this.bodies){
+      if(b.disabled||b.asleep||b.type==='static'||b.type==='kinematic')continue;
+      if(b.type==='free'){b.vy-=g*dt;}
+      else if(b.type==='sliderY'){b.vy-=g*dt;b.vy*=Math.exp(-1.5*dt);}
+      else if(b.type==='pivot'){
+        const rc=rot2(b.com.x,b.com.y,b.angle);
+        const tau=-b.mass*g*rc.x; // r × (0,-mg)
+        b.w+=tau/b.I*dt; b.w*=Math.exp(-(b.damp||0)*dt);
+      }
+      if(b.forceFn)b.forceFn(this,b,dt);
+    }
+    // 指示牌翻转 drum：过中心双稳势能（稳定于 0 与 π），仅由撞铃冲量推过势垒
+    {const s=this.sign;
+     if(s.locked){
+       const err=normAng(s.angle-Math.PI);
+       const alpha=-6.0*err-2.5*s.omega; s.omega+=alpha*dt; s.angle+=s.omega*dt;
+     }else{
+       const alpha=-2.2*Math.sin(2*s.angle)-0.5*s.omega; s.omega+=alpha*dt; s.angle+=s.omega*dt;
+       if(Math.abs(normAng(s.angle-Math.PI))<0.06&&s.flipCount===0){s.flipCount=1;s.locked=true;this.log('sign-flipped',{face:'下班',note:'翻转鼓越过π，棘爪锁定于下班面'});}
+     }}
+    this.bellJiggle*=Math.exp(-2.5*dt);
+    // 3) 积分位置
+    for(const b of this.bodies){
+      if(b.disabled||b.asleep)continue;
+      if(b.type==='free'){b.x+=b.vx*dt;b.y+=b.vy*dt;b.angle=normAng(b.angle+b.w*dt);}
+      else if(b.type==='pivot'){b.angle=normAng(b.angle+b.w*dt);}
+      else if(b.type==='sliderX'){b.x+=b.vx*dt;}
+      else if(b.type==='sliderY'){b.y+=b.vy*dt;}
+    }
+    this.bodies.forEach(b=>this.updateShapeCache(b));
+    // 4) 接触生成
+    const contacts=[]; const Bs=this.bodies;
+    for(let i=0;i<Bs.length;i++){const A=Bs[i];if(A.disabled)continue;
+      for(let j=i+1;j<Bs.length;j++){const B=Bs[j];if(B.disabled)continue;
+        const dynA=(A.type==='free'||A.type==='pivot'||A.type==='sliderX'||A.type==='sliderY'||A.type==='kinematic');
+        const dynB=(B.type==='free'||B.type==='pivot'||B.type==='sliderX'||B.type==='sliderY'||B.type==='kinematic');
+        if(!dynA&&!dynB)continue; if(A.type==='static'&&B.type==='static')continue;
+        if(A.type==='kinematic'&&B.type==='static')continue; if(B.type==='kinematic'&&A.type==='static')continue;
+        const dx=B.x-A.x,dy=B.y-A.y,rr=A.boundR+B.boundR+0.05;
+        if(dx*dx+dy*dy>rr*rr)continue;
+        for(const sa of A._ws)for(const sb of B._ws){
+          if(!(sa.layer===sb.layer||sa.layer===9||sb.layer===9))continue;
+          const cs=collideShapes(sa,sb);
+          const oneDof=(A.type==='pivot'||A.type==='sliderX'||A.type==='sliderY'||B.type==='pivot'||B.type==='sliderX'||B.type==='sliderY');
+          const useCs=oneDof&&cs.length>1?[cs[0]]:cs;
+          for(const c of useCs)contacts.push({a:A,b:B,sa:sa,sb:sb,px:c.px,py:c.py,nx:c.nx,ny:c.ny,pen:c.pen,jn:0,jt:0,mu:0,e:0,restTarget:0});
+        }
+      }
+    }
+    for(const c of contacts){
+      const muA=c.sa.mu!==undefined?c.sa.mu:c.a.friction, muB=c.sb.mu!==undefined?c.sb.mu:c.b.friction;
+      c.mu=Math.sqrt(Math.max(0,muA*muB));
+      c.e=Math.sqrt(Math.max(0,c.a.restitution*c.b.restitution));
+      const va=this.velAt(c.a,c.px,c.py),vb=this.velAt(c.b,c.px,c.py);
+      const vn=(vb.x-va.x)*c.nx+(vb.y-va.y)*c.ny;
+      let target=0;
+      if(vn<-8&&c.a.type!=='kinematic'&&c.b.type!=='kinematic')target=-c.e*vn;
+      const bias=clamp(0.18*Math.max(0,c.pen-0.02)/dt,0,25);
+      c.restTarget=Math.max(target,bias);
+      // 休眠骨牌受撞击唤醒（相对点速度超阈值）
+      if(c.a.asleep||c.b.asleep){
+        const rvx=vb.x-va.x,rvy=vb.y-va.y;
+        if(Math.hypot(rvx,rvy)>1.5){if(c.a.asleep){c.a.asleep=false;c.a._sleepT=0;}if(c.b.asleep){c.b.asleep=false;c.b._sleepT=0;}}
+      }
+    }
+    // 热启动：复用上一步同接触点冲量（面接触多步收敛，避免残余角速度逐级累积）
+    {const prevByKey=new Map();
+     for(const pc of this.lastContacts){pc._wu=false;const k=pc.a.name+'|'+pc.b.name+'|'+(pc.sa.name||'')+'|'+(pc.sb.name||'');
+       if(!prevByKey.has(k))prevByKey.set(k,[]);prevByKey.get(k).push(pc);}
+     for(const c of contacts){
+       if(c.a.type!=='free'||c.b.type!=='free')continue;
+       const k=c.a.name+'|'+c.b.name+'|'+(c.sa.name||'')+'|'+(c.sb.name||'');
+       const lst=prevByKey.get(k);if(!lst)continue;
+       let best=null,bd=0.09;
+       for(const pc of lst){if(pc._wu)continue;const dd=(pc.px-c.px)*(pc.px-c.px)+(pc.py-c.py)*(pc.py-c.py);if(dd<bd){bd=dd;best=pc;}}
+       if(!best)continue;best._wu=true;
+       c.jn=best.jn;c.jt=best.jt;
+       const tx=-c.ny,ty=c.nx;
+       const jx=c.nx*c.jn+tx*c.jt,jy=c.ny*c.jn+ty*c.jt;
+       this.applyImpulse(c.b,jx,jy,c.px,c.py);this.applyImpulse(c.a,-jx,-jy,c.px,c.py);
+     }}
+    // 5) 速度冲量迭代：先独立收敛法向（面接触双角对称解），再摩擦，最后法向微调
+    const solveNormal=(iters)=>{
+      for(let it=0;it<iters;it++){
+        for(const c of contacts){
+          const rax=c.px-c.a.x,ray=c.py-c.a.y,rbx=c.px-c.b.x,rby=c.py-c.b.y;
+          let den=this.effDenom(c.a,rax,ray,c.nx,c.ny)+this.effDenom(c.b,rbx,rby,c.nx,c.ny);
+          if(den<1e-12)continue;
+          const va=this.velAt(c.a,c.px,c.py),vb=this.velAt(c.b,c.px,c.py);
+          const vn=(vb.x-va.x)*c.nx+(vb.y-va.y)*c.ny;
+          let lambda=(c.restTarget-vn)/den;
+          const newJn=Math.max(0,c.jn+lambda); lambda=newJn-c.jn; c.jn=newJn;
+          const jx=c.nx*lambda,jy=c.ny*lambda;
+          this.applyImpulse(c.b,jx,jy,c.px,c.py); this.applyImpulse(c.a,-jx,-jy,c.px,c.py);
+        }
+      }
+    };
+    solveNormal(24);
+    for(let it=0;it<20;it++){
+      for(const c of contacts){
+        if(c.jn<=0)continue;
+        const rax=c.px-c.a.x,ray=c.py-c.a.y,rbx=c.px-c.b.x,rby=c.py-c.b.y;
+        const tx=-c.ny,ty=c.nx;
+        let denT=this.effDenom(c.a,rax,ray,tx,ty)+this.effDenom(c.b,rbx,rby,tx,ty);
+        if(denT<1e-12)continue;
+        const va=this.velAt(c.a,c.px,c.py),vb=this.velAt(c.b,c.px,c.py);
+        const vt=(vb.x-va.x)*tx+(vb.y-va.y)*ty;
+        let lambdaT=-vt/denT; lambdaT*=0.8;
+        const maxF=c.mu*c.jn;
+        const newJt=clamp(c.jt+lambdaT,-maxF,maxF); lambdaT=newJt-c.jt; c.jt=newJt;
+        const jtx=tx*lambdaT,jty=ty*lambdaT;
+        this.applyImpulse(c.b,jtx,jty,c.px,c.py); this.applyImpulse(c.a,-jtx,-jty,c.px,c.py);
+      }
+    }
+    solveNormal(10);
+    // 6) 位置修正（分离穿透）
+    for(const c of contacts){
+      if(c.pen<=0.02)continue;
+      const rax=c.px-c.a.x,ray=c.py-c.a.y,rbx=c.px-c.b.x,rby=c.py-c.b.y;
+      const den=this.effDenom(c.a,rax,ray,c.nx,c.ny)+this.effDenom(c.b,rbx,rby,c.nx,c.ny);
+      if(den<1e-12)continue;
+      const lambda=(c.pen-0.02)*0.6/den;
+      const jx=c.nx*lambda,jy=c.ny*lambda;
+      this.applyPositional(c.b,jx,jy,c.px,c.py); this.applyPositional(c.a,-jx,-jy,c.px,c.py);
+    }
+    this.bodies.forEach(b=>this.updateShapeCache(b));
+    this.lastContacts=contacts;
+    // 7) 接触事件（按对象对合并；同对同段只是一个事件）
+    const byPair=new Map();
+    for(const c of contacts){
+      const key=c.a.name+'|'+c.b.name;
+      if(!byPair.has(key))byPair.set(key,{jn:0,maxPen:0,point:{x:c.px,y:c.py},maxPoint:{x:c.px,y:c.py}});
+      const g=byPair.get(key); g.jn+=c.jn; if(c.pen>g.maxPen){g.maxPen=c.pen;g.maxPoint={x:c.px,y:c.py};}
+    }
+    for(const [key,g] of byPair){
+      let ep=this.activeEp.get(key);
+      if(!ep){const parts=key.split('|');
+        ep={pair:parts,startStep:this.stepN,startTime:this.time,lastStep:this.stepN,firstPoint:g.point,maxPoint:g.maxPoint,lastPoint:g.point,maxPen:g.maxPen,maxJnStep:g.jn,totalJn:g.jn,steps:1,miss:0,bellRegistered:false,startSnapshot:this.snapshots.length};
+        this.activeEp.set(key,ep);
+        if((parts[0]==='ball'&&parts[1]==='seesaw')||(parts[0]==='seesaw'&&parts[1]==='ball')){
+          if(this.metrics.ballSeesawTime===null)this.metrics.ballSeesawTime=this.time;
+        }
+      }
+      ep.lastStep=this.stepN;ep.miss=0;ep.steps++;ep.totalJn+=g.jn;ep.maxJnStep=Math.max(ep.maxJnStep,g.jn);
+      if(g.maxPen>ep.maxPen){ep.maxPen=g.maxPen;ep.maxPoint=g.maxPoint;} ep.lastPoint=g.point;
+    }
+    for(const [key,ep] of this.activeEp){
+      if(!byPair.has(key)){ep.miss++;if(ep.miss>4){this.finishEp(ep);this.activeEp.delete(key);}}
+    }
+    // 8) 真实撞铃判定：敲铃-铃新接触段且单步法向冲量超阈值（每段只计一次）；触发牌联杆角冲量
+    for(const ep of this.activeEp.values()){
+      const p=ep.pair;
+      if(((p[0]==='knocker'&&p[1]==='bell')||(p[0]==='bell'&&p[1]==='knocker'))&&!ep.bellRegistered&&ep.maxJnStep>0.35){
+        ep.bellRegistered=true;
+        const hit={step:this.stepN,time:this.time,impulse:+ep.maxJnStep.toFixed(3),totalJn:+ep.totalJn.toFixed(3),point:{x:+ep.maxPoint.x.toFixed(2),y:+ep.maxPoint.y.toFixed(2)},episodeStartStep:ep.startStep};
+        this.bellHits.push(hit); this.lastBellPoint=hit.point; this.bellJiggle=Math.min(1,0.3+hit.impulse*0.15);
+        if(this.metrics.firstBellTime===null)this.metrics.firstBellTime=this.time;
+        const addW=clamp(hit.impulse*2.0,0,7.0);
+        if(!this.sign.locked)this.sign.omega+=addW;
+        this.log('bell-hit',{impulse:hit.impulse,point:hit.point,signOmegaAdd:+addW.toFixed(3)});
+      }
+    }
+    // 9) 姿态重算：倒下计数（>60° 且连续 ≥0.20 s，每块最多一次）
+    for(const b of this.bodies){
+      if(b.kind!=='domino')continue;
+      const d=b.data;
+      const tilt=Math.abs(normAng(b.angle-b.angle0))*180/Math.PI;
+      d.tilt=tilt; d.maxTilt=Math.max(d.maxTilt||0,tilt);
+      if(!d.counted){
+        if(tilt>60){d.hold=(d.hold||0)+dt; if(d.hold>=0.20){d.counted=true;d.countTime=this.time;d.countStep=this.stepN;}}
+        else d.hold=0;
+      }
+    }
+    // 10) 闸门净空 / 小车运动事件（约束变化记录）
+    const gate=this.byName['gate'],cart=this.byName['cart'];
+    if(gate&&cart){
+      if(!gate._ws)gate._ws=[];
+      this.updateShapeCache(gate);this.updateShapeCache(cart);
+      let toothBottom=1e9,cartTop=-1e9,lugTop=-1e9;
+      for(const s of gate._ws)if(s.name==='tooth')toothBottom=Math.min(toothBottom,s.cy-(s.t==='r'?rectHalfY(s):s.r));
+      for(const s of cart._ws){if(s.layer===1&&s.t==='r'&&s.name!=='lug')cartTop=Math.max(cartTop,s.cy+s.hh); if(s.name==='lug')lugTop=Math.max(lugTop,s.cy+s.hh);}
+      const lift=gate.y-gate.y0; this.metrics.gateMaxLift=Math.max(this.metrics.gateMaxLift,lift);
+      const clearRef=(lugTop>-1e8?lugTop:cartTop);
+      if(this.metrics.gateClearTime===null&&toothBottom>clearRef+0.02){
+        this.metrics.gateClearTime=this.time;
+        this.log('gate-clear',{toothBottom:+toothBottom.toFixed(3),lugTop:+clearRef.toFixed(3),gateLift:+lift.toFixed(3),note:'锁舌底边高于小车尾部凸耳顶面，弹簧约束解除'});
+      }
+      const disp=cart.x-cart.x0; this.metrics.cartMaxDisp=Math.max(this.metrics.cartMaxDisp,disp);
+      if(this.metrics.cartMoveTime===null&&disp>0.3){this.metrics.cartMoveTime=this.time;this.log('cart-move',{disp:+disp.toFixed(3)});}
+      gate._toothBottom=toothBottom;gate._cartTopRef=cartTop;
+    }
+    // 爆炸速度监测
+    if(this.stepN%60===0){
+      for(const b of this.bodies){const sp=Math.hypot(b.vx||0,b.vy||0);
+        if(sp>650&&!b._exploded){b._exploded=true;this.violations.push({kind:'explosion',severity:'速度爆炸',pair:[b.name],startStep:this.stepN,startTime:this.time,maxPen:0,snapshotIndex:this.snapshots.length});}}
+    }
+    // 球轨迹采样（减半重力读数）
+    if(this.released&&this.stepN%36===0){const ball=this.byName['ball'];if(ball)this.metrics.ballPath.push({step:this.stepN,time:+this.time.toFixed(3),x:+ball.x.toFixed(2),y:+ball.y.toFixed(2)});}
+    // 10b) 骨牌静摩擦休眠：有支承接触且速度近零持续 25 步后休眠；失去全部接触则唤醒
+    {const cc=new Map();
+     for(const c of contacts){cc.set(c.a,cxSafe(cc,c.a));cc.set(c.b,cxSafe(cc,c.b));}
+     for(const b of this.bodies){
+       if(b.kind!=='domino')continue;
+       const n=cc.get(b)||0;
+       if(b.asleep){if(n===0){b.asleep=false;b._sleepT=0;}continue;}
+       const sp=Math.hypot(b.vx||0,b.vy||0);
+       if(n>0&&sp<0.25&&Math.abs(b.w||0)<0.03){b._sleepT=(b._sleepT||0)+1;
+         if(b._sleepT>25){b.asleep=true;b.vx=0;b.vy=0;b.w=0;}}
+       else b._sleepT=0;
+     }}
+    // 11) 快照（60 Hz）
+    if(this.record&&this.stepN%12===0){
+      this.snapshots.push({step:this.stepN,time:+this.time.toFixed(4),bodies:this.bodies.filter(b=>!b.disabled).map(b=>({n:b.name,x:+b.x.toFixed(3),y:+b.y.toFixed(3),a:+b.angle.toFixed(4),vx:+b.vx.toFixed(3),vy:+b.vy.toFixed(3),w:+b.w.toFixed(3)}))});
+    }
+  }
+}
+function rectHalfY(s){return Math.abs(Math.sin(s.angle))*s.hw+Math.abs(Math.cos(s.angle))*s.hh;}
+/* ---- 碰撞几何 ---- */
+function rectCorners(s){const c=Math.cos(s.angle),sn=Math.sin(s.angle),pts=[];
+  for(const[qx,qy]of[[-s.hw,-s.hh],[s.hw,-s.hh],[s.hw,s.hh],[-s.hw,s.hh]])
+    pts.push({x:s.cx+qx*c-qy*sn,y:s.cy+qx*sn+qy*c});return pts;}
+function pointInRect(px,py,s,eps){
+  const dx=px-s.cx,dy=py-s.cy,c=Math.cos(-s.angle),sn=Math.sin(-s.angle);
+  const lx=dx*c-dy*sn,ly=dx*sn+dy*c;
+  return Math.abs(lx)<=s.hw+(eps||0)&&Math.abs(ly)<=s.hh+(eps||0);
+}
+function segIntersect(p1,p2,p3,p4){
+  const rx=p2.x-p1.x,ry=p2.y-p1.y,sx=p4.x-p3.x,sy=p4.y-p3.y;
+  const den=rx*sy-ry*sx; if(Math.abs(den)<1e-12)return null;
+  const t=((p3.x-p1.x)*sy-(p3.y-p1.y)*sx)/den, u=((p3.x-p1.x)*ry-(p3.y-p1.y)*rx)/den;
+  if(t>=0&&t<=1&&u>=0&&u<=1)return{x:p1.x+t*rx,y:p1.y+t*ry};
+  return null;
+}
+function collideShapes(a,b){
+  if(a.t==='c'&&b.t==='c'){
+    const dx=b.cx-a.cx,dy=b.cy-a.cy,d=Math.hypot(dx,dy),rr=a.r+b.r;
+    if(d>rr+0.002)return[]; const nx=d>1e-9?dx/d:1,ny=d>1e-9?dy/d:0;
+    return[{px:a.cx+nx*a.r,py:a.cy+ny*a.r,nx:nx,ny:ny,pen:Math.max(0,rr-d)}];
+  }
+  if(a.t==='r'&&b.t==='r')return collideRects(a,b);
+  // 圆-矩形：统一算 rect->circle，再定向
+  const circleIsA=(a.t==='c'); const C=circleIsA?a:b, R=circleIsA?b:a;
+  const dx=C.cx-R.cx,dy=C.cy-R.cy,c=Math.cos(-R.angle),sn=Math.sin(-R.angle);
+  const lx=dx*c-dy*sn,ly=dx*sn+dy*c;
+  const qx=clamp(lx,-R.hw,R.hw),qy=clamp(ly,-R.hh,R.hh);
+  let nxr,nyr,px,py,pen;
+  const cw=Math.cos(R.angle),sw=Math.sin(R.angle);
+  if(Math.abs(lx)<=R.hw&&Math.abs(ly)<=R.hh){
+    const ex=R.hw-Math.abs(lx),ey=R.hh-Math.abs(ly);
+    let lnx,lny;
+    if(ex<ey){lnx=lx>=0?1:-1;lny=0;pen=ex+C.r;}else{lnx=0;lny=ly>=0?1:-1;pen=ey+C.r;}
+    nxr=lnx*cw-lny*sw;nyr=lnx*sw+lny*cw;
+    px=C.cx;py=C.cy;
+  }else{
+    // 最近点（世界）
+    px=R.cx+qx*cw-qy*sw; py=R.cy+qx*sw+qy*cw;
+    let ddx=C.cx-px,ddy=C.cy-py; const d=Math.hypot(ddx,ddy);
+    if(d>C.r+0.002)return[];
+    if(d<1e-9){nxr=cw;nyr=sw;}else{nxr=ddx/d;nyr=ddy/d;}
+    pen=Math.max(0,C.r-d);
+  }
+  // 法向 rect->circle。a=rect,b=circle 时 a->b 即此法向
+  if(circleIsA)return[{px:px,py:py,nx:-nxr,ny:-nyr,pen:pen}];
+  return[{px:px,py:py,nx:nxr,ny:nyr,pen:pen}];
+}
+function collideRects(a,b){
+  const axes=[];
+  for(const s of[a,b]){const c=Math.cos(s.angle),sn=Math.sin(s.angle);axes.push({x:c,y:sn});axes.push({x:-sn,y:c});}
+  const ca=rectCorners(a),cb=rectCorners(b);
+  let minOv=1e9,minAxis=null;
+  for(const ax of axes){
+    let mnA=1e9,mxA=-1e9,mnB=1e9,mxB=-1e9;
+    for(const p of ca){const v=p.x*ax.x+p.y*ax.y;mnA=Math.min(mnA,v);mxA=Math.max(mxA,v);}
+    for(const p of cb){const v=p.x*ax.x+p.y*ax.y;mnB=Math.min(mnB,v);mxB=Math.max(mxB,v);}
+    const ov=Math.min(mxA,mxB)-Math.max(mnA,mnB);
+    if(ov<-0.002)return[];
+    if(ov<minOv){minOv=ov;minAxis=ax;}
+  }
+  let nx=minAxis.x,ny=minAxis.y;
+  if((b.cx-a.cx)*nx+(b.cy-a.cy)*ny<0){nx=-nx;ny=-ny;}
+  const pen=Math.max(0,minOv);
+  const pts=[];
+  for(const p of ca)if(pointInRect(p.x,p.y,b,0.03))pts.push(p);
+  for(const p of cb)if(pointInRect(p.x,p.y,a,0.03))pts.push(p);
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+    const p=segIntersect(ca[i],ca[(i+1)%4],cb[j],cb[(j+1)%4]); if(p)pts.push(p);
+  }
+  // 去重
+  const uniq=[];
+  for(const p of pts){if(!uniq.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<0.06))uniq.push(p);}
+  if(uniq.length===0)uniq.push({x:(a.cx+b.cx)/2,y:(a.cy+b.cy)/2});
+  // 取沿切向最远的两点（面接触两点）
+  const tx=-ny,ty=nx; let pMin=uniq[0],pMax=uniq[0];
+  for(const p of uniq){if(p.x*tx+p.y*ty< pMin.x*tx+pMin.y*ty)pMin=p; if(p.x*tx+p.y*ty>pMax.x*tx+pMax.y*ty)pMax=p;}
+  const out=(uniq.length>2)?[pMin,pMax]:uniq;
+  return out.map(p=>({px:p.x,py:p.y,nx:nx,ny:ny,pen:pen}));
+}
+
+/* ================= 场景搭建（固定几何，参数冻结于此） ================= */
+const RAMP_ANG=-24*Math.PI/180, RAMP_DIR={x:Math.cos(RAMP_ANG),y:Math.sin(RAMP_ANG)};
+const RAMP_NORM={x:-Math.sin(RAMP_ANG),y:Math.cos(RAMP_ANG)}; // 指向坡面上方
+const PIVOT={x:12.5,y:4.4}, PLANK_ANG0=-0.12;
+const SEAT_LOCAL={x:-4.35,y:0.225+DIM.ballR};
+function seatPoint(){
+  const r=rot2(SEAT_LOCAL.x,SEAT_LOCAL.y,PLANK_ANG0);
+  return{x:PIVOT.x+r.x,y:PIVOT.y+r.y};
+}
+function buildScenario(cfgIn){
+  const cfg=Object.assign({hFactor:1,spacingFactor:1,gravity:G0,record:true,interventions:{}},cfgIn||{});
+  const S=DIM.spacing0*cfg.spacingFactor;
+  const dom1X=33.5, platY=DIM.platY;
+  const domX=i=>dom1X+S*(i-1), lastX=domX(12);
+  const rampEndSurf={x:6.61,y:5.49};
+  const seat=seatPoint();
+  const h0=DIM.h0*cfg.hFactor;
+  // 球心起始点：沿坡面中心线，使球心高 = seatY + h0
+  const targetY=seat.y+h0;
+  const sBall=(targetY-rampEndSurf.y-RAMP_NORM.y*DIM.ballR)/RAMP_DIR.y;
+  const ballStart={x:rampEndSurf.x+RAMP_DIR.x*sBall+RAMP_NORM.x*DIM.ballR,
+                   y:rampEndSurf.y+RAMP_DIR.y*sBall+RAMP_NORM.y*DIM.ballR};
+  cfg.h0units=h0;cfg.h0nom=DIM.h0;cfg.spacing=S;cfg.dom1X=dom1X;cfg.lastX=lastX;
+  cfg.seat=seat;cfg.ballStart=ballStart;cfg.rampEndSurf=rampEndSurf;cfg.sBall=sBall;
+  cfg.rampDir=RAMP_DIR;cfg.rampNormal=RAMP_NORM;cfg.platY=platY;
+  const w=new World(cfg);
+
+  const solid=(name,x,y,ww,hh,ang,style,layerArr,fric,rest)=>{
+    const shapes=(layerArr||[0]).map(L=>rectShape(ww,hh,0,0,ang||0,L,''));
+    return w.addBody({name:name,kind:'static',type:'static',x:x,y:y,angle:0,mass:1,friction:fric===undefined?0.6:fric,restitution:rest===undefined?0.05:rest,shapes:shapes,style:style||{}});
+  };
+  // 地面桌面与接力基座（双层形状使主通道与小车宽体面均有支承）
+  solid('ground',42,-1,112,2,0,{fill:'#4a4238',edge:'#2e2921'},[0,1],0.7,0.02);
+  solid('platform',(16.5+(lastX+9))/2,platY-1,(lastX+9)-16.5,2,0,{fill:'#6b5b43',edge:'#453a2a'},[0,1],0.92,0.03);
+  // 通道侧轨（景物层2，不碰撞）：仅作图
+  const rails=w.addBody({name:'rails',kind:'scenery',type:'static',x:0,y:0,mass:1,shapes:[],style:{}});
+  rails.shapes=[rectShape((lastX+7)-(dom1X-7),0.5,((dom1X-7)+(lastX+7))/2,platY+0.55,0,2,'railBack')];
+  // 坡道
+  const rampLen=16.5, rampCx=rampEndSurf.x-RAMP_DIR.x*(rampLen/2)-RAMP_NORM.x*0.26, rampCy=rampEndSurf.y-RAMP_DIR.y*(rampLen/2)-RAMP_NORM.y*0.26;
+  w.addBody({name:'ramp',kind:'ramp',type:'static',x:rampCx,y:rampCy,mass:1,friction:0.42,restitution:0.18,
+    shapes:[rectShape(rampLen,0.52,0,0,0,0,'')],style:{fill:'#8a6b42',edge:'#5b4527'}});
+  w.byName['ramp'].angle=RAMP_ANG;
+  // 坡顶止挡
+  {const sTop=sBall-3.2;const px=rampEndSurf.x+RAMP_DIR.x*sTop+RAMP_NORM.x*0.45,py=rampEndSurf.y+RAMP_DIR.y*sTop+RAMP_NORM.y*0.45;
+   const st=solid('rampTopStop',px,py,0.45,0.9,0,{fill:'#7a3b2e',edge:'#4c241b'},[0],0.5,0.1);st.angle=RAMP_ANG;}
+  // 坡道支架（景物）
+  const sup=w.addBody({name:'rampSupports',kind:'scenery',type:'static',x:0,y:0,mass:1,shapes:[],style:{}});
+  for(const sx of[-5.5,-1.5,2.5,5.5]){const sy=rampEndSurf.y+(rampEndSurf.x-sx)*Math.tan(24*Math.PI/180);const top=sy-0.7;sup.shapes.push(rectShape(0.55,top, sx,top/2,0,2,''));}
+  // 释放销（运动件）：位于球下坡侧，缩回坡槽
+  {const sPeg=sBall+(DIM.ballR+0.32);
+   const px=rampEndSurf.x+RAMP_DIR.x*sPeg+RAMP_NORM.x*0.18,py=rampEndSurf.y+RAMP_DIR.y*sPeg+RAMP_NORM.y*0.18;
+   const peg=w.addBody({name:'releasePeg',kind:'peg',type:'kinematic',x:px,y:py,angle:RAMP_ANG,mass:1,friction:0.3,restitution:0.1,
+     shapes:[rectShape(0.5,0.95,0,0,0,0,'peg')],style:{fill:'#d94f3d',edge:'#8f2718'}});peg._kvx=0;peg._kvy=0;}
+  // 第一颗球
+  w.addBody({name:'ball',kind:'ball',type:'free',x:ballStart.x,y:ballStart.y,mass:1.4,friction:0.32,restitution:0.42,
+    shapes:[circShape(DIM.ballR,0,0,0,'ball')],style:{fill:'#cfd6dd',edge:'#7d8894'}});
+  // 跷跷板支座与止挡（静）
+  solid('seesawPost',PIVOT.x,(PIVOT.y-0.55)/2,1.1,PIVOT.y-0.55,0,{fill:'#5b4a33',edge:'#3a2f1f'},[0],0.7,0.05);
+  solid('seesawStopL',7.8,2.55,1.7,0.8,0,{fill:'#6e5a3e',edge:'#463824'},[0],0.7,0.05);
+  solid('seesawStopR',17.3,2.9,1.7,0.9,0,{fill:'#6e5a3e',edge:'#463824'},[0],0.7,0.05);
+  // 跷跷板（定轴）
+  w.addBody({name:'seesaw',kind:'seesaw',type:'pivot',x:PIVOT.x,y:PIVOT.y,angle:PLANK_ANG0,mass:1.05,damp:0.25,friction:0.45,restitution:0.12,
+    shapes:[
+      rectShape(11,0.45,0,0,0,0,'plank'),
+      rectShape(1.15,0.28,-5.0,0.42,-0.42,0,'wedge'),
+      rectShape(0.28,0.95,-5.38,0.68,0,0,'lipL'),
+      rectShape(0.34,2.15,-3.42,1.08,0,0,'lipR'),
+      rectShape(0.55,0.75,4.9,0.5,0,0,'forkPin'),
+      circShape(0.3,4.9,0.72,0,'forkRoller'),
+    ],style:{fill:'#a07c4c',edge:'#6c5127'}});
+  // 闸门（竖直滑杆）：鞋底压在叉辊上，顶部横-foot 越过小车尾部凸耳，toe 挡在凸耳前方；抬升越过凸耳顶才放行
+  w.addBody({name:'gate',kind:'gate',type:'sliderY',x:19.35,y:4.95,mass:0.35,friction:0.22,restitution:0.05,
+    shapes:[
+      rectShape(4.6,0.34,0.35,0,0,9,'shoe'),
+      rectShape(0.34,1.15,1.7,0.32,0,9,'dropPlate'),
+      rectShape(3.2,0.32,2.5,0.75,0,9,'foot'),
+      rectShape(0.34,1.33,3.17,0.04,0,9,'tooth'),
+      rectShape(0.34,3.9,1.55,1.95,0,9,'rod'),
+      rectShape(1.05,0.3,1.55,3.95,0,9,'handle'),
+    ],style:{fill:'#8d99a8',edge:'#55606d'}});
+  // 闸门导轨塔（景物层2）
+  const tower=w.addBody({name:'gateTower',kind:'scenery',type:'static',x:0,y:0,mass:1,shapes:[],style:{}});
+  tower.shapes=[rectShape(0.45,7.4,20.35,platY+3.7,0,2,''),rectShape(1.4,0.35,20.55,8.85,0,2,''),rectShape(0.9,0.5,20.9,6.6,0,2,'collar'),rectShape(0.9,0.5,20.9,8.1,0,2,'collar')];
+  // 弹簧墙（静，跨面碰撞以阻止小车后窜）
+  solid('springWall',18.8,platY+1.22,0.7,2.45,0,{fill:'#55606d',edge:'#333b45'},[9],0.6,0.05);
+  // 小车（沿轨滑移；弹簧力仅压缩段作用，之后脱离；轮面法向支承+小滚动阻力）
+  const cart=w.addBody({name:'cart',kind:'cart',type:'sliderX',x:23.7,y:platY+0.55,mass:0.95,friction:0.06,restitution:0.02,
+    shapes:[
+      rectShape(3.6,1.9,-0.15,0.8,0,1,'body',0.05),
+      circShape(0.55,-1.2,0,1,'wheel',0.012),
+      circShape(0.55,1.2,0,1,'wheel',0.012),
+      rectShape(1.7,0.28,-0.2,1.92,0,1,'roofRail',0.05),
+      rectShape(0.42,0.66,-1.62,2.0,0,1,'lug',0.08),
+      rectShape(0.35,3.4,1.95,1.7,0,0,'pusher',0.22),
+      rectShape(1.35,0.35,1.25,0.55,0,0,'strut',0.22),
+    ],style:{fill:'#c74b38',edge:'#7e2a1d'}});
+  cart.forceFn=(world,b,dt)=>{
+    const wallFace=19.15, cartBack=b.x-1.95, coilLen=cartBack-wallFace, Lnat=5.0, comp=Lnat-coilLen;
+    if(comp>0){const F=68*comp; b.vx+=F/b.mass*dt;}
+    // 滚动阻力（恒定减速，近似轮轨滚动摩擦）
+    if(Math.abs(b.vx)>0.01){const dec=11*dt*Math.sign(b.vx); b.vx=Math.abs(dec)>=Math.abs(b.vx)?0:b.vx-dec;}
+  };
+  // 机械限位柱（前后两柱：宽体面层1；窄推杆层0 从中缝通过）
+  const stopX=dom1X-DIM.domT/2+1.6;
+  solid('limitStop',stopX,platY+1.1,0.55,2.2,0,{fill:'#67727f',edge:'#3d454f'},[1],0.5,0.05);
+  cfg.limitStopX=stopX;
+  // 12 块多米诺（固定尺寸/质量）
+  for(let i=1;i<=12;i++){
+    const d=w.addBody({name:'domino'+i,kind:'domino',type:'free',x:domX(i),y:platY+DIM.domH/2,mass:0.18,friction:0.88,restitution:0.06,
+      shapes:[rectShape(DIM.domT,DIM.domH,0,0,0,0,'domino')],style:{fill:'#efe3bd',edge:'#8f7d4d'},data:{index:i,tilt:0,hold:0,counted:false,maxTilt:0}});
+  }
+  // 敲铃摆臂（定轴）、铃（静）、指示牌支架（景物）
+  const pivX=lastX+3.4,pivY=9.9;
+  w.addBody({name:'knocker',kind:'knocker',type:'pivot',x:pivX,y:pivY,angle:-0.07,mass:0.10,damp:0.18,friction:0.25,restitution:0.22,
+    shapes:[rectShape(0.42,3.3,0,-1.65,0,0,'arm'),circShape(0.82,0,-3.55,0,'bob'),circShape(0.42,0,0.42,0,'counter')],
+    style:{fill:'#7d8aa0',edge:'#46536a'}});
+  const frame=w.addBody({name:'bellFrame',kind:'scenery',type:'static',x:0,y:0,mass:1,shapes:[],style:{}});
+  frame.shapes=[rectShape(0.5,pivY-platY,pivX,platY+(pivY-platY)/2,0,2,''),
+    rectShape(0.45,8.35,(pivX+3.05),platY+4.17,0,2,''),rectShape(3.6,0.4,pivX+1.55,pivY+1.55,0,2,''),
+    rectShape(0.4,2.2,(pivX+3.05),pivY+0.3,0,2,'')];
+  // 铃体为悬摆刚体（被敲后摆开让出多米诺落角；撞击接触不变）
+  const bellPiv={x:pivX+3.05,y:10.35};
+  w.addBody({name:'bell',kind:'bell',type:'pivot',x:bellPiv.x,y:bellPiv.y,angle:0,mass:0.14,damp:0.2,friction:0.12,restitution:0.3,
+    shapes:[circShape(1.35,0,-3.4,0,'bell'),rectShape(1.05,1.7,0,-1.35,0,0,'mount'),circShape(0.3,0,-0.25,0,'knob')],style:{fill:'#e3b64f',edge:'#8f6d1d'}});
+  const bellC={x:bellPiv.x,y:bellPiv.y-3.4};
+  cfg.knockerPivot={x:pivX,y:pivY};cfg.bellCenter=bellC;cfg.signCenter={x:pivX+3.05,y:pivY+1.85};
+  // 初始干预件（9格/自动运行用）：在计时开始前插入并动画到位
+  const iv=cfg.interventions||{};
+  if(iv.lock)insertLock(w);
+  if(iv.barrier)insertBarrier(w);
+  if(iv.dividerK)insertDivider(w,iv.dividerK);
+  w.log('scenario-built',{hFactor:cfg.hFactor,spacingFactor:cfg.spacingFactor,gravity:cfg.gravity,h0units:+h0.toFixed(3)});
+  return w;
+}
+/* ---- 干预插入（实体动画：运动件到位后转为静止碰撞体） ---- */
+function moverTo(w,b,tx,ty,speed,label,onDone){b.type='kinematic';w.movers.push({body:b,tx:tx,ty:ty,speed:speed||7,onDone:onDone,label:label});}
+function insertLock(w){
+  if(w.interventions.lock)return{ok:false,reason:'跷跷板锁已插入'};
+  const plank=w.byName['seesaw'];const a=plank.angle;
+  const pt=rot2(2.0,0,a);const px0=PIVOT.x+pt.x,py0=PIVOT.y+pt.y;
+  const nx=-Math.sin(a),ny=Math.cos(a),off=0.225+0.34+0.004;
+  const mk=(name,sgn)=>{
+    const tx=px0+nx*off*sgn,ty=py0+ny*off*sgn;
+    const b=w.addBody({name:name,kind:'lockPad',type:'kinematic',x:tx+nx*0.8*sgn,y:ty+ny*0.8*sgn,angle:a,mass:1,friction:0.6,restitution:0.05,
+      shapes:[rectShape(1.5,0.68,0,0,0,9,'pad')],style:{fill:'#e08a2e',edge:'#8a5310'}});
+    moverTo(w,b,tx,ty,4,'lock pad');
+    return b;
+  };
+  const top=mk('lockPadTop',1),bot=mk('lockPadBot',-1);
+  w.interventions.lock={type:'lock',step:w.stepN,time:w.time,top:top.name,bottom:bot.name};
+  w.log('intervention-lock-inserted',{pads:[top.name,bot.name],note:'上下夹块沿法向滑入至紧配合(间隙0.004单位/侧)，跷跷板转角被实体阻挡'});
+  return{ok:true};
+}
+function canInsertLock(w){
+  if(w.interventions.lock)return{ok:false,reason:'锁已插入'};
+  if(w.metrics.ballSeesawTime!==null)return{ok:false,reason:'球已接触跷跷板，插入窗口已过（不得插到运动物体内部）'};
+  const pl=w.byName['seesaw']; if(Math.abs(pl.angle-PLANK_ANG0)>0.06)return{ok:false,reason:'跷跷板已转动，无法无碰撞插入'};
+  const ball=w.byName['ball'];
+  if(w.released&&ball){const distPan=8.0-ball.x; if(distPan<Math.max(3,Math.abs(ball.vx)*0.4))return{ok:false,reason:'球距跷跷板过近（'+distPan.toFixed(1)+' 单位），夹块来不及无碰撞落座'};}
+  return{ok:true};
+}
+function insertBarrier(w){
+  if(w.interventions.barrier)return{ok:false,reason:'挡板已插入'};
+  const bx=w.cfg.dom1X-DIM.domT/2-5.0, platY=DIM.platY;
+  const b=w.addBody({name:'cartBarrier',kind:'barrier',type:'kinematic',x:bx,y:platY+9.5,mass:1,friction:0.55,restitution:0.05,
+    shapes:[rectShape(0.6,5.5,0,0,0,9,'barrier')],style:{fill:'#d94f3d',edge:'#8f2718'}});
+  moverTo(w,b,bx,platY+2.75,18,'barrier down');
+  w.interventions.barrier={type:'barrier',step:w.stepN,time:w.time,x:bx};
+  w.log('intervention-barrier-inserted',{x:+bx.toFixed(2),note:'挡板自上方落入轨道槽，底边贴合基座顶面'});
+  return{ok:true};
+}
+function canInsertBarrier(w){
+  if(w.interventions.barrier)return{ok:false,reason:'挡板已插入'};
+  const cart=w.byName['cart'];const front=cart.x+2.13;
+  const bx=w.cfg.dom1X-DIM.domT/2-5.0;
+  const need=0.9+Math.max(0,cart.vx)*0.5; // 挡板下落约0.38s；静止时小车不会自行前进，仅需不与落点重叠
+  if(front>bx-0.4)return{ok:false,reason:'小车已接近挡板落点，来不及无碰撞插入'};
+  if(bx-front<need)return{ok:false,reason:'小车距落点不足（'+(bx-front).toFixed(1)+' 单位），插入需其减速/未达'};
+  return{ok:true};
+}
+function insertDivider(w,k){
+  if(w.interventions.divider)return{ok:false,reason:'隔板已插入'};
+  if(k<4||k>8)return{ok:false,reason:'k 仅支持 4–8'};
+  const S=w.cfg.spacing,dom1X=w.cfg.dom1X;
+  const mx=dom1X+S*(k-1)+S/2, platY=DIM.platY;
+  const b=w.addBody({name:'divider',kind:'divider',type:'kinematic',x:mx,y:platY+13,mass:1,friction:0.35,restitution:0.08,
+    shapes:[rectShape(0.35,9.5,0,0,0,0,'divider')],style:{fill:'#7fd4e8',edge:'#2b7d94'}});
+  moverTo(w,b,mx,platY+4.75,20,'divider down');
+  w.interventions.divider={type:'divider',k:k,step:w.stepN,time:w.time,x:+mx.toFixed(2)};
+  w.log('intervention-divider-inserted',{k:k,x:+mx.toFixed(2),note:'隔板自上方落入独立地面槽，高度至基座顶面+9.5单位，覆盖牌高并留逾3单位'});
+  return{ok:true};
+}
+function canInsertDivider(w,k){
+  if(w.interventions.divider)return{ok:false,reason:'隔板已插入'};
+  const dk=w.byName['domino'+k],dn=w.byName['domino'+(k+1)];
+  const tk=Math.abs(normAng(dk.angle))*180/Math.PI, tn=Math.abs(normAng(dn.angle))*180/Math.PI;
+  if(tk>10||tn>10)return{ok:false,reason:'相邻牌倾角已超过 10°，插入会碰到运动中的牌'};
+  if(w.activeEp.has('domino'+k+'|domino'+(k+1))||w.activeEp.has('domino'+(k+1)+'|domino'+k))return{ok:false,reason:'k 与 k+1 已接触，插入窗口已过'};
+  return{ok:true};
+}
+/* ================= 因果核验（从接触轨迹强制重算） ================= */
+function epList(w){const out=w.episodes.slice();for(const e of w.activeEp.values())out.push(e);return out;}
+function findEpisode(w,a,b,minJn,minTotal){
+  let best=null;
+  for(const e of epList(w)){
+    const p=e.pair;
+    if(!((p[0]===a&&p[1]===b)||(p[0]===b&&p[1]===a)))continue;
+    if(e.maxJnStep>=(minJn||0)&&(e.totalJn>=(minTotal!==undefined?minTotal:0.4))){
+      if(!best||e.startStep<best.startStep)best=e;
+    }
+  }
+  return best;
+}
+function analyzeCausal(w){
+  const eps=epList(w);
+  const has=(a,b,mj,mt)=>findEpisode(w,a,b,mj,mt);
+  const gateClearT=w.metrics.gateClearTime, cartMoveT=w.metrics.cartMoveTime;
+  const links=[];
+  const defs=[];
+  defs.push({from:'球',to:'跷跷板',a:'ball',b:'seesaw',ep:has('ball','seesaw',0.6,1.2)});
+  defs.push({from:'跷跷板',to:'闸门',a:'seesaw',b:'gate',ep:has('seesaw','gate',0.25,0.5)});
+  // 闸门→小车：锁舌接触存在 + 锁舌净空事件在小车移动之前（约束解除证据，而非接触起始时刻）
+  {const ep=has('gate','cart',0.1,0.2);
+   defs.push({from:'闸门',to:'小车',a:'gate',b:'cart',ep:ep,customOk:!!(ep&&gateClearT!==null&&(cartMoveT===null||gateClearT<=cartMoveT+1e-9)),
+     note:gateClearT===null?'锁舌尚未净空':'锁舌净空 t='+gateClearT.toFixed(3)+'s'});}
+  defs.push({from:'小车',to:'1号',a:'cart',b:'domino1',ep:has('cart','domino1',0.25,0.5)});
+  for(let i=1;i<12;i++)defs.push({from:i+'号',to:(i+1)+'号',a:'domino'+i,b:'domino'+(i+1),ep:has('domino'+i,'domino'+(i+1),0.08,0.18)});
+  defs.push({from:'12号',to:'敲铃摆臂',a:'domino12',b:'knocker',ep:has('domino12','knocker',0.08,0.15)});
+  {const bellEp=has('knocker','bell',0.35,0.35);
+   defs.push({from:'敲铃摆臂',to:'铃',a:'knocker',b:'bell',ep:bellEp,customOk:w.bellHits.length>0});}
+  {const flipped=w.sign.flipCount>0||Math.cos(normAng(w.sign.angle))<-0.5;
+   defs.push({from:'铃',to:'指示牌',a:'bell',b:'sign',ep:w.bellHits.length?{startTime:w.bellHits[0].time,startStep:w.bellHits[0].step}:null,customOk:flipped&&w.bellHits.length>0});}
+  // 顺序门控：逐环成立才算后环有效（锁舌环用净空时刻比较）
+  let chainOk=true,lastVerified=null,firstMissing=null;
+  let prevT=-1e9;
+  for(const d of defs){
+    let ok=false;
+    if(d.customOk!==undefined)ok=d.customOk&&chainOk;
+    else if(d.ep&&chainOk){
+      ok=true;
+      const epEnd=(d.ep.lastStep!==undefined?d.ep.lastStep*DT:(d.ep.startTime||0));
+      if(epEnd<prevT-0.08)ok=false; // 证据区间整体早于上一环节完成时刻判倒序（持续接触区间重叠合法）
+    }
+    const startT=d.ep?(d.ep.startTime!==undefined?d.ep.startTime:null):null;
+    links.push({from:d.from,to:d.to,label:d.from+'→'+d.to,verified:ok,ep:d.ep?{pair:d.ep.pair,startStep:d.ep.startStep,startTime:+(d.ep.startTime||0).toFixed(3),maxJn:+((d.ep.maxJnStep!==undefined?d.ep.maxJnStep:(d.ep.impulse||0))).toFixed(3),totalJn:+((d.ep.totalJn!==undefined?d.ep.totalJn:(d.ep.impulse||0))).toFixed(3),maxPen:+((d.ep.maxPen||0)).toFixed(3),point:d.ep.maxPoint||d.ep.point||null}:null,note:d.note||''});
+    if(ok){lastVerified=d;if(startT!==null)prevT=Math.max(prevT,startT);}
+    else if(chainOk&&firstMissing===null)firstMissing=d;
+    if(!ok)chainOk=false;
+  }
+  // 核验倒牌：每块牌要求通往它的全部链环已核验且该牌已按姿态规则计数
+  // link 索引：0球-跷 1跷-闸 2闸-车 3车-1， 4..14 为 1->2 .. 11->12，15 12-摆臂，16 摆臂-铃，17 铃-牌
+  let verifiedCount=0;const verifiedList=[];
+  for(let i=1;i<=12;i++){
+    const d=w.byName['domino'+i];
+    const upTo=2+i; // 1号需到索引3；2号需到4 … 12号需到14
+    let all=true; for(let j=0;j<=upTo;j++)if(!links[j].verified){all=false;break;}
+    const isV=all&&d.data.counted;
+    if(isV){verifiedCount++;verifiedList.push(i);}
+  }
+  let fallenCount=0;const fallenList=[];
+  for(let i=1;i<=12;i++){if(w.byName['domino'+i].data.counted){fallenCount++;fallenList.push(i);}}
+  const bellVerified=links[16].verified;
+  const signVerified=links[17].verified;
+  let firstMissingText='链路完整：球至指示牌逐环有接触/净空证据';
+  if(firstMissing){
+    // 指出下游第一块/部件的当前姿态，证明读数不同
+    let tgt='';
+    const m={ '1号':'domino1','2号':'domino2','3号':'domino3','4号':'domino4','5号':'domino5','6号':'domino6','7号':'domino7','8号':'domino8','9号':'domino9','10号':'domino10','11号':'domino11','12号':'domino12'};
+    const key=Object.keys(m).find(k=>firstMissing.to===k);
+    if(key){const b=w.byName[m[key]];const tilt=Math.abs(normAng(b.angle))*180/Math.PI;tgt='；下游 '+key+' 当前倾角 '+tilt.toFixed(0)+'°，已倒下计数='+(b.data.counted?'是':'否');}
+    else tgt='；下游部件尚未观察到合格动作或动作未经核验';
+    firstMissingText='首次缺据：'+firstMissing.from+'→'+firstMissing.to+' 无合格接触证据'+tgt;
+  }
+  return{links:links,fallenCount:fallenCount,fallenList:fallenList,verifiedCount:verifiedCount,verifiedList:verifiedList,
+    lastVerified:lastVerified?lastVerified.from+'→'+lastVerified.to:null,firstMissing:firstMissing?firstMissing.from+'→'+firstMissing.to:null,
+    firstMissingText:firstMissingText,bellVerified:bellVerified,signVerified:signVerified};
+}
+function analyzeInterventions(w){
+  const out={};
+  const cart=w.byName['cart'];
+  const anyDominoTilt=(lo,hi)=>{let m=0,idx=-1;for(let i=lo;i<=hi;i++){const b=w.byName['domino'+i];const t=Math.abs(normAng(b.angle))*180/Math.PI;if(t>m){m=t;idx=i;}}return{max:m,idx:m};};
+  // 1 锁跷跷板
+  if(w.interventions.lock){
+    const ballArr=w.metrics.ballSeesawTime;
+    const epSC=findEpisode(w,'seesaw','gate',0.02,0);
+    const downstream=anyDominoTilt(1,12);
+    let verdict,cls;
+    if(ballArr===null){verdict='前置条件未满足：球尚未抵达锁住的跷跷板';cls='warn';}
+    else{
+      const obs=w.time-ballArr;
+      const violated=(w.metrics.gateMaxLift>1.0||w.metrics.cartMaxDisp>0.5||downstream.max>20||w.bellHits.length>0);
+      if(violated){verdict='阻断失败：锁后仍检测到下游动作（闸门抬升 '+w.metrics.gateMaxLift.toFixed(2)+'，小车位移 '+w.metrics.cartMaxDisp.toFixed(2)+'，最大牌倾角 '+downstream.max.toFixed(0)+'°，撞铃 '+w.bellHits.length+'）';cls='bad';}
+      else if(obs<5){verdict='观察中：球已抵达被锁跷跷板（t='+ballArr.toFixed(2)+'s），已观察 '+obs.toFixed(2)+' / 5.00 s；闸门抬升 '+w.metrics.gateMaxLift.toFixed(2)+'，小车位移 '+w.metrics.cartMaxDisp.toFixed(2);cls='warn';}
+      else{verdict='阻断成立：球抵达锁住机构后观察满 5 s，闸门未净空、小车位移 '+w.metrics.cartMaxDisp.toFixed(2)+'、牌最大倾角 '+downstream.max.toFixed(0)+'°、撞铃 0';cls='ok';}
+    }
+    out.lock={verdict:verdict,cls:cls,inserted:true,ballArrived:ballArr};
+  } else out.lock={verdict:'未执行',cls:'',inserted:false};
+  // 2 挡板
+  if(w.interventions.barrier){
+    const ep=findEpisode(w,'cart','cartBarrier',0.05,0.05);
+    const downstream=anyDominoTilt(1,12);
+    let verdict,cls;
+    if(!ep){verdict='前置条件未满足：小车尚未抵达并被挡板阻挡（不能据此声称阻断通过；完全不启动也不能得分）';cls='warn';}
+    else{
+      const obs=w.time-ep.startTime;
+      const violated=(downstream.max>20||w.bellHits.length>0);
+      if(violated){verdict='阻断失败：小车已抵挡板（t='+ep.startTime.toFixed(2)+'s）但下游仍有动作，最大牌倾角 '+downstream.max.toFixed(0)+'°，撞铃 '+w.bellHits.length;cls='bad';}
+      else if(obs<5){verdict='观察中：小车已抵达并被挡住（t='+ep.startTime.toFixed(2)+'s，冲量 '+ep.maxJnStep.toFixed(2)+'），已观察 '+obs.toFixed(2)+' / 5.00 s；牌最大倾角 '+downstream.max.toFixed(0)+'°，撞铃 0';cls='warn';}
+      else{verdict='阻断成立：小车抵达挡板并被阻挡，观察满 5 s，下游牌最大倾角 '+downstream.max.toFixed(0)+'°、无倒牌、撞铃 0';cls='ok';}
+    }
+    out.barrier={verdict:verdict,cls:cls,inserted:true,ep:ep};
+  } else out.barrier={verdict:'未执行',cls:'',inserted:false};
+  // 3 隔板
+  if(w.interventions.divider){
+    const k=w.interventions.divider.k;
+    const ep=findEpisode(w,'domino'+k,'divider',0.03,0.03)||findEpisode(w,'domino'+(k-1),'divider',0.03,0.03);
+    const dn=anyDominoTilt(k+1,12);
+    let verdict,cls;
+    if(!ep){verdict='前置条件未满足：上游链条尚未传到 k 号与隔板（k='+k+'），不能声称阻断测试通过；请先启动装置使上游抵达';cls='warn';}
+    else{
+      const obs=w.time-ep.startTime;
+      const violated=(dn.max>30||w.bellHits.length>0);
+      if(violated){verdict='阻断失败：上游已传到隔板（t='+ep.startTime.toFixed(2)+'s）但下游越过隔断，'+(k+1)+'..12 最大倾角 '+dn.max.toFixed(0)+'°，撞铃 '+w.bellHits.length;cls='bad';}
+      else if(obs<5){verdict='观察中：上游已传到隔板（'+k+' 号接触隔板 t='+ep.startTime.toFixed(2)+'s），已观察 '+obs.toFixed(2)+' / 5.00 s；下游最大倾角 '+dn.max.toFixed(0)+'°，铃 0。k 号可停在 <60°，不要求前 k 块全部计数';cls='warn';}
+      else{verdict='阻断成立：上游传到隔板、观察满 5 s，下游 '+(k+1)+'..12 最大倾角 '+dn.max.toFixed(0)+'°、无一超过 60° 计数线，撞铃 0';cls='ok';}
+    }
+    out.divider={verdict:verdict,cls:cls,inserted:true,k:k,ep:ep};
+  } else out.divider={verdict:'未执行',cls:'',inserted:false};
+  return out;
+}
+function maxSpeeds(w){
+  let mv=0,mw=0,who='';
+  for(const b of w.bodies){if(b.type==='free'||b.type==='sliderX'||b.type==='sliderY'){const s=Math.hypot(b.vx||0,b.vy||0);if(s>mv){mv=s;who=b.name;}}
+    const a=Math.abs(b.w||0);if(a>mw)mw=a;}
+  return{mv:mv,mw:mw,who:who};
+}
+/* 完整运行一个已建世界：置时后释放，直至敲铃后确认/停滞/30s超时 */
+function runScenario(w,opts){
+  opts=opts||{};const maxTime=opts.maxTime||30;
+  const settle=opts.settle!==undefined?opts.settle:0.45;
+  const nSettle=Math.round(settle/DT);
+  for(let i=0;i<nSettle;i++)w.step(DT);
+  w.releaseBall();
+  let quiet=0,endReason='timeout';
+  const chunk=opts.chunk||0; // >0 时由调用方分块（浏览器），此处同步循环使用
+  const t0=w.time;
+  while(true){
+    w.step(DT);
+    if(opts.onStep)opts.onStep(w);
+    const bellT=w.metrics.firstBellTime;
+    if(bellT!==null){
+      const d12=w.byName['domino12'];
+      const flipped=Math.cos(normAng(w.sign.angle))<-0.5;
+      if(w.time>bellT+0.8&&d12.data.counted&&flipped){endReason='bell';break;}
+      if(w.time>bellT+3.0){endReason='bell';break;}
+    }
+    if(w.time-t0>=maxTime){endReason='timeout';break;}
+    const ms=maxSpeeds(w);
+    if(w.time-t0>1.2&&ms.mv<0.5&&ms.mw<0.10){quiet+=DT;if(quiet>0.9){endReason='stalled';break;}}else quiet=0;
+  }
+  w.closeEpisodes();
+  const ca=analyzeCausal(w);
+  const firstBell=w.bellHits.length?w.bellHits[0]:null;
+  const minImp=[];
+  ca.links.forEach((L,i)=>{if(L.ep)minImp.push(L.label+' '+L.ep.maxJnStep);});
+  const pass=(ca.verifiedCount===12&&ca.bellVerified&&ca.signVerified);
+  return{
+    hFactor:w.cfg.hFactor,spacingFactor:w.cfg.spacingFactor,spacingMm:+(w.cfg.spacing*10).toFixed(1),h0Mm:+(w.cfg.h0units*10).toFixed(1),
+    fallen:ca.fallenCount,verified:ca.verifiedCount,fallenList:ca.fallenList,verifiedList:ca.verifiedList,
+    bellHit:!!firstBell,bellVerified:ca.bellVerified,bellTime:firstBell?+firstBell.time.toFixed(3):null,
+    completionTime:firstBell?+firstBell.time.toFixed(3):null,pass:pass,signVerified:ca.signVerified,
+    endTime:+w.time.toFixed(3),endReason:endReason,firstMissing:ca.firstMissingText,lastVerified:ca.lastVerified,
+    violations:w.violations.length,warnings:w.warnings.length,
+    firstViolation:w.violations[0]||null,
+    ballSeesawTime:w.metrics.ballSeesawTime!==null?+w.metrics.ballSeesawTime.toFixed(3):null,
+    gateClearTime:w.metrics.gateClearTime!==null?+w.metrics.gateClearTime.toFixed(3):null,
+    gravity:w.gravity,
+    links:ca.links
+  };
+}
+function runHeadlessConfig(cfg){
+  const w=buildScenario(Object.assign({record:false},cfg));
+  return runScenario(w,{maxTime:30});
+}
+globalThis.CORE={DT:DT,G0:G0,DIM:DIM,World:World,buildScenario:buildScenario,runScenario:runScenario,runHeadlessConfig:runHeadlessConfig,
+  analyzeCausal:analyzeCausal,analyzeInterventions:analyzeInterventions,findEpisode:findEpisode,epList:epList,maxSpeeds:maxSpeeds,
+  insertLock:insertLock,insertBarrier:insertBarrier,insertDivider:insertDivider,canInsertLock:canInsertLock,canInsertBarrier:canInsertBarrier,canInsertDivider:canInsertDivider,
+  seatPoint:seatPoint,normAng:normAng,PIVOT:PIVOT,PLANK_ANG0:PLANK_ANG0};
+</script>
+
+<script>
+"use strict";
+/* ================= UI / 渲染层（只读取核心重算结果，不维护裁判计数） ================= */
+const C=globalThis.CORE, DTu=C.DT;
+const $=id=>document.getElementById(id);
+const canvas=$('scene'),ctx=canvas.getContext('2d');
+let WV=null; // 当前世界
+let manualCfg={hFactor:1,spacingFactor:1,gravityHalf:false};
+let paused=false,slowmo=false,soundSeen=0,soundLog=[],gridResults=null,baseResults=null;
+let replayIdx=null,acc=0,lastTs=null;
+let ballArrivalShown=null;
+const SCENE={x0:-9.5,y0:-3.1,x1:0,y1:13.9}; // x1 由世界动态设定
+function sceneW(){return (WV?WV.cfg.lastX+9.8:92)-SCENE.x0;}
+function toPx(x,y,W,H){const px=W/sceneW();return{x:(x-SCENE.x0)*px,y:H-(y-SCENE.y0)*px,px:px};}
+function resize(){
+  const r=canvas.getBoundingClientRect();const dpr=window.devicePixelRatio||1;
+  const w=Math.max(640,Math.round(r.width)),h=Math.round(w*(SCENE.y1-SCENE.y0)/sceneW());
+  canvas.width=w*dpr;canvas.height=h*dpr;canvas.style.height=h+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+window.addEventListener('resize',()=>{resize();});
+function newWorld(keepCfg){
+  const cfg={hFactor:manualCfg.hFactor,spacingFactor:manualCfg.spacingFactor,gravity:manualCfg.gravityHalf?C.G0/2:C.G0,record:true};
+  WV=C.buildScenario(cfg);
+  if(keepCfg&&keepCfg.interventions){/* 干预不跨重置保留 */}
+  soundSeen=0;soundLog=[];replayIdx=null;acc=0;ballArrivalShown=null;
+  $('scrub').disabled=true;$('bLive').disabled=true;$('bFirstViol').disabled=true;
+  $('replayStatus').textContent='实时模式。快照含每步变换/速度导出（见下方导出）。';
+  $('bRelease').disabled=false;
+  resize();updateHUD(true);
+}
+function poseOf(b){
+  if(replayIdx===null||!WV.snapshots.length)return{x:b.x,y:b.y,a:b.angle};
+  const s=WV.snapshots[Math.min(replayIdx,WV.snapshots.length-1)];
+  const p=s.bodies.find(q=>q.n===b.name);
+  return p?{x:p.x,y:p.y,a:p.a}:{x:b.x,y:b.y,a:b.angle};
+}
+function shapeWorld(b,pose){
+  return b.shapes.map(s=>{
+    const lx=s.dx,ly=s.dy,c=Math.cos(pose.a),sn=Math.sin(pose.a);
+    const cx=pose.x+lx*c-ly*sn,cy=pose.y+lx*sn+ly*c;
+    if(s.t==='r')return{t:'r',cx:cx,cy:cy,hw:s.hw,hh:s.hh,angle:pose.a+s.da,layer:s.layer,name:s.name,shape:s,body:b};
+    return{t:'c',cx:cx,cy:cy,r:s.r,layer:s.layer,name:s.name,shape:s,body:b};
+  });
+}
+function polyOf(s){
+  const c=Math.cos(s.angle),sn=Math.sin(s.angle),pts=[];
+  for(const[qx,qy]of[[-s.hw,-s.hh],[s.hw,-s.hh],[s.hw,s.hh],[-s.hw,s.hh]])pts.push([s.cx+qx*c-qy*sn,s.cy+qx*sn+qy*c]);
+  return pts;
+}
+function drawPoly(pts,fill,edge,W,H,lw){
+  if(pts.length<2)return;ctx.beginPath();
+  pts.forEach((p,i)=>{const q=toPx(p[0],p[1],W,H);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);});
+  ctx.closePath();
+  if(fill){ctx.fillStyle=fill;ctx.fill();}
+  if(edge){ctx.strokeStyle=edge;ctx.lineWidth=lw||1.2;ctx.stroke();}
+}
+function drawBodyShapes(b,fillFn,outlineOnly){
+  const pose=poseOf(b);const W=canvas._cssW,H=canvas._cssH;
+  for(const s of shapeWorld(b,pose)){
+    const st=fillFn?fillFn(b,s):null;
+    if(s.t==='r')drawPoly(polyOf(s),outlineOnly?null:(st||b.style.fill),st||b.style.edge,W,H,1.1);
+    else{const p=toPx(s.cx,s.cy,W,H),r=s.r*p.px;ctx.beginPath();ctx.arc(p.x,p.y,r,0,7);
+      if(!outlineOnly){ctx.fillStyle=st||b.style.fill;ctx.fill();}
+      ctx.strokeStyle=b.style.edge||'#666';ctx.lineWidth=1.1;ctx.stroke();}
+  }
+}
+function drawText(txt,x,y,size,color,align,rot){
+  const W=canvas._cssW,H=canvas._cssH;const p=toPx(x,y,W,H);
+  ctx.save();ctx.translate(p.x,p.y);if(rot)ctx.rotate(rot);
+  ctx.font='700 '+size+'px system-ui,sans-serif';ctx.textAlign=align||'center';ctx.textBaseline='middle';
+  ctx.fillStyle=color;ctx.fillText(txt,0,0);ctx.restore();
+}
+/* —— 分部件绘制 —— */
+function drawScene(){
+  const W=canvas._cssW,H=canvas._cssH;if(!WV||!W)return;
+  const px=W/sceneW();
+  // 背景墙与桌面
+  const grd=ctx.createLinearGradient(0,0,0,H);grd.addColorStop(0,'#262a31');grd.addColorStop(0.72,'#1d2026');grd.addColorStop(0.721,'#4a4238');grd.addColorStop(1,'#383126');
+  ctx.fillStyle=grd;ctx.fillRect(0,0,W,H);
+  // 墙面挂饰格线
+  ctx.strokeStyle='rgba(255,255,255,0.045)';ctx.lineWidth=1;
+  for(let gx=SCENE.x0;gx<SCENE.x0+sceneW();gx+=5){const a=toPx(gx,SCENE.y1,W,H),b=toPx(gx,0,W,H);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+  const B=n=>WV.byName[n];
+  // 支架与后景柱（层2）
+  for(const nm of['rampSupports','gateTower','bellFrame','rails'])drawBodyShapes(B(nm),null,false);
+  // 桌面与基座
+  drawBodyShapes(B('ground'),null,false);
+  drawBodyShapes(B('platform'),null,false);
+  // 基座刻度与间距标注
+  ctx.strokeStyle='rgba(0,0,0,0.25)';
+  for(let gx=Math.ceil(SCENE.x0/5)*5;gx<SCENE.x0+sceneW();gx+=5){const a=toPx(gx,WV.cfg.platY,W,H),b=toPx(gx,WV.cfg.platY-0.35,W,H);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+  {const x1=WV.cfg.dom1X,x2=x1+WV.cfg.spacing;
+   const a=toPx(x1,WV.cfg.platY-1.15,W,H),b=toPx(x2,WV.cfg.platY-1.15,W,H);
+   ctx.strokeStyle='#ffb454';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+   drawText('中心距 '+(WV.cfg.spacing*10).toFixed(1)+' mm',x1+WV.cfg.spacing/2,WV.cfg.platY-1.72,11,'#ffd08a');}
+  // 坡道
+  drawBodyShapes(B('ramp'),null,false);
+  drawBodyShapes(B('rampTopStop'),null,false);
+  { // 坡面防滑条
+    const ramp=B('ramp'),shape=ramp.shapes[0];
+    const pa=poseOf(ramp);
+    ctx.strokeStyle='rgba(0,0,0,0.3)';ctx.lineWidth=1;
+    for(let t=-7;t<=7;t+=1.4){const lx=t,ly=shape.hh+0.02;const c=Math.cos(pa.a),s=Math.sin(pa.a);
+      const wx=pa.x+lx*c-ly*s,wy=pa.y+lx*s+ly*c;const q=toPx(wx,wy,W,H);
+      ctx.beginPath();ctx.moveTo(q.x-3,q.y+3);ctx.lineTo(q.x+3,q.y-3);ctx.stroke();}
+  }
+  // 释放销槽
+  {const peg=B('releasePeg');if(peg&&!peg.disabled){drawBodyShapes(peg,null,false);}}
+  // 限位柱后柱（层1 第二个同体形状在底层绘制；这里用自定义分层）
+  drawLimitStop(false);
+  // 跷跷板支座、止挡、弹簧墙
+  for(const nm of['seesawPost','seesawStopL','seesawStopR','springWall'])drawBodyShapes(B(nm),null,false);
+  // 弹簧（墙→小车背）
+  drawSpring();
+  // 跷跷板与杯壁（形状分色）
+  drawBodyShapes(B('seesaw'),(b,s)=>s.name==='plank'?'#a07c4c':(s.name==='forkRoller'||s.name==='forkPin'?'#67727f':'#8a6b42'),false);
+  // 闸门导轨滑块
+  drawBodyShapes(B('gate'),(b,s)=>s.name==='tooth'?'#c74b38':'#8d99a8',false);
+  // 小车（先宽体层，后轮/推杆）
+  const cart=B('cart');
+  drawBodyShapes(cart,(b,s)=>s.name==='pusher'?'#e08a2e':(s.name==='wheel'?'#22262c':null),false);
+  drawWheels(cart);
+  // 多米诺（从1到12）
+  for(let i=1;i<=12;i++)drawDomino(B('domino'+i));
+  // 敲铃摆臂与铃
+  drawBodyShapes(B('knocker'),(b,s)=>s.name==='bob'?'#b08a3e':null,false);
+  drawBell();
+  drawSign();
+  // 限位柱前柱（半透明，压在通道前方但物理上与牌分层隔离）
+  drawLimitStop(true);
+  // 干预实体
+  if(B('lockPadTop'))drawBodyShapes(B('lockPadTop'),null,false);
+  if(B('lockPadBot'))drawBodyShapes(B('lockPadBot'),null,false);
+  if(B('cartBarrier'))drawBarrier(B('cartBarrier'));
+  if(B('divider'))drawDivider(B('divider'));
+  // 第一颗球（前景）
+  drawBall();
+  // 释放高度标尺（静态标示，不随球移动）
+  {const bs=WV.cfg.ballStart,seat=WV.cfg.seat;const x=bs.x-1.7;
+   const a=toPx(x,bs.y,W,H),b=toPx(x,seat.y,W,H);
+   ctx.strokeStyle='#ffb454';ctx.setLineDash([4,3]);ctx.lineWidth=1.3;
+   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);
+   ctx.beginPath();ctx.moveTo(a.x-5,a.y);ctx.lineTo(a.x+5,a.y);ctx.moveTo(b.x-5,b.y);ctx.lineTo(b.x+5,b.y);ctx.stroke();
+   drawText('h₀ '+(WV.cfg.h0units*10).toFixed(1)+' mm',x+0.35,seat.y+(bs.y-seat.y)/2,11,'#ffd08a','left');}
+  // 牌号基座标记（辅助计数，不替代牌面编号）
+  for(let i=1;i<=12;i++){drawText(String(i),WV.cfg.dom1X+WV.cfg.spacing*(i-1),WV.cfg.platY-0.55,10,'rgba(255,255,255,0.5)');}
+  // 接触点与轮廓
+  if($('ckContacts').checked&&replayIdx===null)drawContacts();
+  // 干预说明小字
+  if(WV.interventions.divider)drawText('固定透明隔板（独立地面槽）',WV.interventions.divider.x,WV.cfg.platY+10.3,11,'#aee6f5');
+  if(WV.interventions.barrier)drawText('小车挡板',WV.interventions.barrier.x,WV.cfg.platY+6.1,11,'#ffb3b3');
+  if(WV.interventions.lock)drawText('跷跷板锁夹',12.5,6.6,11,'#ffd08a');
+}
+function drawLimitStop(front){
+  const b=WV.byName['limitStop'];if(!b)return;const pose=poseOf(b);
+  const s=shapeWorld(b,pose)[0];if(!s)return;
+  ctx.save();if(front)ctx.globalAlpha=0.34;
+  const pts=polyOf(s);
+  // 前柱在画面下移错位（深度方向投影），后柱上移
+  const dy=front?-0.55:0.55;
+  const pp=pts.map(p=>{const q=toPx(p[0],p[1]+dy,canvas._cssW,canvas._cssH);return[q.x,q.y];});
+  ctx.beginPath();pp.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();
+  ctx.fillStyle='#67727f';ctx.fill();ctx.strokeStyle='#39424d';ctx.lineWidth=1.2;ctx.stroke();
+  ctx.restore();
+  if(!front)drawText('限位柱',pose.x-0.55,pose.y+1.9,10,'#9aa5b3','right');
+}
+function drawSpring(){
+  const cart=WV.byName['cart'];const pose=poseOf(cart);
+  const x1=19.15,x2=pose.x-1.95,y=3.25;
+  const a=toPx(x1,y,canvas._cssW,canvas._cssH),b=toPx(x2,y,canvas._cssW,canvas._cssH);
+  ctx.strokeStyle='#d7dee8';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(a.x,a.y);
+  const n=Math.max(4,Math.round((b.x-a.x)/9));
+  for(let i=1;i<n;i++){const x=a.x+(b.x-a.x)*i/n;ctx.lineTo(x,a.y+(i%2?-7:7));}
+  ctx.lineTo(b.x,b.y);ctx.stroke();
+  drawText('预载弹簧', (x1+x2)/2-1.1, y-1.05,10,'#cfd6df');
+}
+function drawWheels(cart){
+  const pose=poseOf(cart);const W=canvas._cssW,H=canvas._cssH;
+  const disp=pose.x-cart.x0,wa=-disp/0.55; // 滚动转角（视觉由位移导出）
+  ctx.save();
+  for(const s of shapeWorld(cart,pose))if(s.name==='wheel'){
+    const p=toPx(s.cx,s.cy,W,H),r=s.r*p.px;
+    ctx.strokeStyle='#aab4c0';ctx.lineWidth=2;
+    for(let k=0;k<3;k++){const a=wa+k*2.094;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+Math.cos(a)*r*0.8,p.y+Math.sin(a)*r*0.8);ctx.stroke();}
+    ctx.beginPath();ctx.arc(p.x,p.y,r*0.32,0,7);ctx.fillStyle='#8d99a8';ctx.fill();
+  }
+  ctx.restore();
+}
+function drawDomino(b){
+  const pose=poseOf(b);const W=canvas._cssW,H=canvas._cssH;
+  const E={x:2.0,y:-0.5}; // 深度(宽30mm)在2.5D的投影
+  const corners=[];
+  for(const[lx,ly]of[[-0.3,-3],[0.3,-3],[0.3,3],[-0.3,3]]){
+    const c=Math.cos(pose.a),s=Math.sin(pose.a);
+    corners.push({x:pose.x+lx*c-ly*s,y:pose.y+lx*s+ly*c});
+  }
+  const ex=i=>({x:corners[i].x+E.x,y:corners[i].y+E.y});
+  // 侧宽面（牌面，号码所在）
+  drawPoly([[corners[1].x,corners[1].y],[corners[2].x,corners[2].y],[ex(2).x,ex(2).y],[ex(1).x,ex(1).y]],'#f7edd0','#8f7d4d',W,H,1.1);
+  // 顶面与窄前面（物理厚度面）
+  drawPoly([[corners[2].x,corners[2].y],[corners[3].x,corners[3].y],[ex(3).x,ex(3).y],[ex(2).x,ex(2).y]],b.data.counted?'#cfe3b8':'#e6d5a4','#8f7d4d',W,H,1);
+  drawPoly(corners.map(p=>[p.x,p.y]),b.data.counted?'#dcebc6':'#efe3bd','#77663c',W,H,1.2);
+  // 编号：位于侧宽面中央，随牌姿态旋转
+  const cx=(corners[1].x+corners[2].x)/2+E.x/2, cy=(corners[1].y+corners[2].y)/2+E.y/2;
+  const screenRot=-pose.a; // 物理角→屏幕顺时针
+  drawText(String(b.data.index),cx,cy,Math.max(13,W/sceneW()*1.35),b.data.counted?'#2f6b2f':'#5c4a1e','center',screenRot);
+  if(b.data.counted)drawText('✓',cx,cy+2.55,11,'#2f6b2f','center',screenRot);
+}
+function drawBall(){
+  const b=WV.byName['ball'];const pose=poseOf(b);const W=canvas._cssW,H=canvas._cssH;
+  const p=toPx(pose.x,pose.y,W,H),r=C.DIM.ballR*p.px;
+  const grd=ctx.createRadialGradient(p.x-r*0.35,p.y-r*0.35,r*0.1,p.x,p.y,r);
+  grd.addColorStop(0,'#f2f5f8');grd.addColorStop(0.55,'#b9c2cb');grd.addColorStop(1,'#6e7a86');
+  ctx.beginPath();ctx.arc(p.x,p.y,r,0,7);ctx.fillStyle=grd;ctx.fill();ctx.strokeStyle='#55606b';ctx.lineWidth=1.2;ctx.stroke();
+  ctx.strokeStyle='rgba(60,70,80,0.75)';ctx.lineWidth=2;
+  for(let k=0;k<3;k++){const a=-pose.a+k*2.094;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+Math.cos(a)*r*0.82,p.y+Math.sin(a)*r*0.82);ctx.stroke();}
+  ctx.beginPath();ctx.arc(p.x,p.y,r*0.16,0,7);ctx.fillStyle='#77828e';ctx.fill();
+}
+function drawBell(){
+  const b=WV.byName['bell'];const W=canvas._cssW,H=canvas._cssH;
+  const pose=poseOf(b);
+  const p=toPx(pose.x,pose.y,W,H),ppx=W/sceneW(),r=1.35*ppx;
+  const jig=WV.bellJiggle||0;
+  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(-pose.a+jig*0.06*Math.sin(WV.time*40));ctx.translate(0,3.4*ppx);
+  const grd=ctx.createLinearGradient(-r,-r,r,r);grd.addColorStop(0,'#f6d67c');grd.addColorStop(0.6,'#dfae45');grd.addColorStop(1,'#9c741f');
+  ctx.beginPath();ctx.arc(0,-r*0.1,r,Math.PI,0);ctx.lineTo(r*0.92,r*0.45);ctx.lineTo(-r*0.92,r*0.45);ctx.closePath();
+  ctx.fillStyle=grd;ctx.fill();ctx.strokeStyle='#7c5a14';ctx.lineWidth=1.4;ctx.stroke();
+  ctx.fillStyle='#8f6d1d';ctx.fillRect(-r*0.95,r*0.38,r*1.9,r*0.22);
+  ctx.beginPath();ctx.arc(0,r*0.72,r*0.2,0,7);ctx.fillStyle='#6e5410';ctx.fill();
+  ctx.restore();
+  drawText('铃',pose.x,pose.y-3.4-2.0,11,'#ffd08a');
+  if(WV.lastBellPoint&&WV.bellHits.length){
+    const last=WV.bellHits[WV.bellHits.length-1];
+    if(WV.time-last.time<0.6){const q=toPx(last.point.x,last.point.y,W,H);
+      ctx.strokeStyle='#fff3b0';ctx.lineWidth=2;
+      for(let k=0;k<6;k++){const a=k*Math.PI/3+WV.time*3;ctx.beginPath();ctx.moveTo(q.x+Math.cos(a)*9,q.y+Math.sin(a)*9);ctx.lineTo(q.x+Math.cos(a)*17,q.y+Math.sin(a)*17);ctx.stroke();}}
+  }
+}
+function drawSign(){
+  const c=WV.cfg.signCenter,W=canvas._cssW,H=canvas._cssH;
+  const ang=WV.sign.angle;
+  const front=Math.cos(ang)>0;
+  const pw=4.8*pwScale(),ph=2.25*pwScale()*Math.max(0.14,Math.abs(Math.cos(ang)));
+  const p=toPx(c.x,c.y,W,H);
+  const wpx=pw*(W/sceneW()),hpx=ph*(W/sceneW());
+  ctx.save();
+  ctx.fillStyle=front?'#1f7a4d':'#2f4d9e';
+  roundRect(p.x-wpx/2,p.y-hpx/2,wpx,hpx,7);ctx.fill();
+  ctx.strokeStyle=front?'#0e3d26':'#182a5e';ctx.lineWidth=2;ctx.stroke();
+  ctx.strokeStyle='rgba(255,255,255,0.5)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(p.x-wpx/2-6,p.y);ctx.lineTo(p.x+wpx/2+6,p.y);ctx.stroke();
+  ctx.fillStyle='#fff';ctx.font='800 '+Math.max(13,wpx*0.34)+'px system-ui,sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(front?'营业':'下班',p.x,p.y+1);
+  // 摇臂销与连杆（至铃架）
+  const bell=WV.cfg.bellCenter;
+  const crank={x:c.x+pw/2+0.2,y:c.y+Math.sin(ang)*0.35};
+  const q1=toPx(crank.x,crank.y,W,H),q2=toPx(bell.x,bell.y+1.5,W,H);
+  ctx.strokeStyle='#cfd6df';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(q1.x,q1.y);ctx.lineTo(q2.x,q2.y);ctx.stroke();
+  ctx.restore();
+  drawText('指示牌',c.x-1.2,c.y+1.55,10,'#9aa5b3','right');
+}
+function pwScale(){return 1;}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function drawBarrier(b){
+  drawBodyShapes(b,(bb,s)=>'#d94f3d',false);
+  const pose=poseOf(b),W=canvas._cssW,H=canvas._cssH;
+  for(let i=0;i<4;i++){const y=pose.y-1.9+i*1.25;const a=toPx(pose.x-0.3,y,W,H),c2=toPx(pose.x+0.3,y+0.55,W,H);
+    ctx.strokeStyle='rgba(255,255,255,0.85)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(c2.x,c2.y);ctx.stroke();}
+}
+function drawDivider(b){
+  const pose=poseOf(b);const W=canvas._cssW,H=canvas._cssH;
+  const s=shapeWorld(b,pose)[0];const pts=polyOf(s);
+  ctx.save();ctx.globalAlpha=0.42;
+  drawPoly(pts,'#7fd4e8','#bdeef9',W,H,1.6);
+  ctx.globalAlpha=0.5;ctx.strokeStyle='#bdeef9';ctx.lineWidth=1;
+  for(let i=-6;i<10;i++){const y=pose.y+i*0.85;const a=toPx(pose.x-0.18,y,W,H),c2=toPx(pose.x+0.18,y+0.5,W,H);
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(c2.x,c2.y);ctx.stroke();}
+  ctx.restore();
+  // 独立地面支脚（画面前方斜腿至桌面）
+  const a=toPx(pose.x,WV.cfg.platY+4.6,W,H),c2=toPx(pose.x+1.7,0.15,W,H);
+  ctx.strokeStyle='#7fd4e8';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(c2.x,c2.y);ctx.stroke();
+  const f=toPx(pose.x+1.7,0.15,W,H);ctx.strokeStyle='#2b7d94';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(f.x-10,f.y);ctx.lineTo(f.x+10,f.y);ctx.stroke();
+}
+function drawContacts(){
+  const W=canvas._cssW,H=canvas._cssH;
+  const seen=new Set();
+  for(const c of WV.lastContacts){
+    const key=c.a.name+'|'+c.b.name;seen.add(c.a.name);seen.add(c.b.name);
+    const p=toPx(c.px,c.py,W,H);
+    ctx.fillStyle='#ff5252';ctx.beginPath();ctx.arc(p.x,p.y,3,0,7);ctx.fill();
+    ctx.strokeStyle='rgba(255,200,80,0.9)';ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+c.nx*13,p.y-c.ny*13);ctx.stroke();
+  }
+  ctx.strokeStyle='rgba(255,160,60,0.35)';ctx.lineWidth=1;
+  for(const nm of seen){const b=WV.byName[nm];if(!b)continue;
+    for(const s of shapeWorld(b,poseOf(b))){
+      if(s.t==='r')drawPoly(polyOf(s),null,'rgba(255,160,60,0.4)',W,H,1);
+      else{const p=toPx(s.cx,s.cy,W,H);ctx.beginPath();ctx.arc(p.x,p.y,s.r*p.px,0,7);ctx.strokeStyle='rgba(255,160,60,0.4)';ctx.stroke();}
+    }}
+}
+/* —— 音频（仅由核心真实撞铃事件触发） —— */
+let actx=null;
+function ensureAudio(){if(!actx){try{actx=new(window.AudioContext||window.webkitAudioContext)();}catch(e){actx=null;}}}
+function playBell(hit){
+  if(!$('ckSound').checked)return;
+  if(!actx)return;
+  const t0=actx.currentTime;
+  const gains=[0.20,0.13,0.09,0.05],freqs=[1568,2093,2637,3520];
+  const master=actx.createGain();master.gain.value=0.7;master.connect(actx.destination);
+  freqs.forEach((f,i)=>{
+    const o=actx.createOscillator(),gn=actx.createGain();
+    o.type='sine';o.frequency.value=f;
+    const peak=gains[i]*clamp(0.4+hit.impulse*0.25,0.4,1.2);
+    gn.gain.setValueAtTime(peak,t0);gn.gain.exponentialRampToValueAtTime(0.0001,t0+1.4-i*0.18);
+    o.connect(gn);gn.connect(master);o.start(t0);o.stop(t0+1.5);
+  });
+  soundLog.push({hitStep:hit.step,hitSimTime:hit.time,audioCtxTime:+t0.toFixed(4),impulse:hit.impulse,note:'音频钟与模拟时钟基准不同，不直接相减作同步结论'});
+}
+/* —— HUD 重算显示 —— */
+let lastHudSig='';
+function updateHUD(force){
+  if(!WV)return;
+  const ca=C.analyzeCausal(WV);
+  const iv=C.analyzeInterventions(WV);
+  // 实际倒下（姿态核心计数）与核验数并列显示
+  $('rFallen').textContent=ca.fallenCount+'/12';
+  $('rFallen').className='v '+(ca.fallenCount===12?'good':(ca.fallenCount>0?'warn':''));
+  $('rFallenList').textContent=ca.fallenList.length?('已达 60°/0.20s 计数：'+ca.fallenList.join('、')+' 号'):'尚无牌达到计数条件';
+  $('rVerified').textContent=ca.verifiedCount+'/12';
+  $('rVerified').className='v '+(ca.verifiedCount===ca.fallenCount&&ca.fallenCount>0?'good':(ca.verifiedCount<ca.fallenCount?'warn':''));
+  $('rVerifiedSub').textContent=ca.verifiedCount===ca.fallenCount?'与实际倒下数一致（逐环证据成立）':'与实际倒下数不同：下游 '+ca.fallenList.filter(i=>!ca.verifiedList.includes(i)).join('、')+' 号牌姿态已倒但证据链断裂，不计入核验';
+  $('rBreak').textContent=ca.lastVerified?('最后有据：'+ca.lastVerified):(WV.released?'无有据传递':'尚未释放');
+  $('rBreak').style.fontSize='15px';
+  $('rBreakSub').textContent=ca.firstMissingText;
+  const bh=WV.bellHits;
+  if(bh.length){const h=bh[bh.length-1];
+    $('rBell').textContent='已撞铃 ×'+bh.length+'（真实接触）';
+    $('rBell').className='v good';
+    $('rBellSub').textContent='末次 step '+h.step+' · 模拟 t='+h.time.toFixed(3)+'s · 冲量 '+h.impulse+' · 接触点('+h.point.x+','+h.point.y+') · 本段计 1 次';
+  }else{$('rBell').textContent='未撞铃';$('rBell').className='v';$('rBellSub').textContent='敲铃摆臂未与铃发生合格接触（指示牌保持_营业）';}
+  $('rTime').textContent='t='+WV.time.toFixed(3)+' s · step '+WV.stepN;
+  $('rTimeSub').textContent=paused?'已暂停（物理冻结）':(slowmo?'慢放 0.25×（步数节流）':'实时步进')+(WV.released?' · 释放于 t='+(WV.releaseTime||0).toFixed(2)+'s':' · 尚未释放');
+  $('rH').textContent=(WV.cfg.h0units*10).toFixed(1)+' mm（标称 '+(WV.cfg.h0nom*10).toFixed(1)+' mm ×'+WV.cfg.hFactor+'）';
+  $('rG').textContent='g = '+(WV.gravity/100).toFixed(2)+' m/s²（'+(WV.gravity===C.G0/2?'减半':'标称')+'）';
+  $('rGSub').textContent='中心距 '+(WV.cfg.spacing*10).toFixed(1)+' mm（标称 42.0 mm）· 牌 60×6×30 mm';
+  // 因果链芯片
+  const chainEl=$('chain');let ch='';
+  ca.links.forEach((L,i)=>{
+    const cls=L.verified?'yes':(WV.released?'no':'unk');
+    ch+='<span class="chip '+cls+'" title="'+(L.ep?('step '+L.ep.startStep+' · t='+L.ep.startTime+'s · 最大单步冲量 '+L.ep.maxJn+' · 穿透 '+L.ep.maxPen):'无合格接触事件')+'">'+L.label+(L.verified?' ✓':' ?')+'</span>';
+    if(i<ca.links.length-1)ch+='<span class="arrow">→</span>';
+  });
+  if(chainEl._sig!==ch){chainEl.innerHTML=ch;chainEl._sig=ch;}
+  // 干预与阻断
+  const iLines=[];
+  const il=WV.interventions.lock,ib=WV.interventions.barrier,idv=WV.interventions.divider;
+  iLines.push('1 跷跷板锁：'+(il?'已插入 step '+il.step:'未插入（须在球抵达前）'));
+  iLines.push('2 小车挡板：'+(ib?'已插入 x='+ib.x.toFixed(1):'未插入（须在小车抵达前）'));
+  iLines.push('3 透明隔板：'+(idv?('已插入 k='+idv.k+'，x='+idv.x):'未插入（k 支持 4–8，标准演示 6|7）'));
+  iLines.push('球抵达跷跷板 t='+(WV.metrics.ballSeesawTime!==null?WV.metrics.ballSeesawTime.toFixed(3)+' s':'—'));
+  iLines.push('闸门锁舌净空 t='+(WV.metrics.gateClearTime!==null?WV.metrics.gateClearTime.toFixed(3)+' s':'—')+' · 最大抬升 '+WV.metrics.gateMaxLift.toFixed(2)+' 单位');
+  iLines.push('小车最大位移 '+WV.metrics.cartMaxDisp.toFixed(2)+' 单位 · 首次移动 t='+(WV.metrics.cartMoveTime!==null?WV.metrics.cartMoveTime.toFixed(3)+' s':'—'));
+  const iSig=iLines.join('\n');
+  if($('intervStatus')._sig!==iSig){$('intervStatus').textContent=iSig;$('intervStatus')._sig=iSig;}
+  const bLines=[];
+  const fmt=(nm,o)=>nm+'：'+o.verdict;
+  bLines.push(fmt('① 锁跷跷板',iv.lock));
+  bLines.push(fmt('② 小车挡板',iv.barrier));
+  bLines.push(fmt('③ 隔板',iv.divider));
+  const bSig=bLines.join('\n\n');
+  if($('blockStatus')._sig!==bSig){$('blockStatus').innerHTML=bLines.map(l=>{const p=l.split('：');const v=p.slice(1).join('：');const cls=v.startsWith('阻断成立')?'ok':(v.startsWith('阻断失败')?'bad':(v.startsWith('观察中')?'warn2':''));return '<b>'+p[0]+'</b>：<span class="'+cls+'">'+escapeHtml(v)+'</span>';}).join('<br>');$('blockStatus')._sig=bSig;}
+  // 诊断量
+  const eps=C.epList(WV).slice().sort((a,b)=>b.maxJnStep-a.maxJnStep).slice(0,6);
+  let maxPenAll=0;for(const e of C.epList(WV))maxPenAll=Math.max(maxPenAll,e.maxPen);
+  const domMinImp=[];for(let i=1;i<12;i++){const e=C.findEpisode(WV,'domino'+i,'domino'+(i+1),0,0);if(e)domMinImp.push(i+'→'+(i+1)+':'+e.maxJnStep.toFixed(2));}
+  const diag=[
+    '最大穿透（全接触段） '+maxPenAll.toFixed(3)+' 单位 ('+(maxPenAll*10).toFixed(1)+' mm) · 明显穿透段 '+WV.violations.length+' · 容差段 '+WV.warnings.length,
+    '球首次触跷跷板 t='+(WV.metrics.ballSeesawTime!==null?WV.metrics.ballSeesawTime.toFixed(3):'—')+'s · 闸门净空 t='+(WV.metrics.gateClearTime!==null?WV.metrics.gateClearTime.toFixed(3):'—')+'s · 小车首移 t='+(WV.metrics.cartMoveTime!==null?WV.metrics.cartMoveTime.toFixed(3):'—')+'s',
+    '牌-牌最大单步冲量：'+(domMinImp.join('  ')||'—'),
+    '当前最大速度 '+C.maxSpeeds(WV).mv.toFixed(1)+' 单位/s · 指示牌角 '+(normDeg(WV.sign.angle))+'° · 面='+(Math.cos(WV.sign.angle)>0?'营业':'下班'),
+    '重力实测值 g='+(WV.gravity/100).toFixed(3)+' m/s²'+(WV.gravity===C.G0/2?'（减半操作已生效记录于事件轨迹）':'')
+  ].join('\n');
+  if($('diagStatus')._sig!==diag){$('diagStatus').textContent=diag;$('diagStatus')._sig=diag;}
+  // 异常
+  let aSig='';
+  if(WV.violations.length){const v=WV.violations[0];aSig='首次明显异常：step '+v.startStep+' · '+v.pair.join('—')+' · 最大穿透 '+(v.maxPen*10).toFixed(1)+' mm 于 ('+(v.point?v.point.x:'')+','+(v.point?v.point.y:'')+')。同一对象对同一段异常只计 1 次。容差重叠段 '+WV.warnings.length+' 次另行计数，不与明显穿透混算。';$('bFirstViol').disabled=!WV.snapshots.length;}
+  else aSig='无明显穿透（>2.2 mm）事件。容差内重叠段 '+WV.warnings.length+' 次（1.0–2.2 mm，属冲量求解接触容差，单独报告）。未核验下游动作见断点读数。';
+  if($('anomStatus')._sig!==aSig){$('anomStatus').textContent=aSig;$('anomStatus')._sig=aSig;}
+  const cLines=C.epList(WV).slice(-10).map(e=>e.pair.join('—')+' · step '+e.startStep+'..'+e.lastStep+' · ΣJ '+e.totalJn.toFixed(2)+' · maxJ/step '+e.maxJnStep.toFixed(2)+' · 穿透 '+(e.maxPen*10).toFixed(1)+'mm · 点('+e.maxPoint.x.toFixed(1)+','+e.maxPoint.y.toFixed(1)+')');
+  const cSig=cLines.join('\n');
+  if($('contactStatus')._sig!==cSig){$('contactStatus').textContent=cSig||'—（尚无关闭的接触段；进行中接触见画面红点）';$('contactStatus')._sig=cSig;}
+  // 结果摘要
+  const manualBell=ca.bellVerified&&ca.verifiedCount===12;
+  const gridPass=gridResults?gridResults.filter(r=>r.pass).length:null;
+  const nominalGrid=(gridResults||[]).find(r=>r.hFactor===1&&r.spacingFactor===1);
+  let outText,outSub;
+  if(nominalGrid){outText='标称有效敲铃：'+(nominalGrid.pass?'是':'否')+'（9格标称格）';}
+  else if(manualBell){outText='标称有效敲铃：是（本机一次完整链）';}
+  else if(WV.released&&ca.links[0].verified){outText='当前手动世界有效敲铃：否（链断于 '+ca.firstMissing+'）';}
+  else outText='标称有效敲铃：尚未验证';
+  if(gridPass!==null){outText+=' · 9格 '+gridPass+'/9';outSub='9 格有效通关 '+gridPass+'/9（同一成品，非独立样本）'+(nominalGrid?' · 标称格：倒牌 '+nominalGrid.fallen+'/12，核验 '+nominalGrid.verified+'/12，敲铃 '+(nominalGrid.bellHit?'是':'否'):'');}
+  else outSub='尚未运行 9 格考核；阻断前置/违规见中栏。当前链断点：'+(ca.firstMissing||'无');
+  $('rOutcome').textContent=outText;$('rOutcomeSub').textContent=outSub;
+  // 按钮状态
+  $('bRelease').disabled=WV.released||replayIdx!==null;
+  $('bPause').textContent=paused?'继续物理':'暂停物理';
+  // 回放滑杆
+  if(WV.snapshots.length&&replayIdx===null){const sc=$('scrub');sc.disabled=false;sc.max=WV.snapshots.length-1;if(document.activeElement!==sc)sc.value=WV.snapshots.length-1;}
+}
+function normDeg(a){let d=a*180/Math.PI;while(d>180)d-=360;while(d<-180)d+=360;return d.toFixed(0);}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+/* —— 跑马灯主循环 —— */
+function advanceSteps(){
+  let steps=Math.floor(acc/DTu);acc-=steps*DTu;
+  if(steps>360){steps=360;acc=0;} // 丢弃积压：恢复不补放
+  for(let i=0;i<steps;i++)WV.step(DTu);
+  if(steps>0){
+    while(soundSeen<WV.bellHits.length){playBell(WV.bellHits[soundSeen]);soundSeen++;}
+    updateHUD();
+  }
+}
+// 后台标签兜底：document.hidden 时 rAF 停摆，改用定时器按墙钟步进（仍只推进模拟步数，可暂停）
+let lastIntTs=null;
+setInterval(()=>{
+  const now=performance.now();
+  if(lastIntTs===null){lastIntTs=now;return;}
+  const el=Math.min(0.25,(now-lastIntTs)/1000);lastIntTs=now;
+  if(!document.hidden||paused||replayIdx!==null||!WV)return;
+  acc+=el*(slowmo?0.25:1);advanceSteps();drawScene();
+},50);
+function frame(ts){
+  requestAnimationFrame(frame);
+  if(!WV)return;
+  if(lastTs===null)lastTs=ts;
+  let dtw=Math.min(0.05,(ts-lastTs)/1000);lastTs=ts;
+  if(!paused&&replayIdx===null){
+    acc+=dtw*(slowmo?0.25:1);
+    advanceSteps();
+  }
+  drawScene();
+  if(replayIdx!==null)$('replayStatus').textContent='回放快照 #'+replayIdx+' / '+(WV.snapshots.length-1)+'（step '+(WV.snapshots[replayIdx]?WV.snapshots[replayIdx].step:'—')+', t='+(WV.snapshots[replayIdx]?WV.snapshots[replayIdx].time:'—')+'s）· 物理实时已暂停，画面为快照pose';
+}
+function fitCanvasCss(){
+  const w=canvas.clientWidth||canvas.getBoundingClientRect().width||1200;
+  canvas._cssW=w;canvas._cssH=w*(SCENE.y1-SCENE.y0)/sceneW();
+}
+const _origResize=resize;
+resize=function(){_origResize();fitCanvasCss();};
+/* —— 控件接线 —— */
+$('bRelease').onclick=()=>{ensureAudio();if(actx&&actx.state==='suspended')actx.resume();if(WV.releaseBall()){updateHUD(true);}};
+$('bPause').onclick=()=>{paused=!paused;acc=0;lastTs=null;updateHUD(true);};
+$('bSlow').onclick=e=>{slowmo=!slowmo;e.currentTarget.classList.toggle('on',slowmo);e.currentTarget.setAttribute('aria-pressed',slowmo);acc=0;updateHUD(true);};
+$('bReset').onclick=()=>{paused=false;newWorld();};
+$('selH').onchange=e=>{manualCfg.hFactor=parseFloat(e.target.value);paused=false;newWorld();};
+$('selS').onchange=e=>{manualCfg.spacingFactor=parseFloat(e.target.value);paused=false;newWorld();};
+$('bGrav').onclick=e=>{
+  manualCfg.gravityHalf=!manualCfg.gravityHalf;
+  const on=manualCfg.gravityHalf;
+  e.currentTarget.classList.toggle('on',on);e.currentTarget.setAttribute('aria-pressed',on);
+  e.currentTarget.textContent='重力减半（当前'+(on?'开：g=4.905 m/s²':'关')+')';
+  if(WV){WV.gravity=on?C.G0/2:C.G0;WV.log('gravity-change',{g:on?C.G0/2:C.G0,note:'用户操作，实时生效并记录；球抵达跷跷板时间与轨迹见导出 ballPath'});updateHUD(true);}
+};
+$('bLock').onclick=()=>{const c=C.canInsertLock(WV);if(!c.ok){alert('不能插入跷跷板锁：'+c.reason);flushStatus('锁跷跷板被拒绝：'+c.reason);return;}C.insertLock(WV);updateHUD(true);};
+$('bBarrier').onclick=()=>{const c=C.canInsertBarrier(WV);if(!c.ok){alert('不能插入挡板：'+c.reason);flushStatus('小车挡板被拒绝：'+c.reason);return;}C.insertBarrier(WV);updateHUD(true);};
+$('bDivider').onclick=()=>{
+  const k=parseInt($('selK').value,10);const c=C.canInsertDivider(WV,k);
+  if(!c.ok){alert('不能插入隔板：'+c.reason);flushStatus('隔板被拒绝：'+c.reason);return;}
+  C.insertDivider(WV,k);updateHUD(true);
+};
+function flushStatus(t){const el=$('blockStatus');el.innerHTML='<span class="warn2">'+escapeHtml(t)+'</span><br>'+el.innerHTML;}
+$('bFirstViol').onclick=()=>{
+  if(!WV.violations.length||!WV.snapshots.length)return;
+  const v=WV.violations[0];const idx=Math.max(0,(v.snapshotIndex||1)-1);
+  replayIdx=idx;$('scrub').value=idx;$('bLive').disabled=false;paused=true;updateHUD(true);
+};
+$('bLive').onclick=()=>{replayIdx=null;$('bLive').disabled=true;paused=false;lastTs=null;acc=0;updateHUD(true);};
+$('scrub').oninput=e=>{replayIdx=parseInt(e.target.value,10);$('bLive').disabled=false;};
+$('ckSound').onchange=e=>{if(e.target.checked)ensureAudio();};
+/* —— 9格 / 基线 —— */
+function cellEl(h,s){return document.querySelector('td[data-cell="'+h+','+s+'"]');}
+function showResult(h,s,r){
+  const td=cellEl(String(h),String(s));if(!td)return;
+  td.className=r.pass?'pass':(r.bellHit?'fail':'fail');
+  if(h===1&&s===1)td.classList.add('nom');
+  td.innerHTML='倒 '+r.fallen+'/12 · 核 '+r.verified+'/12<br>铃 '+(r.bellHit?'是':'否')+' · '+r.endReason+'<br><small>'+(r.completionTime?('完成 '+r.completionTime+'s'):'停于 '+r.endTime+'s')+' · 异常 '+r.violations+'/'+r.warnings+'</small>';
+}
+async function runGrid(){
+  $('bGrid').disabled=true;$('bBase3').disabled=true;
+  gridResults=[];
+  const hs=[0.95,1,1.05],ss=[0.95,1,1.05];
+  for(const h of hs)for(const s of ss){
+    const td=cellEl(String(h),String(s));td.textContent='运行中…';td.className='';
+    await new Promise(r=>setTimeout(r,10));
+    const r=C.runHeadlessConfig({hFactor:h,spacingFactor:s,gravity:C.G0,record:false});
+    gridResults.push(r);showResult(h,s,r);
+    const passN=gridResults.filter(x=>x.pass).length;
+    $('gridStatus').textContent='已完成 '+gridResults.length+'/9 格；当前有效通关 '+passN+'（同一成品工作范围，非成功概率）。';
+  }
+  const passN=gridResults.filter(x=>x.pass).length;
+  const nom=gridResults.find(r=>r.hFactor===1&&r.spacingFactor===1);
+  $('gridStatus').textContent='9 格完成：有效通关 '+passN+'/9。标称格：倒牌 '+(nom?nom.fallen+'/12':'—')+'，核验 '+(nom?nom.verified+'/12':'—')+'，真实敲铃 '+(nom?(nom.bellHit?'是':'否'):'—')+'，完成时间 '+(nom&&nom.completionTime?nom.completionTime+'s':'—')+'，结束原因 '+(nom?nom.endReason:'—')+'，异常 '+(nom?nom.violations+'/'+nom.warnings:'—')+'。其余格停住位置见单元格与导出。';
+  $('bGrid').disabled=false;$('bBase3').disabled=false;updateHUD(true);
+}
+$('bGrid').onclick=runGrid;
+$('bBase3').onclick=async()=>{
+  $('bBase3').disabled=true;$('bGrid').disabled=true;baseResults=[];
+  for(let i=1;i<=3;i++){
+    await new Promise(r=>setTimeout(r,10));
+    const r=C.runHeadlessConfig({hFactor:1,spacingFactor:1,gravity:C.G0,record:false});
+    baseResults.push(r);
+  }
+  $('gridStatus').textContent='标称基线连续重置 ×3（仅查复位一致性，非独立样本）：'+baseResults.map((r,i)=>'#'+(i+1)+' 倒'+r.fallen+' 核'+r.verified+' 铃'+(r.bellHit?'是':'否')+' '+r.endReason+' '+r.endTime+'s').join('；');
+  $('bBase3').disabled=false;$('bGrid').disabled=false;updateHUD(true);
+};
+/* —— 导出 —— */
+$('bExport').onclick=()=>{
+  const ca=C.analyzeCausal(WV),iv=C.analyzeInterventions(WV);
+  // 快照重算倒牌数（独立于实时计数器，作交叉核对）
+  const recount={};let recCount=0;
+  WV.snapshots.forEach((sn,idx)=>{
+    for(const pb of sn.bodies){if(!pb.n.startsWith('domino'))continue;
+      const rec=recount[pb.n]||(recount[pb.n]={hold:0,counted:false});
+      let ang=pb.a*180/Math.PI;while(ang>180)ang-=360;while(ang<-180)ang+=360;
+      if(!rec.counted){if(Math.abs(ang)>60){rec.hold+=1/60;if(rec.hold>=0.20){rec.counted=true;recCount++;}}else rec.hold=0;}
+    }
+  });
+  const data={
+    meta:{title:'桌面连锁机械装置',generatedWallClock:new Date().toISOString(),disclaimer:'作品自报测量，待独立复核。HUD计数已由姿态/接触轨迹重算获得；公共裁判未提供时不得视为独立验收。',
+      timeBases:{simulation:'物理步×(1/720)s',wallClock:'导出墙钟',audioClock:'AudioContext.currentTime（与模拟时间不同基准）'}},
+    dimensions:{unit:'1 unit = 10 mm',domino:{heightMm:60,thicknessMm:6,widthMm:30},spacingNominalMm:42,h0NominalMm:55,ballRadiusMm:10.5},
+    parameters:{gravityNominal_mps2:9.81,gravityCurrent_mps2:WV.gravity/100,dt:1/720,
+      materials:{ball:{friction:0.32,restitution:0.42},domino:{friction:0.88,restitution:0.06},platformFriction:0.92,cart:{friction:0.06,wheelMu:0.012},gateFriction:0.22,seesawFriction:0.45},
+      energySources:['球初始重力势能（高度 h0，现配置 '+(WV.cfg.h0units*10).toFixed(1)+' mm）','小车预载弹簧初始压缩势能（自然长5.0单位，k=68，行程脱离后不再做功）'],
+      approximations:['二维刚体冲量求解+位置修正','小车轮轨以法向支承+滚动阻力近似，轮转角由位移导出','深度分层限位（宽体层1/推杆层0）','铃—指示牌连杆角冲量按真实撞铃冲量比例，经过中心势垒翻转','合成铃音，程序请求延迟≠扬声器延迟']},
+    currentConfig:{hFactor:WV.cfg.hFactor,spacingFactor:WV.cfg.spacingFactor,spacingMm:+(WV.cfg.spacing*10).toFixed(1),h0Mm:+(WV.cfg.h0units*10).toFixed(1),gravity:WV.gravity},
+    causal:ca,interventions:iv,
+    fallenRecountFromSnapshots:{count:recCount,perDomino:recount,note:'60Hz采样重算，与实时逐步计数交叉核对'},
+    metrics:{ballSeesawTime:WV.metrics.ballSeesawTime,gateClearTime:WV.metrics.gateClearTime,cartMoveTime:WV.metrics.cartMoveTime,gateMaxLift:+WV.metrics.gateMaxLift.toFixed(3),cartMaxDisp:+WV.metrics.cartMaxDisp.toFixed(3),ballPath:WV.metrics.ballPath},
+    bellHits:WV.bellHits,soundRequests:soundLog,
+    events:WV.events,
+    episodes:epListAll(WV).map(e=>({pair:e.pair,startStep:e.startStep,endStep:e.lastStep,startTime:+e.startTime.toFixed(4),durationSteps:e.steps,totalJn:+e.totalJn.toFixed(4),maxJnPerStep:+e.maxJnStep.toFixed(4),maxPen:+e.maxPen.toFixed(4),firstPoint:e.firstPoint,maxPenPoint:e.maxPoint})),
+    violations:WV.violations,warnings:WV.warnings,
+    gridResults:gridResults,baseline3:baseResults,
+    snapshots:WV.snapshots
+  };
+  const blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='chain-device-trajectory.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+};
+function epListAll(w){const o=w.episodes.slice();for(const e of w.activeEp.values())o.push(e);return o;}
+/* —— 启动 —— */
+newWorld();
+fitCanvasCss();
+requestAnimationFrame(ts=>{lastTs=ts;requestAnimationFrame(frame);});
+window.addEventListener('resize',()=>fitCanvasCss());
+</script>
+</body>
+</html>

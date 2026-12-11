@@ -1,0 +1,1975 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>六足机械快递员 — 三维送咖啡复核场景</title>
+<style>
+  :root{
+    --bg:#0d1218; --panel:rgba(17,24,33,.92); --panel2:rgba(23,32,43,.94);
+    --line:#2c3a49; --txt:#dbe6f0; --dim:#8fa3b5; --dim2:#64798c;
+    --accent:#38bdf8; --orange:#fb923c; --teal:#2dd4bf; --green:#4ade80; --red:#f87171; --amber:#fbbf24;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden}
+  #scene{position:fixed;inset:0}
+  #scene canvas{display:block}
+  header{position:fixed;left:0;right:0;top:0;height:54px;display:flex;align-items:center;gap:14px;padding:0 16px;background:linear-gradient(180deg,rgba(10,15,21,.96),rgba(10,15,21,.82));border-bottom:1px solid var(--line);z-index:30}
+  header h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.02em;white-space:nowrap}
+  header .sub{color:var(--dim);font-size:12px;white-space:nowrap}
+  .badge{margin-left:auto;font-size:12px;color:#fde68a;border:1px solid #92600a;background:rgba(120,74,5,.25);padding:4px 10px;border-radius:999px;white-space:nowrap}
+  .badge b{color:#fff}
+  .panel{position:fixed;top:64px;background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(10px);z-index:20;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+  #leftPanel{left:12px;width:302px;bottom:198px;overflow-y:auto;padding:12px 14px}
+  #rightPanel{right:12px;width:356px;bottom:198px;overflow-y:auto;padding:12px 14px}
+  #leftPanel::-webkit-scrollbar,#rightPanel::-webkit-scrollbar{width:8px}
+  #leftPanel::-webkit-scrollbar-thumb,#rightPanel::-webkit-scrollbar-thumb{background:#33465a;border-radius:4px}
+  h2{font-size:12px;margin:14px 0 8px;color:var(--accent);letter-spacing:.09em;text-transform:uppercase}
+  h2:first-child{margin-top:0}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+  button{font:inherit;color:var(--txt);background:#213041;border:1px solid #35495f;border-radius:8px;padding:6px 10px;cursor:pointer}
+  button:hover{background:#2a3d53}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:#0369a1;border-color:#0284c7;color:#fff;font-weight:600}
+  button.primary:hover{background:#0284c7}
+  button.warn{background:#7c2d12;border-color:#9a3412}
+  .seg{display:flex;gap:0;border:1px solid #35495f;border-radius:8px;overflow:hidden}
+  .seg button{border:0;border-radius:0;background:#1a2635;padding:6px 0;flex:1;font-family:var(--mono);font-size:12px}
+  .seg button.active{background:#0369a1;color:#fff}
+  .seg button + button{border-left:1px solid #35495f}
+  label.lbl{display:block;color:var(--dim);font-size:12px;margin:8px 0 4px}
+  .hint{color:var(--dim2);font-size:11.5px;margin:6px 0}
+  .note{font-size:12px;color:var(--dim)}
+  .note b{color:var(--amber)}
+  input[type=number]{width:76px;background:#0e1620;color:var(--txt);border:1px solid #35495f;border-radius:6px;padding:5px 7px;font-family:var(--mono)}
+  input[type=range]{width:100%}
+  input[type=checkbox]{vertical-align:-2px}
+  .chk{display:block;margin:5px 0;color:var(--txt);font-size:12.5px}
+  progress{width:100%;height:10px;accent-color:var(--accent)}
+  .kv{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:12.5px;margin:6px 0}
+  .kv .k{color:var(--dim)}
+  .kv .v{font-family:var(--mono);text-align:right}
+  .big{font-family:var(--mono);font-size:22px;color:#fff}
+  .big small{font-size:12px;color:var(--dim)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin:8px 0}
+  .card .cap{color:var(--dim);font-size:11.5px}
+  table{width:100%;border-collapse:collapse;font-size:11.5px;font-family:var(--mono)}
+  th{color:var(--dim2);font-weight:500;text-align:right;padding:3px 4px;border-bottom:1px solid var(--line)}
+  th:first-child{text-align:left}
+  td{text-align:right;padding:3px 4px;border-bottom:1px solid rgba(44,58,73,.5)}
+  td:first-child{text-align:left}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+  ul.gates{list-style:none;margin:6px 0;padding:0}
+  ul.gates li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid rgba(44,58,73,.5);font-size:12.5px}
+  ul.gates .gv{font-family:var(--mono);white-space:nowrap}
+  .pass{color:var(--green)} .fail{color:var(--red)} .pend{color:var(--amber)} .run{color:var(--accent)}
+  #resultBanner{border-radius:10px;padding:9px 11px;margin:8px 0;font-size:12.5px;border:1px solid var(--line);background:#14202e;color:var(--dim)}
+  #resultBanner.ok{border-color:#166534;color:#bbf7d0;background:rgba(20,60,35,.35)}
+  #resultBanner.bad{border-color:#7f1d1d;color:#fecaca;background:rgba(70,20,20,.35)}
+  #eventList{margin:4px 0;padding-left:16px;color:var(--dim);font-size:11.5px}
+  #eventList li{margin:2px 0}
+  details{margin:10px 0;border-top:1px solid var(--line);padding-top:8px}
+  details summary{cursor:pointer;color:var(--accent);font-size:12.5px}
+  details p,details li{color:var(--dim);font-size:12px}
+  details code{font-family:var(--mono);color:#a5d8ff}
+  #bottomPanel{position:fixed;left:326px;right:380px;bottom:10px;max-height:186px;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;z-index:20;backdrop-filter:blur(10px)}
+  #bottomPanel .bhead{display:flex;align-items:center;gap:12px;margin-bottom:8px;flex-wrap:wrap}
+  #bottomPanel h2{margin:0}
+  #grid9{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .cell{border:1px solid var(--line);border-radius:9px;padding:5px 8px;background:#131e2a;font-size:11.5px;cursor:pointer;min-height:48px}
+  .cell:hover{border-color:#47617c}
+  .cell.sel{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+  .cell .ch{font-weight:650;font-size:12px;display:flex;justify-content:space-between}
+  .cell .cd{font-family:var(--mono);color:var(--dim);font-size:11px;margin-top:2px;line-height:1.45}
+  .cell .cd b{color:var(--txt);font-weight:500}
+  .st-done{color:var(--green)} .st-fail{color:var(--red)} .st-timeout{color:var(--amber)} .st-run{color:var(--accent)} .st-none{color:var(--dim2)}
+  #labels{position:fixed;inset:0;pointer-events:none;z-index:10;overflow:hidden}
+  .lbl3d{position:absolute;transform:translate(-50%,-140%);font-size:11px;font-family:var(--mono);color:#e2e8f0;background:rgba(10,16,23,.72);border:1px solid rgba(56,189,248,.35);border-radius:6px;padding:1px 6px;white-space:nowrap}
+  .lbl3d.target{border-color:rgba(248,113,113,.7);color:#fecaca}
+  body.hideL #leftPanel{display:none} body.hideR #rightPanel{display:none}
+  body.hideL #bottomPanel{left:12px} body.hideR #bottomPanel{right:12px}
+  @media (max-width:1180px){ #leftPanel{width:262px} #rightPanel{width:304px} #bottomPanel{left:286px;right:328px} body:not(.hideL) #bottomPanel{left:286px} body:not(.hideR) #bottomPanel{right:328px} header .sub{display:none} }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="labels"></div>
+
+<header>
+  <h1>六足机械快递员 · 三维送咖啡</h1>
+  <span class="sub">坡道 3h → 平台 → 三级下台阶 → 90°转弯 → 桌面靶心放杯 · 路线水平投影 4.3854 m</span>
+  <button id="btnToggleL" title="显示/隐藏左栏">左栏</button>
+  <button id="btnToggleR" title="显示/隐藏右栏">右栏</button>
+  <span class="badge"><b>作品自报测量，待独立复核</b>（无公共测量层）</span>
+</header>
+
+<aside class="panel" id="leftPanel">
+  <h2>试跑控制</h2>
+  <div class="row">
+    <button id="btnPlay" class="primary">开始 / 继续</button>
+    <button id="btnPause">暂停</button>
+    <button id="btnReset">重置</button>
+  </div>
+  <div class="row">
+    <button id="btnStep">步进 1 步 (1/120 s)</button>
+    <button id="btnStep05">步进 +0.5 s</button>
+  </div>
+  <label class="lbl">播放倍率（5× 仅加速验证：物理步长不变，只增加每帧步数）</label>
+  <div class="seg" id="segRate">
+    <button data-rate="0.25">0.25× 慢放</button><button data-rate="1" class="active">1×</button><button data-rate="5">5× 加速</button>
+  </div>
+  <div class="kv">
+    <span class="k">阶段</span><span class="v" id="statPhase">未开始</span>
+    <span class="k">路线进度 s</span><span class="v" id="statS">0.000 / 4.385 m</span>
+    <span class="k">用时 / 时限</span><span class="v" id="statElapsed">0.0 / — s</span>
+    <span class="k">指令速度</span><span class="v" id="statSpeedCmd">0.25 m/s</span>
+    <span class="k">实际速度</span><span class="v" id="statSpeedAct">0.000 m/s</span>
+  </div>
+  <progress id="routeProgress" max="4.3854" value="0"></progress>
+  <div class="hint">暂停只冻结物理时间（相机仍可操作）；不会后台积分或排队事件。</div>
+
+  <h2>速度档位</h2>
+  <div class="seg" id="segSpeed">
+    <button data-speed="0.15">0.15</button><button data-speed="0.25" class="active">0.25</button><button data-speed="0.35">0.35</button>
+  </div>
+  <div class="hint">单位 m/s。转弯与台阶段控制器可合理减速（界面显示实际速度）。运行中改速记为动态干预，不计入 9 格。</div>
+
+  <h2>台阶高度 h</h2>
+  <div class="seg" id="segH">
+    <button data-h="0.03">0.03</button><button data-h="0.05" class="active">0.05</button><button data-h="0.07">0.07</button>
+  </div>
+  <div class="note" id="terrainNote">空闲时改高立即重置生效；运行中改为待应用——仅在地形进入节点（s = 0.10 m，坡道前）且前方路段未被足端接触时应用。已过节点则本次运行不应用。</div>
+
+  <h2>桌面靶心偏移（±20 mm）</h2>
+  <div class="row" style="align-items:center">
+    <label>纵向 <input type="number" id="offAlong" min="-20" max="20" step="1" value="0"> mm</label>
+    <label>横向 <input type="number" id="offCross" min="-20" max="20" step="1" value="0"> mm</label>
+  </div>
+  <div class="row"><button id="btnRandomOffset">随机偏移（±20 mm）</button></div>
+  <div class="note" id="targetNote">偏移只在机器人进入末段平路（转弯结束节点）时应用一次，应用后锁定直至重置。桌子位置与尺寸在所有配置中不变。</div>
+
+  <h2>相机与测量层</h2>
+  <div class="row">
+    <button data-view="panorama">全景</button><button data-view="follow">跟随机器人</button><button data-view="foot">足端放大</button><button data-view="cup">杯子/桌面</button><button data-view="side">侧面量测</button>
+  </div>
+  <label class="chk"><input type="checkbox" id="chkFollow"> 跟随模式（目标锁定机器人/杯子）</label>
+  <label class="chk"><input type="checkbox" id="chkMeasure" checked> 测量层：落脚标记、滑移连线、靶心参考圈</label>
+  <label class="chk"><input type="checkbox" id="chkCollide"> 碰撞体轮廓（台阶实体盒、桌面）</label>
+  <label class="chk"><input type="checkbox" id="chkLabels" checked> 场景文字标签</label>
+  <div class="hint">拖动旋转 · 滚轮缩放 · 右键/Shift 拖动平移。</div>
+
+  <h2>静态倾杯校验（同一杯子）</h2>
+  <div class="row">
+    <button id="btnCalibEnter" class="warn">进入倾杯校验</button>
+    <button id="btnCalibExit" disabled>完成校验并完整重置</button>
+  </div>
+  <label class="lbl">倾斜角 <span id="tiltVal" style="font-family:var(--mono)">0°</span>（杯子固定在校验台夹具上）</label>
+  <input type="range" id="tiltRange" min="0" max="45" step="1" value="0" disabled>
+  <div class="row">
+    <button data-tilt="15" disabled class="tiltPreset">15°</button>
+    <button data-tilt="30" disabled class="tiltPreset">30°</button>
+    <button data-tilt="45" disabled class="tiltPreset">45°</button>
+  </div>
+  <div class="note" id="calibNote">校验与正式送杯共用同一液面/溢出模型和体积记账。校验结束必须点“完成校验并完整重置”后才能正式开始。</div>
+
+  <h2>数据导出</h2>
+  <div class="row">
+    <button id="btnExportJSON">导出状态 JSON</button>
+    <button id="btnExportCSV">导出支撑段 CSV</button>
+  </div>
+  <div class="hint">JSON 含：配置标识、物理步号、模拟时间、机器人与六足世界坐标（内部 Z 向上制）、足端参考点与接触对象、杯变换、杯中/洒出体积、目标点、承重关系、关键碰撞信息。</div>
+
+  <details>
+    <summary>近似模型说明（公开）</summary>
+    <ul>
+      <li><b>几何：</b>躯干 0.36×0.20 m；两段腿各 0.14 m 合计 0.28 m；足横向展开 0.50 m（≤0.70 m 上限）。路线：0.40 平路 + 1.00 坡（升 3h）+ 0.40 平台 + 三级台阶（每级降 h、踏面 0.20）+ 0.40 平路 + R0.50 的 90°转弯 + 0.80 末段，总水平投影 4.3854 m，通行宽 0.90 m。</li>
+      <li><b>步行：</b>三足步态（tripod）。支撑相足端以静摩擦锁定在落脚点（公开简化：摩擦足以承受牵引），滑移由独立测量逐采样比较实际足端与落脚标记得出，IK 投影误差计入，不按控制器标签认定。</li>
+      <li><b>液体：</b>杯算术容量 π·0.05²·0.06 = 471.24 mL，初始 70% = 329.87 mL。有效重力 g_eff = g − a_杯；液面法向由二阶振子
+        <code>θ̈ + 2ζωₙθ̇ + ωₙ²θ = ωₙ²θ_target</code>，ωₙ = 2π·1.4 Hz，ζ = 0.35。溢出用几何法：当液面平面高于最低杯口点时，保留体积 = 该平面以下圆柱内体积（圆盘数值积分），超出部分计为洒出。无补液，V_杯 + V_洒 = V_初始 恒成立。</li>
+      <li><b>机械臂：</b>伺服跟随 <code>ẍ = ω²(x_d−x) − 2ζωẋ</code>，ω = 12 rad/s，ζ = 1.0。放杯为真实下降—开爪—2 mm 自由下落—桌面承重—环爪上提撤走—机器人后退 0.38 m—再观察 3 s，无吸附/传送/摆正。</li>
+      <li><b>穿透：</b>足端对地形顶面、台阶角部（立面边缘）、杯对桌面/托盘环与夹爪分别检测。≤1 mm 为数值接触epsilon；&gt;3 mm 且持续 ≥0.1 s 或 &gt;8 mm 判为明显穿越。原始最大值与时刻/步号始终报告。</li>
+      <li><b>坐标：</b>内部物理坐标 X 东、Y 左(北)、Z 上；渲染映射 Three (x, z, −y)。导出即内部坐标。</li>
+    </ul>
+  </details>
+</aside>
+
+<aside class="panel" id="rightPanel">
+  <h2>测量总览（自报）</h2>
+  <div id="resultBanner">尚未试跑。选择速度与 h 后按“开始 / 继续”。正式运行、9 格验收与动态干预彼此分开记账。</div>
+  <div class="kv">
+    <span class="k">配置标识</span><span class="v" id="cfgId">—</span>
+    <span class="k">物理步 / 时间</span><span class="v"><span id="hudStep">0</span> / <span id="hudTime">0.00 s</span></span>
+    <span class="k">机器人世界坐标 (X,Y,Z) m</span><span class="v" id="robotPos">—</span>
+    <span class="k">当前阶段</span><span class="v" id="hudPhase">未开始</span>
+  </div>
+
+  <h2>合格交付门槛（试跑）</h2>
+  <ul class="gates" id="gates"></ul>
+
+  <div class="card">
+    <div class="cap">最大单次支撑滑移（实测）</div>
+    <div class="big"><span id="slipMaxHud">0.00</span> <small>mm（门槛 ≤ 3）</small></div>
+    <div class="kv" style="margin-top:4px">
+      <span class="k">已完成支撑段</span><span class="v" id="slipDoneHud">0</span>
+      <span class="k">进行中支撑段</span><span class="v" id="slipActiveHud">0</span>
+      <span class="k">接触足数（实测）</span><span class="v" id="contactCountHud">6</span>
+      <span class="k">全部悬空推进</span><span class="v" id="floatHud">无</span>
+    </div>
+    <table><thead><tr><th>腿</th><th>接触</th><th>当前滑移 mm</th><th>本段最大 mm</th><th>已完成最大 mm</th><th>接触对象</th></tr></thead><tbody id="legRows"></tbody></table>
+    <div class="hint">每行滑移 = 实际足端参考点相对固定落脚标记的切向距离；支撑段由足端与地形实际间隙核对切分。</div>
+  </div>
+
+  <div class="card">
+    <div class="cap">咖啡体积记账（同一状态）</div>
+    <div class="kv">
+      <span class="k">剩余</span><span class="v"><b id="coffeeRem" style="font-size:15px">329.87</b> mL</span>
+      <span class="k">占初始液量</span><span class="v" id="coffeePct">100.00 %</span>
+      <span class="k">累计洒出</span><span class="v" id="coffeeSpill">0.00 mL</span>
+      <span class="k">守恒残差 V0−(V+V洒)</span><span class="v" id="coffeeResidual">0.000 mL</span>
+      <span class="k">初始 / 满杯容量</span><span class="v">329.87 / 471.24 mL</span>
+      <span class="k">液面倾角（对世界水平）</span><span class="v" id="sloshTilt">0.0°</span>
+      <span class="k">溢出事件次数</span><span class="v" id="spillCount">0</span>
+    </div>
+    <div class="hint">杯身刻度环为每 100 mL 一环，蓝色环为初始 70% 液位。静止稳定后液面水平于重力。</div>
+  </div>
+
+  <div class="card">
+    <div class="cap">放杯结果</div>
+    <div class="kv">
+      <span class="k">杯承重关系</span><span class="v" id="placeSupport">机械臂夹爪+托盘环</span>
+      <span class="k">目标点 (X,Y) m</span><span class="v" id="targetPos">—</span>
+      <span class="k">当前放杯误差</span><span class="v" id="placeErr">未完成</span>
+      <span class="k">撤承重后 3 s 窗口</span><span class="v" id="placeRelease3">未完成</span>
+      <span class="k">后退后观察 3 s（最终）</span><span class="v" id="placeObserve">未完成</span>
+      <span class="k">杯身倾角（窗最大）</span><span class="v" id="cupTiltHud">—</span>
+    </div>
+    <div class="hint">误差 = 杯底中心到靶心的水平距离。未放杯/仍挂在臂上/跌落均显示“未完成”，不会报 0 mm。</div>
+  </div>
+
+  <div class="card">
+    <div class="cap">穿透与接触检查</div>
+    <div class="kv">
+      <span class="k">最大穿透深度</span><span class="v" id="collMax">0.00 mm</span>
+      <span class="k">分类</span><span class="v" id="collClass">数值接触</span>
+      <span class="k">最严重位置 / 步号</span><span class="v" id="collWorst" style="font-size:11px">—</span>
+      <span class="k">&gt;3 mm 累计持续</span><span class="v" id="collDur">0.00 s</span>
+    </div>
+  </div>
+
+  <h2>事件日志（最新）</h2>
+  <ul id="eventList"></ul>
+</aside>
+
+<section id="bottomPanel">
+  <div class="bhead">
+    <h2>3×3 验收面板 · 速度 × 台阶高</h2>
+    <button id="btnGridAll" class="primary">逐一运行全部 9 格</button>
+    <button id="btnGridStop">停止队列</button>
+    <span class="note" id="gridStatus">9 格采用标称靶心（偏移 0）。每格完整重置后运行（自动 5× 步进加速，物理步长不变，记录模拟用时）。</span>
+  </div>
+  <div id="grid9"></div>
+</section>
+
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ================= helpers ================= */
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
+const lerp=(a,b,t)=>a+(b-a)*t;
+const sstep=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+const V=(x=0,y=0,z=0)=>({x,y,z});
+const vadd=(a,b)=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z});
+const vsub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
+const vscale=(a,s)=>({x:a.x*s,y:a.y*s,z:a.z*s});
+const vdot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+const vcross=(a,b)=>({x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x});
+const vlen=a=>Math.hypot(a.x,a.y,a.z);
+const vnorm=a=>{const l=vlen(a);return l<1e-12?{x:0,y:0,z:1}:{x:a.x/l,y:a.y/l,z:a.z/l};};
+const vlerp=(a,b,t)=>({x:lerp(a.x,b.x,t),y:lerp(a.y,b.y,t),z:lerp(a.z,b.z,t)});
+const fmt=(v,d=2)=> (v===null||v===undefined||Number.isNaN(v))?'—':Number(v).toFixed(d);
+
+/* ================= route geometry (internal: X east, Y left/north, Z up) ================= */
+const X0=-2.30, Y0=-0.85, XT=X0+2.80, TURN_R=0.50, XF=XT+TURN_R;
+const S_TURN=2.80, S_TURN_END=S_TURN+Math.PI*TURN_R/2, S_END=S_TURN_END+0.80, ROUTE_LEN=S_END;
+const TABLE_TOP=0.28, TABLE_HALF=0.20;
+const TARGET_NOMINAL=V(XF, Y0+TURN_R+0.80, TABLE_TOP);
+const S_STOP=S_END-0.42;               // body centre stop: carried cup (0.42 ahead) is over nominal target
+const S_RETREAT=S_STOP-0.38;           // = turn end: retreat >= one torso length (0.36)
+const S_TERRAIN_NODE=0.10;
+const CUP_R_IN=0.05, CUP_H_IN=0.06, CUP_BOTTOM_T=0.005, CUP_H=0.075, CUP_R_OUT_B=0.052, CUP_R_OUT_T=0.056;
+const CUP_CAP_ML=Math.PI*CUP_R_IN*CUP_R_IN*CUP_H_IN*1e6; // 471.24 mL
+const CUP_V0_ML=0.70*CUP_CAP_ML;                          // 329.87 mL
+const L1=0.14, L2=0.14;                                   // leg segments sum 0.28 m
+const BODY_CLEAR=0.15;
+
+function groundAtS(s,h){ h=(h===undefined?S.h:h);
+  if(s<0.40) return 0;
+  if(s<1.40) return 3*h*(s-0.40);
+  if(s<1.80) return 3*h;
+  if(s<2.00) return 2*h;
+  if(s<2.20) return h;
+  return 0;
+}
+function zoneAtS(s){
+  if(s<0.40) return '起步平路'; if(s<1.40) return '上坡'; if(s<1.80) return '平台';
+  if(s<2.00) return '台阶1'; if(s<2.20) return '台阶2'; if(s<2.40) return '台阶3(地面级)'; if(s<2.80) return '台阶后平路';
+  if(s<S_TURN_END) return '90°转弯'; if(s<=S_END) return '末段平路'; return '终点延伸';
+}
+function pathPoint(s){
+  if(s<S_TURN_END){
+    if(s<=S_TURN) return {x:X0+s, y:Y0, heading:0};
+    const phi=(s-S_TURN)/TURN_R;
+    return {x:XT+TURN_R*Math.sin(phi), y:(Y0+TURN_R)-TURN_R*Math.cos(phi), heading:phi};
+  }
+  const d=s-S_TURN_END;
+  return {x:XF, y:(Y0+TURN_R)+d, heading:Math.PI/2};
+}
+function routeInfo(x,y){
+  const cands=[];
+  { const s=x-X0, lat=y-Y0; if(s>-0.8&&s<2.9) cands.push({s,lat}); }
+  { const dx=x-XT, dy=y-(Y0+TURN_R); const phi=Math.atan2(dx,-dy); const rad=Math.hypot(dx,dy);
+    if(phi>-0.25&&phi<1.85&&rad>0.04) cands.push({s:S_TURN+TURN_R*phi, lat:TURN_R-rad}); }
+  { const s=S_TURN_END+(y-(Y0+TURN_R)), lat=XF-x; if(s>S_TURN_END-0.15&&s<S_END+0.9) cands.push({s,lat}); }
+  if(!cands.length) return null;
+  cands.sort((a,b)=>Math.abs(a.lat)-Math.abs(b.lat));
+  return cands[0];
+}
+function groundWorld(x,y){
+  const i=routeInfo(x,y);
+  if(i&&Math.abs(i.lat)<=0.48) return groundAtS(i.s);
+  return -0.045;
+}
+function terrainNormal(x,y){
+  const e=0.03;
+  let gx=(groundWorld(x+e,y)-groundWorld(x-e,y))/(2*e);
+  let gy=(groundWorld(x,y+e)-groundWorld(x,y-e))/(2*e);
+  gx=clamp(gx,-0.45,0.45); gy=clamp(gy,-0.45,0.45);
+  return vnorm({x:-gx,y:-gy,z:1});
+}
+function supportAtPoint(x,y){
+  if(Math.abs(x-TARGET_NOMINAL.x)<=TABLE_HALF&&Math.abs(y-TARGET_NOMINAL.y)<=TABLE_HALF) return {h:TABLE_TOP,type:'桌面'};
+  const i=routeInfo(x,y);
+  if(i&&Math.abs(i.lat)<=0.50) return {h:groundAtS(i.s),type:zoneAtS(i.s)};
+  return {h:-0.045,type:'桌面台面(基座)'};
+}
+const stepCorners=h=>[{s:1.80,z:3*h,label:'平台→台阶1边缘'},{s:2.00,z:2*h,label:'台阶1→2边缘'},{s:2.20,z:h,label:'台阶2→地面边缘'}];
+
+/* ================= liquid disk samples ================= */
+const DISK=[];
+{ const NR=8,NTH=32,dr=CUP_R_IN/NR;
+  for(let i=0;i<NR;i++){ const r=(i+0.5)*dr,w=(2*Math.PI*r*dr)/NTH;
+    for(let j=0;j<NTH;j++){ const t=(j/NTH)*Math.PI*2; DISK.push({x:r*Math.cos(t),y:r*Math.sin(t),w}); } }
+}
+function volumeBelowPlane(ha,nCup){
+  let nz=nCup.z; if(nz<0.05)nz=0.05;
+  const sx=clamp(nCup.x/nz,-6,6), sy=clamp(nCup.y/nz,-6,6);
+  let vol=0;
+  for(let i=0;i<DISK.length;i++){ const p=DISK[i]; let z=ha-sx*p.x-sy*p.y; z=z<0?0:(z>CUP_H_IN?CUP_H_IN:z); vol+=p.w*z; }
+  return vol; // m^3
+}
+function solvePlaneHa(volMl,nCup){
+  const target=volMl/1e6;
+  if(target<=0) return 0;
+  let lo=-0.03,hi=0.09;
+  for(let k=0;k<12;k++){ const mid=(lo+hi)/2; if(volumeBelowPlane(mid,nCup)<target) lo=mid; else hi=mid; }
+  return (lo+hi)/2;
+}
+
+/* ================= state ================= */
+const LEG_DEFS=[
+  {id:'LF',side: 1,hip:[ 0.14, 0.11,0.02],home:[ 0.19, 0.24],group:'A',color:0x2dd4bf,css:'#2dd4bf'},
+  {id:'LM',side: 1,hip:[ 0.00, 0.11,0.02],home:[ 0.00, 0.24],group:'B',color:0x5eead4,css:'#5eead4'},
+  {id:'LR',side: 1,hip:[-0.14, 0.11,0.02],home:[-0.19, 0.24],group:'A',color:0x2dd4bf,css:'#2dd4bf'},
+  {id:'RF',side:-1,hip:[ 0.14,-0.11,0.02],home:[ 0.19,-0.24],group:'B',color:0xfb923c,css:'#fb923c'},
+  {id:'RM',side:-1,hip:[ 0.00,-0.11,0.02],home:[ 0.00,-0.24],group:'A',color:0xfdba74,css:'#fdba74'},
+  {id:'RR',side:-1,hip:[-0.14,-0.11,0.02],home:[-0.19,-0.24],group:'B',color:0xfb923c,css:'#fb923c'},
+];
+const PHASE_LBL={idle:'未开始',walk:'步行送杯',settleStop:'停稳对位',armPlace:'机械臂移动至靶心上方',release:'下降并开爪放杯',retract:'撤走托盘环/机械臂',retreat:'机器人后退',settleRetreat:'后退停稳',observe:'放杯后观察 3 s',done:'已结束',timeout:'超时停止',calibration:'静态倾杯校验'};
+
+const S={
+  h:0.05, appliedH:0.05, pendingH:0.05, speedCmd:0.25, runSpeed:0.25,
+  phase:'idle', phaseTime:0, playing:false, playbackRate:1, boost:1,
+  simTime:0, step:0, runStartTime:0, started:false,
+  body:{s:-0.05,v:0,yaw:0,pitch:0,roll:0,z:BODY_CLEAR,pos:V(X0-0.05,Y0,BODY_CLEAR),vel:V(),travel:0},
+  legs:[], stanceSegments:[], activeSegMax:0,
+  cup:{pos:V(),vel:V(),prevPos:V(),velSm:V(),accSm:V(),pitch:0,roll:0,pitchVel:0,rollVel:0,yaw:0,mode:'carried',grounded:false,groundTime:0,fallen:false},
+  liquid:{nCup:{x:0,y:0,z:1},ha:CUP_H_IN*0.7,volMl:CUP_V0_ML,spilledMl:0,spillEvents:0,ax:0,ay:0,axVel:0,ayVel:0,tiltDeg:0,pendingVisual:0,dirty:true},
+  arm:{actualRingPos:V(),ringVel:V(),desiredRingPos:V(),desiredCupPos:V(),gripOpen:0,segments:null,segIdx:0,segT:0,yaw:0,shoulder:V(),elbow:V(),wrist:V()},
+  target:V(TARGET_NOMINAL.x,TARGET_NOMINAL.y,TABLE_TOP), targetApplied:false, offAlong:0, offCross:0,
+  supportOfCup:'机械臂夹爪+托盘环（承重）', released:false, releaseTime:null,
+  place:{errAtRelease3:null,maxErrRelease3:0,maxTiltRelease3:0,observeStart:null,maxErrObs:0,maxTiltObs:0,finalErr:null,finalTilt:null},
+  coll:{max:0,worst:null,durAbove3:0,contAbove3:0,stepMax:0,by:{}},
+  droplets:[], stains:[], events:[], floating:{timer:0,violated:false,maxDur:0},
+  runSource:'manual', dynamicFlag:false, resultFinalized:false, lastResult:null,
+  calib:{tiltDeg:0,tiltCur:0},
+  pendingVisualSpillMl:0,
+};
+let simAcc=0, gridActive=false, gridQueue=[], gridStopFlag=false, pendingNextGrid=null;
+const gridResults={}; // key 'speed|h' -> result
+
+/* ================= three setup ================= */
+const container=$('scene');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x11171f);
+scene.fog=new THREE.Fog(0x11171f,7,16);
+const camera=new THREE.PerspectiveCamera(46,innerWidth/innerHeight,0.02,60);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+container.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xdfeaf5,0x1a2129,0.95));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);
+sun.position.set(2.5,4.5,2.0); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-3.6; sun.shadow.camera.right=3.6; sun.shadow.camera.top=3.6; sun.shadow.camera.bottom=-3.6;
+sun.shadow.camera.near=0.5; sun.shadow.camera.far=12; sun.shadow.bias=-0.0004;
+scene.add(sun); scene.add(sun.target);
+
+const T3=v=>new THREE.Vector3(v.x,v.z,-v.y);
+function quatFromAxes(F,L,U){ const m=new THREE.Matrix4(); m.makeBasis(T3(F),T3(U),T3(vscale(L,-1))); return new THREE.Quaternion().setFromRotationMatrix(m); }
+function axesFromYawPitchRoll(yaw,pitch,roll){
+  const Fh={x:Math.cos(yaw),y:Math.sin(yaw),z:0}, Lh={x:-Math.sin(yaw),y:Math.cos(yaw),z:0};
+  const F=vnorm({x:Fh.x*Math.cos(pitch),y:Fh.y*Math.cos(pitch),z:Math.sin(pitch)});
+  let U0=vcross(F,Lh); // F x L = U-ish (check sign below)
+  // right-handed internal F,L,U: F x L = U. With F=(1,0,0),L=(0,1,0): cross=(0,0,1) good.
+  U0=vnorm(vcross(F,Lh)); if(vdot(U0,{x:0,y:0,z:1})<0) U0=vscale(U0,-1);
+  const L=vnorm(vadd(vscale(Lh,Math.cos(roll)),vscale(U0,Math.sin(roll))));
+  const U=vcross(F,L);
+  return {F,L,U,Fh,Lh};
+}
+function setPos(obj,v){ obj.position.set(v.x,v.z,-v.y); }
+function setBetween(mesh,a,b){
+  const A=T3(a),B=T3(b); const d=new THREE.Vector3().subVectors(B,A); const len=Math.max(d.length(),1e-6);
+  mesh.position.copy(A).addScaledVector(d,0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
+  mesh.scale.set(1,len,1);
+}
+function hist(k){ /* placeholder */ }
+function logEvent(type,msg,detail){
+  S.events.push({step:S.step,time:+S.simTime.toFixed(3),type,msg,detail:detail||null});
+  if(S.events.length>400)S.events.splice(0,S.events.length-400);
+}
+
+/* ---------- environment ---------- */
+const routeMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.88,metalness:0.02,flatShading:true});
+const skirtMat=new THREE.MeshStandardMaterial({color:0x27313d,roughness:0.95});
+const terrainGroup=new THREE.Group(); scene.add(terrainGroup);
+const collideGroup=new THREE.Group(); collideGroup.visible=false; scene.add(collideGroup);
+let stepOutlineGroup=null;
+
+function clearGroup(g){ while(g.children.length){ const c=g.children.pop(); c.traverse(o=>{ if(o.geometry)o.geometry.dispose(); }); } }
+function zoneColor(s){
+  if(s<0.40) return new THREE.Color(0x71808f);
+  if(s<1.40) return new THREE.Color(0xa87c46);
+  if(s<1.80) return new THREE.Color(0x6d9279);
+  if(s<2.40) return new THREE.Color(0xb06a4e);
+  if(s<S_TURN_END) return new THREE.Color(0x647d9c);
+  return new THREE.Color(0x71808f);
+}
+function buildTerrain(h){
+  clearGroup(terrainGroup);
+  if(stepOutlineGroup){ clearGroup(stepOutlineGroup); collideGroup.remove(stepOutlineGroup); }
+  stepOutlineGroup=new THREE.Group(); collideGroup.add(stepOutlineGroup);
+  const rows=[];
+  const pushRow=s=>rows.push({s,z:groundAtS(s,h)});
+  const dense=(a,b,st)=>{ const n=Math.max(1,Math.round((b-a)/st)); for(let i=0;i<=n;i++) pushRow(a+(b-a)*i/n); };
+  dense(-0.45,1.80,0.05);
+  rows.push({s:1.80,z:2*h}); dense(1.85,2.00,0.05);
+  rows.push({s:2.00,z:h}); dense(2.05,2.20,0.05);
+  rows.push({s:2.20,z:0}); dense(2.25,2.80,0.05);
+  { const n=Math.ceil((S_TURN_END-S_TURN)/0.05); for(let i=1;i<=n;i++) pushRow(S_TURN+ (S_TURN_END-S_TURN)*i/n); }
+  dense(S_TURN_END+0.05,S_END+0.35,0.05);
+  const latW=0.45;
+  const rowPt=(r,lat)=>{ const c=pathPoint(r.s); const Fh={x:Math.cos(c.heading),y:Math.sin(c.heading)}; const Lh={x:-Fh.y,y:Fh.x};
+    return {x:c.x+Lh.x*lat, y:c.y+Lh.y*lat, z:r.z}; };
+  // top ribbon
+  const pos=[],col=[],idx=[];
+  rows.forEach((r,i)=>{ const L=rowPt(r,latW),R=rowPt(r,-latW); const c=zoneColor(r.s);
+    [L,R].forEach(p=>{ pos.push(p.x,p.z,-p.y); col.push(c.r,c.g,c.b); });
+    if(i>0){ const a=(i-1)*2; idx.push(a,a+2,a+1, a+1,a+2,a+3); } });
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  g.setIndex(idx); g.computeVertexNormals();
+  const top=new THREE.Mesh(g,routeMat); top.receiveShadow=true; terrainGroup.add(top);
+  // skirts
+  [latW,-latW].forEach(lat=>{
+    const sp=[],si=[];
+    rows.forEach((r,i)=>{ const p=rowPt(r,lat); sp.push(p.x,p.z,-p.y, p.x,p.z-0.05,-p.y);
+      if(i>0){ const a=(i-1)*2; si.push(a,a+2,a+1, a+1,a+2,a+3); } });
+    const sg=new THREE.BufferGeometry(); sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3)); sg.setIndex(si); sg.computeVertexNormals();
+    const sm=new THREE.Mesh(sg,skirtMat); sm.castShadow=true; terrainGroup.add(sm);
+  });
+  // edges
+  [latW,-latW].forEach(lat=>{
+    const pts=rows.map(r=>{ const p=rowPt(r,lat); return new THREE.Vector3(p.x,p.z+0.0015,-p.y); });
+    const lg=new THREE.BufferGeometry().setFromPoints(pts);
+    terrainGroup.add(new THREE.Line(lg,new THREE.LineBasicMaterial({color:0xd7e3ee,transparent:true,opacity:0.55})));
+  });
+  // divider lines
+  const divs=[[0,0xffffff],[0.40,0xfbbf24],[1.40,0x4ade80],[1.80,0xf87171],[2.00,0xf87171],[2.20,0xf87171],[2.40,0x4ade80],[S_TURN,0x38bdf8],[S_TURN_END,0xc084fc],[S_END,0xffffff]];
+  divs.forEach(([s,color])=>{
+    const c=pathPoint(s); const z=groundAtS(s,h);
+    const m=new THREE.Mesh(new THREE.BoxGeometry(0.014,0.004,0.90),new THREE.MeshBasicMaterial({color}));
+    m.position.set(c.x,z+0.002,-c.y);
+    m.quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),-c.heading);
+    terrainGroup.add(m);
+  });
+  // terrain entry node marker (s=0.10)
+  { const c=pathPoint(S_TERRAIN_NODE);
+    const m=new THREE.Mesh(new THREE.BoxGeometry(0.02,0.006,0.94),new THREE.MeshBasicMaterial({color:0x22d3ee}));
+    m.position.set(c.x,0.004,-c.y); terrainGroup.add(m);
+  }
+  // step solid outlines (collision layer)
+  [[1.80,2.00,2*h],[2.00,2.20,h],[1.40,1.80,3*h]].forEach(([s0,s1,topz])=>{
+    const mid=(s0+s1)/2, c=pathPoint(mid);
+    const height=topz+0.05;
+    const geo=new THREE.BoxGeometry(s1-s0,height,0.90);
+    const edges=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0xf87171}));
+    edges.position.set(c.x,topz-height/2,-c.y);
+    stepOutlineGroup.add(edges);
+  });
+}
+{ // desk base
+  const desk=new THREE.Mesh(new THREE.BoxGeometry(7.5,0.05,5.2),new THREE.MeshStandardMaterial({color:0x1a212a,roughness:1}));
+  desk.position.set(-0.4,-0.07,0.1); desk.receiveShadow=true; scene.add(desk);
+  const grid=new THREE.GridHelper(7.5,30,0x2b3948,0x222e3b); grid.position.set(-0.4,-0.044,0.1); scene.add(grid);
+}
+/* table (fixed in all configs) */
+const tableGroup=new THREE.Group(); scene.add(tableGroup);
+{
+  const topMesh=new THREE.Mesh(new THREE.BoxGeometry(0.40,0.03,0.40),new THREE.MeshStandardMaterial({color:0x8a6a48,roughness:0.7}));
+  topMesh.position.set(TARGET_NOMINAL.x,TABLE_TOP-0.015,-TARGET_NOMINAL.y); topMesh.castShadow=topMesh.receiveShadow=true; tableGroup.add(topMesh);
+  const legMat=new THREE.MeshStandardMaterial({color:0x39485a,roughness:0.6,metalness:0.4});
+  [[-0.16,-0.16],[0.16,-0.16],[-0.16,0.16],[0.16,0.16]].forEach(([dx,dy])=>{
+    const leg=new THREE.Mesh(new THREE.BoxGeometry(0.025,TABLE_TOP-0.03,0.025),legMat);
+    leg.position.set(TARGET_NOMINAL.x+dx,(TABLE_TOP-0.03)/2,-(TARGET_NOMINAL.y+dy)); leg.castShadow=true; tableGroup.add(leg);
+  });
+  const shelf=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.015,0.34),legMat);
+  shelf.position.set(TARGET_NOMINAL.x,0.07,-TARGET_NOMINAL.y); tableGroup.add(shelf);
+  const edges=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.40,0.03,0.40)),new THREE.LineBasicMaterial({color:0xfbbf24}));
+  edges.position.copy(topMesh.position); edges.name='tableOutline'; collideGroup.add(edges);
+}
+const targetGroup=new THREE.Group(); scene.add(targetGroup);
+{
+  const mkRing=(r,color,op)=>{
+    const pts=[]; for(let i=0;i<=72;i++){ const t=i/72*Math.PI*2; pts.push(new THREE.Vector3(Math.cos(t)*r,0,Math.sin(t)*r)); }
+    const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color,transparent:true,opacity:op}));
+    targetGroup.add(l);
+  };
+  mkRing(0.005,0xf87171,1); mkRing(0.010,0xfbbf24,0.95); mkRing(0.020,0x38bdf8,0.9);
+  const crossMat=new THREE.MeshBasicMaterial({color:0xf87171});
+  [[0.032,0.0035],[0.0035,0.032]].forEach(([a,b])=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(a,0.0015,b),crossMat); m.position.y=0.001; targetGroup.add(m); });
+  const dot=new THREE.Mesh(new THREE.CylinderGeometry(0.0022,0.0022,0.002,16),new THREE.MeshBasicMaterial({color:0xffffff}));
+  targetGroup.add(dot);
+}
+/* calibration stand */
+const CALIB_CUP_CENTER=V(-1.72,0.08,0.42);
+{
+  const g=new THREE.Group(); scene.add(g);
+  const mat=new THREE.MeshStandardMaterial({color:0x475569,roughness:0.5,metalness:0.5});
+  const base=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.03,0.22),mat); base.position.set(-1.95,-0.03,-0.08); base.castShadow=true; g.add(base);
+  const post=new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.022,0.42,14),mat); post.position.set(-1.95,0.18,-0.08); post.castShadow=true; g.add(post);
+  const armBar=new THREE.Mesh(new THREE.CylinderGeometry(0.009,0.009,0.30,10),mat);
+  armBar.position.set(-1.83,0.42,-0.08); armBar.rotation.z=Math.PI/2; g.add(armBar);
+  const clamp=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.05,0.07),new THREE.MeshStandardMaterial({color:0xf87171,roughness:0.5}));
+  clamp.position.set(-1.70,0.42,-0.08); g.add(clamp);
+}
+
+/* ---------- robot meshes ---------- */
+const bodyGroup=new THREE.Group(); scene.add(bodyGroup);
+{
+  const orange=new THREE.MeshStandardMaterial({color:0xea580c,roughness:0.45,metalness:0.25});
+  const dark=new THREE.MeshStandardMaterial({color:0x232b35,roughness:0.6,metalness:0.3});
+  const lightM=new THREE.MeshStandardMaterial({color:0xe2e8f0,roughness:0.4});
+  const torso=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.09,0.20),orange); torso.castShadow=true; bodyGroup.add(torso);
+  const shell=new THREE.Mesh(new THREE.BoxGeometry(0.26,0.05,0.15),dark); shell.position.y=0.068; shell.castShadow=true; bodyGroup.add(shell);
+  const stripe=new THREE.Mesh(new THREE.BoxGeometry(0.362,0.018,0.202),lightM); stripe.position.y=0.022; bodyGroup.add(stripe);
+  const face=new THREE.Mesh(new THREE.BoxGeometry(0.02,0.045,0.13),dark); face.position.set(0.185,0.005,0); bodyGroup.add(face);
+  [-0.035,0.035].forEach(z=>{ const eye=new THREE.Mesh(new THREE.SphereGeometry(0.011,12,10),new THREE.MeshBasicMaterial({color:0x7dd3fc})); eye.position.set(0.196,0.012,z); bodyGroup.add(eye); });
+  [-1,1].forEach(sg=>{ const pod=new THREE.Mesh(new THREE.BoxGeometry(0.30,0.055,0.035),dark); pod.position.set(0,-0.005,sg*0.112); pod.castShadow=true; bodyGroup.add(pod); });
+  const mast=new THREE.Mesh(new THREE.BoxGeometry(0.055,0.11,0.055),dark); mast.position.set(0.13,0.105,0); mast.castShadow=true; bodyGroup.add(mast);
+  const beacon=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.014,0.022,12),new THREE.MeshBasicMaterial({color:0xfbbf24})); beacon.position.set(-0.12,0.105,0); bodyGroup.add(beacon);
+}
+const cylGeo=(r1,r2)=>new THREE.CylinderGeometry(r1,r2,1,12);
+const legMeshes=S.legs.length?[]:[];
+LEG_DEFS.forEach(def=>{
+  const mat=new THREE.MeshStandardMaterial({color:def.color,roughness:0.45,metalness:0.3});
+  const upper=new THREE.Mesh(cylGeo(0.0115,0.010),mat); upper.castShadow=true; scene.add(upper);
+  const lower=new THREE.Mesh(cylGeo(0.009,0.007),mat); lower.castShadow=true; scene.add(lower);
+  const knee=new THREE.Mesh(new THREE.SphereGeometry(0.017,14,12),mat); knee.castShadow=true; scene.add(knee);
+  const hipM=new THREE.Mesh(new THREE.SphereGeometry(0.021,14,12),new THREE.MeshStandardMaterial({color:0x1f2937,roughness:0.5,metalness:0.4})); scene.add(hipM);
+  const pad=new THREE.Mesh(new THREE.CylinderGeometry(0.013,0.015,0.006,16),new THREE.MeshStandardMaterial({color:0x111827,roughness:0.8})); pad.castShadow=true; scene.add(pad);
+  const markGeo=new THREE.TorusGeometry(0.023,0.0016,8,28); markGeo.rotateX(Math.PI/2);
+  const mark=new THREE.Mesh(markGeo,new THREE.MeshBasicMaterial({color:def.color,transparent:true,opacity:0.95})); scene.add(mark);
+  const lineGeo=new THREE.BufferGeometry(); lineGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3));
+  const line=new THREE.Line(lineGeo,new THREE.LineBasicMaterial({color:0x4ade80})); line.frustumCulled=false; scene.add(line);
+  legMeshes.push({upper,lower,knee,hipM,pad,mark,line});
+});
+/* persistent foothold marks pool */
+const footholdPool=[];
+{
+  const proto=new THREE.CircleGeometry(0.015,20); proto.rotateX(-Math.PI/2);
+  for(let i=0;i<240;i++){
+    const m=new THREE.Mesh(proto,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.75,depthWrite:false}));
+    m.visible=false; m.renderOrder=2; scene.add(m); footholdPool.push(m);
+  }
+}
+let footholdIdx=0;
+function spawnFootholdMark(pos,normal,colorCss){
+  const m=footholdPool[footholdIdx%footholdPool.length]; footholdIdx++;
+  setPos(m,{x:pos.x,y:pos.y,z:pos.z+0.0018});
+  m.material.color.set(colorCss);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),T3(normal));
+  m.userData.on=true;
+  m.visible=$('chkMeasure')?$('chkMeasure').checked:true;
+}
+/* arm meshes */
+const armMat=new THREE.MeshStandardMaterial({color:0xfb923c,roughness:0.4,metalness:0.35});
+const armDark=new THREE.MeshStandardMaterial({color:0x1f2937,roughness:0.5,metalness:0.4});
+const armMeshes={
+  upper:new THREE.Mesh(cylGeo(0.015,0.013),armMat),
+  fore:new THREE.Mesh(cylGeo(0.012,0.010),armMat),
+  elbow:new THREE.Mesh(new THREE.SphereGeometry(0.021,14,12),armDark),
+  shoulder:new THREE.Mesh(new THREE.SphereGeometry(0.025,14,12),armDark),
+  wristPost:new THREE.Mesh(cylGeo(0.009,0.009),armDark),
+  wrist:new THREE.Mesh(new THREE.SphereGeometry(0.017,14,12),armDark),
+  ring:(()=>{ const g=new THREE.TorusGeometry(0.061,0.006,10,40); g.rotateX(Math.PI/2); const m=new THREE.Mesh(g,armMat); m.castShadow=true; return m; })(),
+  padL:new THREE.Mesh(new THREE.BoxGeometry(0.055,0.034,0.010),armDark),
+  padR:new THREE.Mesh(new THREE.BoxGeometry(0.055,0.034,0.010),armDark),
+  linkL:new THREE.Mesh(cylGeo(0.005,0.005),armDark),
+  linkR:new THREE.Mesh(cylGeo(0.005,0.005),armDark),
+};
+Object.values(armMeshes).forEach(m=>{ m.castShadow=true; scene.add(m); });
+
+/* ---------- cup meshes ---------- */
+const cupGroup=new THREE.Group(); scene.add(cupGroup);
+{
+  const glass=new THREE.MeshPhysicalMaterial({color:0xdff3ff,transparent:true,opacity:0.30,roughness:0.06,metalness:0,side:THREE.DoubleSide,depthWrite:false});
+  const side=new THREE.Mesh(new THREE.CylinderGeometry(CUP_R_OUT_T,CUP_R_OUT_B,CUP_H,48,1,true),glass); side.renderOrder=4; cupGroup.add(side);
+  const bottom=new THREE.Mesh(new THREE.CylinderGeometry(CUP_R_OUT_B,CUP_R_OUT_B-0.002,CUP_BOTTOM_T,48),glass); bottom.position.y=-CUP_H/2+CUP_BOTTOM_T/2; bottom.renderOrder=4; cupGroup.add(bottom);
+  const rimGeo=new THREE.TorusGeometry(CUP_R_OUT_T-0.001,0.0022,8,48); rimGeo.rotateX(Math.PI/2);
+  const rim=new THREE.Mesh(rimGeo,new THREE.MeshPhysicalMaterial({color:0xeaf7ff,transparent:true,opacity:0.6,roughness:0.1,depthWrite:false}));
+  rim.position.y=CUP_H/2; rim.renderOrder=5; cupGroup.add(rim);
+  [100,200,300].forEach(ml=>{
+    const zIn=ml/CUP_CAP_ML*CUP_H_IN, rel=zIn-(CUP_H_IN/2)+CUP_BOTTOM_T-CUP_H_IN/2+ (CUP_H_IN/2); // recompute below simply
+    const y=-CUP_H/2+CUP_BOTTOM_T+zIn;
+    const tg=new THREE.TorusGeometry(CUP_R_IN+0.0015,0.0007,6,48); tg.rotateX(Math.PI/2);
+    const tick=new THREE.Mesh(tg,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.55,depthWrite:false}));
+    tick.position.y=y; tick.renderOrder=5; cupGroup.add(tick);
+  });
+  const y0=-CUP_H/2+CUP_BOTTOM_T+CUP_V0_ML/CUP_CAP_ML*CUP_H_IN;
+  const ig=new THREE.TorusGeometry(CUP_R_IN+0.0015,0.0013,6,48); ig.rotateX(Math.PI/2);
+  const initRing=new THREE.Mesh(ig,new THREE.MeshBasicMaterial({color:0x38bdf8,transparent:true,opacity:0.95,depthWrite:false}));
+  initRing.position.y=y0; initRing.renderOrder=5; cupGroup.add(initRing);
+}
+/* liquid dynamic mesh (child of cupGroup; local three coords: x=internal F, y=internal U, z=-internal L) */
+const LIQ_N=56;
+const liqGeo=new THREE.BufferGeometry();
+{
+  const verts=2+2*LIQ_N;
+  liqGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(verts*3),3));
+  const idx=[];
+  for(let i=0;i<LIQ_N;i++){ const n=(i+1)%LIQ_N; idx.push(0,1+i,1+n); }                 // top fan
+  const bc=1+LIQ_N;
+  for(let i=0;i<LIQ_N;i++){ const n=(i+1)%LIQ_N; idx.push(bc,bc+1+n,bc+1+i); }           // bottom fan
+  const rt=1, rb=1+LIQ_N+1;
+  for(let i=0;i<LIQ_N;i++){ const n=(i+1)%LIQ_N; idx.push(rt+i,rb+i,rt+n, rt+n,rb+i,rb+n); } // side
+  liqGeo.setIndex(idx);
+}
+const liquidMesh=new THREE.Mesh(liqGeo,new THREE.MeshStandardMaterial({color:0x7a4a26,roughness:0.35,metalness:0,transparent:true,opacity:0.97}));
+liquidMesh.renderOrder=2; cupGroup.add(liquidMesh);
+function rebuildLiquidMesh(){
+  const {nCup,ha,volMl}=S.liquid;
+  const nz=Math.max(nCup.z,0.05), sx=clamp(nCup.x/nz,-6,6), sy=clamp(nCup.y/nz,-6,6);
+  const zOff=-CUP_H/2+CUP_BOTTOM_T; // inner bottom, cup-centred local z
+  const posAttr=liqGeo.getAttribute('position'); const arr=posAttr.array;
+  const setV=(idx,lx,ly,lzRelCenter)=>{ arr[idx*3]=lx; arr[idx*3+1]=lzRelCenter; arr[idx*3+2]=-ly; };
+  const haC=clamp(ha,0,CUP_H_IN);
+  setV(0,0,0,zOff+haC);
+  for(let i=0;i<LIQ_N;i++){ const t=i/LIQ_N*Math.PI*2, lx=CUP_R_IN*Math.cos(t), ly=CUP_R_IN*Math.sin(t);
+    const z=clamp(ha-sx*lx-sy*ly,0,CUP_H_IN); setV(1+i,lx,ly,zOff+z); }
+  const bc=1+LIQ_N; setV(bc,0,0,zOff);
+  for(let i=0;i<LIQ_N;i++){ const t=i/LIQ_N*Math.PI*2, lx=CUP_R_IN*Math.cos(t), ly=CUP_R_IN*Math.sin(t);
+    setV(bc+1+i,lx,ly,zOff); }
+  posAttr.needsUpdate=true; liqGeo.computeVertexNormals();
+  liquidMesh.visible=volMl>0.05;
+}
+/* droplets & stains */
+const dropPool=[], stainPool=[];
+{
+  const dg=new THREE.SphereGeometry(1,10,8);
+  for(let i=0;i<70;i++){ const m=new THREE.Mesh(dg,new THREE.MeshStandardMaterial({color:0x6b3f22,roughness:0.3,transparent:true,opacity:0.95})); m.visible=false; scene.add(m); dropPool.push(m); }
+  const sg=new THREE.CircleGeometry(1,22); sg.rotateX(-Math.PI/2);
+  for(let i=0;i<220;i++){ const m=new THREE.Mesh(sg,new THREE.MeshBasicMaterial({color:0x5a3a20,transparent:true,opacity:0.62,depthWrite:false})); m.visible=false; m.renderOrder=1; scene.add(m); stainPool.push(m); }
+}
+let dropIdx=0, stainIdx=0;
+
+/* ---------- labels ---------- */
+const labelDefs=[
+  {txt:'起步平路', get:()=>{const p=pathPoint(0.1);return V(p.x,p.y,0.12);}},
+  {txt:'上坡 3h', get:()=>{const p=pathPoint(0.95);return V(p.x,p.y,groundAtS(0.95)+0.10);}},
+  {txt:'三级台阶', get:()=>{const p=pathPoint(2.05);return V(p.x,p.y,groundAtS(2.05)+0.10);}},
+  {txt:'90° 转弯 R0.50', get:()=>{const p=pathPoint(3.18);return V(p.x,p.y,0.10);}},
+  {txt:'末段平路', get:()=>{const p=pathPoint(3.95);return V(p.x,p.y,0.10);}},
+  {txt:'地形进入节点 s=0.10', get:()=>{const p=pathPoint(S_TERRAIN_NODE);return V(p.x,p.y,0.07);}},
+  {txt:'靶心（5/10/20 mm 圈）', cls:'target', get:()=>vadd(S.target,{x:0,y:0,z:0.05})},
+  {txt:'六足机器人', get:()=>vadd(S.body.pos,{x:0,y:0,z:0.24})},
+  {txt:'咖啡杯 70%', get:()=>vadd(S.cup.pos,{x:0,y:0,z:0.10})},
+];
+const labelEls=labelDefs.map(d=>{ const el=document.createElement('div'); el.className='lbl3d'+(d.cls?' '+d.cls:''); el.textContent=d.txt; $('labels').appendChild(el); return el; });
+
+/* ================= camera (own orbit) ================= */
+const cam={target:new THREE.Vector3(-0.55,0.18,0.25),az:-0.65,pol:1.05,dist:5.2};
+function applyCamera(){
+  const sp=Math.sin(cam.pol);
+  camera.position.set(
+    cam.target.x+cam.dist*sp*Math.sin(cam.az),
+    cam.target.y+cam.dist*Math.cos(cam.pol),
+    cam.target.z+cam.dist*sp*Math.cos(cam.az));
+  camera.lookAt(cam.target);
+}
+function setView(name){
+  const robot=S.body.pos, cup=S.cup.pos;
+  if(name==='panorama'){ $('chkFollow').checked=false; cam.target.set(-0.55,0.18,0.25); cam.az=-0.65; cam.pol=1.05; cam.dist=5.2; }
+  else if(name==='follow'){ $('chkFollow').checked=true; cam.dist=2.1; cam.pol=1.05; }
+  else if(name==='foot'){ $('chkFollow').checked=true; const t=T3(robot); cam.target.copy(t); cam.target.y+=0.03; cam.dist=1.30; cam.pol=1.30; cam.az=Math.atan2(T3({x:Math.cos(S.body.yaw),y:Math.sin(S.body.yaw),z:0}).x,T3({x:Math.cos(S.body.yaw),y:Math.sin(S.body.yaw),z:0}).z)+1.35; }
+  else if(name==='cup'){ $('chkFollow').checked=false; const placed=(S.phase==='armPlace'||S.phase==='release'||S.phase==='retract'||S.phase==='observe'||S.cup.mode==='free'); const anchor=placed?cup:{x:robot.x+(cup.x-robot.x)*0.55,y:robot.y+(cup.y-robot.y)*0.55,z:robot.z+(cup.z-robot.z)*0.55}; const t=T3(anchor); cam.target.copy(t); cam.dist=placed?1.15:1.45; cam.pol=1.12; cam.az=0.9; }
+  else if(name==='side'){ $('chkFollow').checked=true; cam.dist=1.7; cam.pol=1.38; cam.az=Math.atan2(Math.cos(S.body.yaw),-Math.sin(S.body.yaw))+Math.PI/2; }
+  applyCamera();
+}
+{
+  const el=renderer.domElement; const pointers=new Map(); let lastPinch=0;
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+  el.addEventListener('pointerdown',e=>{ el.setPointerCapture(e.pointerId); pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button,shift:e.shiftKey}); });
+  el.addEventListener('pointermove',e=>{
+    if(!pointers.has(e.pointerId))return;
+    const p=pointers.get(e.pointerId); const dx=e.clientX-p.x, dy=e.clientY-p.y; p.x=e.clientX; p.y=e.clientY;
+    if(pointers.size===2){
+      const pts=[...pointers.values()]; const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+      if(lastPinch>0) cam.dist=clamp(cam.dist*lastPinch/Math.max(d,1),0.25,10);
+      lastPinch=d; return;
+    }
+    if(p.b===2||p.shift){ const right=new THREE.Vector3().setFromMatrixColumn(camera.matrix,0); const up=new THREE.Vector3().setFromMatrixColumn(camera.matrix,1);
+      cam.target.addScaledVector(right,-dx*cam.dist*0.0016).addScaledVector(up,dy*cam.dist*0.0016); $('chkFollow').checked=false; }
+    else { cam.az-=dx*0.005; cam.pol=clamp(cam.pol-dy*0.005,0.12,1.52); }
+    applyCamera();
+  });
+  const up=e=>{ pointers.delete(e.pointerId); if(pointers.size<2)lastPinch=0; };
+  el.addEventListener('pointerup',up); el.addEventListener('pointercancel',up);
+  el.addEventListener('wheel',e=>{ e.preventDefault(); cam.dist=clamp(cam.dist*Math.exp(e.deltaY*0.0011),0.25,10); applyCamera(); },{passive:false});
+}
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+
+/* ================= simulation core ================= */
+function bodyLocalToWorld(lx,ly,lz){
+  const ax=S._axes; const b=S.body.pos;
+  return { x:b.x+ax.F.x*lx+ax.L.x*ly+ax.U.x*lz, y:b.y+ax.F.y*lx+ax.L.y*ly+ax.U.y*lz, z:b.z+ax.F.z*lx+ax.L.z*ly+ax.U.z*lz };
+}
+function homeWorld(leg,atS,yawAt){
+  const c=pathPoint(atS);
+  const fx=Math.cos(yawAt), fy=Math.sin(yawAt), lx=-fy, ly=fx;
+  const x=c.x+fx*leg.def.home[0]+lx*leg.def.home[1];
+  const y=c.y+fy*leg.def.home[0]+ly*leg.def.home[1];
+  return {x,y,z:groundWorld(x,y)};
+}
+function speedFactorAt(s){
+  if(s>0.35&&s<2.45) return 0.78*(1-1.2*(S.h-0.03)); // higher steps: slightly slower on ramp/stairs
+  if(s>=2.72&&s<=S_TURN_END+0.04) return 0.72;
+  if(s>S_TURN_END) return 0.90;
+  return 1.0;
+}
+function setPhase(p){ S.phase=p; S.phaseTime=0; }
+function updateBody(dt){
+  const b=S.body; const prevPos={...b.pos}; const prevS=b.s;
+  let desiredV=0;
+  const accel=0.42;
+  if(S.phase==='walk'){
+    const dist=Math.max(S_STOP-b.s,0);
+    let vAllow=S.speedCmd*speedFactorAt(b.s);
+    vAllow=Math.min(vAllow,Math.sqrt(2*0.30*Math.max(dist,0)));
+    desiredV=vAllow;
+  } else if(S.phase==='retreat'){
+    const dist=Math.max(b.s-S_RETREAT,0);
+    let vAllow=0.16*speedFactorAt(b.s);
+    vAllow=Math.min(vAllow,Math.sqrt(2*0.30*Math.max(dist,0)));
+    desiredV=-vAllow;
+  }
+  const dv=clamp(desiredV-b.v,-accel*dt,accel*dt); b.v+=dv;
+  b.s+=b.v*dt;
+  if(S.phase==='walk'&&b.s>S_STOP-0.0025){ b.s=S_STOP; b.v=0; }
+  if(S.phase==='retreat'&&b.s<S_RETREAT+0.0025){ b.s=S_RETREAT; b.v=0; }
+  b.travel+=Math.abs(b.v*dt);
+  const c=pathPoint(b.s); b.yaw=c.heading;
+  const swayAmp=clamp(Math.abs(b.v)/0.10,0,1);
+  const bob=Math.abs(b.v)>0.02?0.0022*Math.sin(b.travel*2*Math.PI/0.24):0;
+  let zTarget, pitchTarget;
+  const stanceLegs=S.legs.filter(l=>l.state==='stance');
+  if(stanceLegs.length>=3){
+    const zs=stanceLegs.map(l=>l.foothold.z);
+    const avg=zs.reduce((a,c)=>a+c,0)/zs.length;
+    const spread=Math.max(...zs)-Math.min(...zs);
+    // body supported by stance feet; crouch slightly when feet are on different levels (stairs)
+    zTarget=avg+BODY_CLEAR-clamp(spread*0.45,0,0.04)+swayAmp*bob;
+    const frontZ=stanceLegs.filter(l=>l.def.home[0]>0.1).map(l=>l.foothold.z);
+    const rearZ=stanceLegs.filter(l=>l.def.home[0]<-0.1).map(l=>l.foothold.z);
+    if(frontZ.length&&rearZ.length){
+      const af=frontZ.reduce((a,c)=>a+c,0)/frontZ.length, ar=rearZ.reduce((a,c)=>a+c,0)/rearZ.length;
+      pitchTarget=clamp(Math.atan2(af-ar,0.38),-0.30,0.30);
+    } else pitchTarget=b.pitch;
+  } else {
+    const gM=groundAtS(b.s-0.19), gC=groundAtS(b.s), gF=groundAtS(b.s+0.19);
+    zTarget=(gM+gC+gF)/3+BODY_CLEAR+swayAmp*bob;
+    pitchTarget=clamp(Math.atan2(gF-gM,0.38),-0.28,0.28);
+  }
+  const rollTarget=swayAmp*0.018*Math.sin(b.travel*2*Math.PI/0.24+0.7);
+  const kz=1-Math.exp(-dt*7), kp=1-Math.exp(-dt*6);
+  b.z+=(zTarget-b.z)*kz; b.pitch+=(pitchTarget-b.pitch)*kp; b.roll+=(rollTarget-b.roll)*kp;
+  b.pos={x:c.x,y:c.y,z:b.z};
+  b.vel=dt>0?vscale(vsub(b.pos,prevPos),1/dt):V();
+  S._axes=axesFromYawPitchRoll(b.yaw,b.pitch,b.roll);
+  // terrain pending application at entry node
+  if(S.pendingH!==S.appliedH&&b.s>=S_TERRAIN_NODE&&S.phase==='walk'&&prevS<S_TERRAIN_NODE){
+    applyPendingTerrain('进入节点');
+  }
+}
+function applyPendingTerrain(why){
+  const old=S.appliedH; S.appliedH=S.pendingH; S.h=S.pendingH;
+  buildTerrain(S.h);
+  S.dynamicFlag=true;
+  logEvent('terrain',`地形在进入节点应用：h ${old.toFixed(2)} → ${S.h.toFixed(2)} m（${why}）。前方未接触路段更新，后方几何不变。`);
+  $('terrainNote').innerHTML=`<b>已在进入节点应用 h = ${S.h.toFixed(2)} m</b>（动态干预，本次结果不计入 9 格）。`;
+}
+function otherGroupSwinging(leg){
+  return S.legs.some(o=>o!==leg&&o.def.group!==leg.def.group&&o.state==='swing');
+}
+function userSwingingOther(grp){
+  return S.legs.some(o=>o.def.group!==grp&&o.state==='swing');
+}
+function startSwing(leg,toIn,dur){
+  let to={...toIn};
+  // avoid touchdown within 22 mm past a riser edge (foot pad would overlap the riser face); shift downstream
+  { const ti=routeInfo(to.x,to.y);
+    if(ti) stepCorners(S.h).forEach(c=>{
+      const ds=ti.s-c.s;
+      if(ds>0&&ds<0.022){
+        const sNew=c.s+0.025, cp=pathPoint(sNew);
+        const fx=Math.cos(cp.heading), fy=Math.sin(cp.heading);
+        const nx=cp.x+(-fy)*ti.lat, ny=cp.y+(fx)*ti.lat;
+        to={x:nx,y:ny,z:groundWorld(nx,ny)};
+      }
+    });
+  }
+  const from={...leg.footActual};
+  const infoA=routeInfo(from.x,from.y), infoB=routeInfo(to.x,to.y);
+  let clearance=0.055;
+  const sa=infoA?infoA.s:0, sb=infoB?infoB.s:0;
+  const crossStep=[1.8,2.0,2.2].some(x=>(sa<x&&sb>=x)||(sb<x&&sa>=x));
+  if(crossStep||Math.abs(to.z-from.z)>0.03) clearance=0.105;
+  leg.state='swing'; leg.swingFrom=from; leg.swingTo={...to}; leg.swingT=0; leg.swingDur=Math.max(dur,0.15); leg.clearance=clearance;
+}
+function solveLegIK(hip,target){
+  const d=vsub(target,hip); let len=vlen(d);
+  const dir=len<1e-9?{x:0,y:0,z:-1}:vscale(d,1/len);
+  const maxLen=L1+L2-0.001;
+  const cl=Math.min(len,maxLen);
+  const a=cl/2; const hp=Math.sqrt(Math.max(L1*L1-a*a,0));
+  // bend preference: outward (away from body centre laterally) + up
+  return {dir,lenClamped:cl,a,hp};
+}
+function updateLegs(dt){
+  const b=S.body; const ax=S._axes;
+  const Fh={x:Math.cos(b.yaw),y:Math.sin(b.yaw),z:0}, Lh={x:-Math.sin(b.yaw),y:Math.cos(b.yaw),z:0};
+  const dirGait=S.phase==='walk'?1:(S.phase==='retreat'?-1:0);
+  // compute hips & homes (settle target staggers tripods ±thr along forward so gait phase is alternating, not synchronised)
+  S.legs.forEach(leg=>{
+    leg.hip=bodyLocalToWorld(leg.def.hip[0],leg.def.hip[1],leg.def.hip[2]);
+    leg.homeCurr=homeWorld(leg,b.s,b.yaw);
+    const stag=(leg.def.group==='A'?0.05:-0.05);
+    const fx=Math.cos(b.yaw), fy=Math.sin(b.yaw);
+    const sx=leg.homeCurr.x+fx*stag, sy=leg.homeCurr.y+fy*stag;
+    leg.settleCurr={x:sx,y:sy,z:groundWorld(sx,sy)};
+  });
+  // triggers: tripod groups start together (prevents one leg overstaying stance while the other tripod swings)
+  if(dirGait!==0&&Math.abs(b.v)>0.015){
+    const inStairs=b.s>1.35&&b.s<2.55;
+    const thr=inStairs?0.035:0.050;
+    // desired velocity / acceleration along s for prediction
+    let desiredV=b.v;
+    if(S.phase==='walk'){ const dist=Math.max(S_STOP-b.s,0); desiredV=Math.min(S.speedCmd*speedFactorAt(b.s),Math.sqrt(2*0.30*dist)); }
+    else if(S.phase==='retreat'){ const dist=Math.max(b.s-S_RETREAT,0); desiredV=-Math.min(0.16*speedFactorAt(b.s),Math.sqrt(2*0.30*dist)); }
+    // exact piecewise travel under updateBody's accel limiter (0.42 m/s^2 toward desiredV)
+    const accMag=Math.min(0.42,Math.abs(desiredV-b.v)/(1/120));
+    const aSigned=Math.sign(desiredV-b.v)*accMag;
+    const ta=accMag>1e-9?Math.abs(desiredV-b.v)/accMag:0;
+    const travelAt=d=> d<=ta ? b.v*d+0.5*aSigned*d*d : b.v*ta+0.5*aSigned*ta*ta+desiredV*(d-ta);
+    let dur;
+    { const target=2*thr;
+      if(travelAt(1.2)*dirGait<target) dur=0.85;
+      else { let lo=0.05,hi=1.2; for(let k=0;k<24;k++){ const mid=(lo+hi)/2; if(travelAt(mid)*dirGait<target)lo=mid; else hi=mid; } dur=clamp((lo+hi)/2,0.22,0.85); }
+    }
+    const sFut=b.s+travelAt(dur);
+    const pp=pathPoint(sFut);
+    ['A','B'].forEach(grp=>{
+      const legsG=S.legs.filter(l=>l.def.group===grp);
+      const otherS=userSwingingOther(grp);
+      if(otherS)return;
+      if(legsG.some(l=>l.state==='swing'))return;
+      const stanceG=legsG.filter(l=>l.state==='stance');
+      if(!stanceG.length)return;
+      const triggered=stanceG.some(l=>{
+        const rel=vsub(l.footTarget,b.pos); const u=vdot(rel,Fh);
+        return dirGait*(l.def.home[0]-u)>thr;
+      });
+      if(triggered) stanceG.forEach(l=>startSwing(l,homeWorld(l,sFut,pp.heading),dur));
+    });
+  } else if(S.phase==='settleStop'||S.phase==='settleRetreat'){
+    S.legs.forEach(leg=>{
+      if(leg.state!=='stance')return;
+      const dx=leg.footTarget.x-leg.settleCurr.x, dy=leg.footTarget.y-leg.settleCurr.y;
+      if(Math.hypot(dx,dy)>0.018&&!otherGroupSwinging(leg)){
+        startSwing(leg,{...leg.settleCurr},0.38);
+      }
+    });
+  }
+  // progress swings, compute IK actual endpoints
+  S.legs.forEach(leg=>{
+    if(leg.state==='swing'){
+      leg.swingT+=dt/leg.swingDur;
+      const t=clamp(leg.swingT,0,1), st=sstep(t);
+      const fx=lerp(leg.swingFrom.x,leg.swingTo.x,st), fy=lerp(leg.swingFrom.y,leg.swingTo.y,st);
+      const liftProfile=Math.pow(Math.sin(Math.PI*t),0.8);
+      let fz=lerp(leg.swingFrom.z,leg.swingTo.z,st)+leg.clearance*liftProfile;
+      if(t<0.95){
+        const g=groundWorld(fx,fy);
+        fz=Math.max(fz,g+0.003+leg.clearance*0.45*liftProfile);
+        // explicit clearance over step corner lines while approaching/crossing them
+        const info=routeInfo(fx,fy);
+        if(info) stepCorners(S.h).forEach(c=>{
+          if(Math.abs(info.s-c.s)<0.04&&info.s<c.s+0.025){
+            fz=Math.max(fz,c.z+0.016*liftProfile);
+          }
+        });
+      }
+      leg.footTarget={x:fx,y:fy,z:fz};
+      if(leg.swingT>=1){ leg.state='stance'; leg.foothold={...leg.swingTo}; leg.footTarget={...leg.swingTo}; }
+    } else {
+      leg.footTarget={...leg.foothold};
+    }
+    // IK
+    const d=vsub(leg.footTarget,leg.hip); const rawLen=vlen(d);
+    const dir=rawLen<1e-9?{x:0,y:0,z:-1}:vscale(d,1/rawLen);
+    const clLen=Math.min(rawLen,L1+L2-0.001);
+    const a=clLen/2, hp=Math.sqrt(Math.max(L1*L1-a*a,0));
+    const outPref=vadd(vscale(Lh,leg.def.side*0.75),{x:0,y:0,z:0.85});
+    let bend=vsub(outPref,vscale(dir,vdot(outPref,dir)));
+    if(vlen(bend)<1e-6)bend={x:0,y:0,z:1}; bend=vnorm(bend);
+    leg.knee=vadd(leg.hip,vadd(vscale(dir,a),vscale(bend,hp)));
+    leg.footActual=vadd(leg.hip,vscale(dir,clLen));
+  });
+}
+function contactObjectAt(p){
+  const sup=supportAtPoint(p.x,p.y);
+  return sup.type==='桌面'?'桌面':sup.type;
+}
+function recordPen(depth,type,pos){
+  if(!(depth>0))return;
+  S.coll.stepMax=Math.max(S.coll.stepMax,depth);
+  if(depth>S.coll.max){
+    S.coll.max=depth;
+    S.coll.worst={type,pos:{x:+pos.x.toFixed(3),y:+pos.y.toFixed(3),z:+pos.z.toFixed(3)},step:S.step,time:+S.simTime.toFixed(3),depthMm:+(depth*1000).toFixed(2)};
+  }
+  if(!S.coll.by[type]||depth>S.coll.by[type])S.coll.by[type]=depth;
+}
+function measureContacts(dt){
+  let contactCount=0;
+  S.legs.forEach(leg=>{
+    const fa=leg.footActual;
+    const g=groundWorld(fa.x,fa.y);
+    const gap=fa.z-g;
+    const depth=Math.max(0,-gap);
+    if(depth>0)recordPen(depth,`足端-地形(${leg.def.id})`,fa);
+    // step corner (riser) clipping while swinging: overlap of foot pad (r=13mm disc, bottom at reference point)
+    // with the upper step box (s<s_c, z<z_c). Above corner level = no overlap.
+    if(leg.state==='swing'&&gap>0.003){
+      const info=routeInfo(fa.x,fa.y);
+      if(info){
+        stepCorners(S.h).forEach(c=>{
+          const ds=info.s-c.s;
+          if(ds>-0.013&&ds<0.013&&fa.z<c.z){
+            const pen=ds>=0?Math.min(c.z-fa.z,0.013-ds):(c.z-fa.z);
+            if(pen>0)recordPen(pen,`台阶立面角部(${leg.def.id})`,fa);
+          }
+        });
+      }
+    }
+    const m=leg.measure;
+    const candidate=gap<=0.0035;
+    if(candidate){
+      if(!m.contact){
+        m.contact=true; m.lost=0;
+        m.mark={x:fa.x,y:fa.y,z:g};
+        m.segStartStep=S.step; m.segStartTime=S.simTime; m.curMax=0; m.dur=0;
+        m.object=contactObjectAt(m.mark);
+        spawnFootholdMark(m.mark,terrainNormal(fa.x,fa.y),leg.def.css);
+      }
+      m.lost=0;
+      const slip=Math.hypot(fa.x-m.mark.x,fa.y-m.mark.y);
+      m.curMax=Math.max(m.curMax,slip); m.dur+=dt;
+      m.curSlip=slip;
+      contactCount++;
+    } else if(m.contact){
+      m.lost+=dt;
+      if(m.lost>0.06){
+        m.contact=false;
+        if(m.dur>=0.06){
+          S.stanceSegments.push({leg:leg.def.id,segIndex:S.stanceSegments.length,startStep:m.segStartStep,endStep:S.step,
+            startTime:+m.segStartTime.toFixed(3),endTime:+S.simTime.toFixed(3),duration:+m.dur.toFixed(3),
+            mark:{x:+m.mark.x.toFixed(4),y:+m.mark.y.toFixed(4),z:+m.mark.z.toFixed(4)},
+            endFoot:{x:+fa.x.toFixed(4),y:+fa.y.toFixed(4),z:+fa.z.toFixed(4)},
+            maxSlipMm:+(m.curMax*1000).toFixed(3),contactObject:m.object});
+        }
+        m.curSlip=0; m.curMax=0;
+      }
+    } else { m.curSlip=0; }
+    leg._gap=gap;
+  });
+  // active max
+  let am=0; S.legs.forEach(l=>{ if(l.measure.contact)am=Math.max(am,l.measure.curMax); });
+  S.activeSegMax=am;
+  S._contactCount=contactCount;
+  // floating check by measurement
+  const moving=(S.phase==='walk'||S.phase==='retreat')&&Math.abs(S.body.v)>0.02;
+  if(moving&&contactCount===0){
+    S.floating.timer+=dt; S.floating.maxDur=Math.max(S.floating.maxDur,S.floating.timer);
+    if(S.floating.timer>0.12)S.floating.violated=true;
+  } else S.floating.timer=0;
+}
+function currentMaxSlipMm(){
+  let mx=S.activeSegMax;
+  S.stanceSegments.forEach(s=>{ mx=Math.max(mx,s.maxSlipMm/1000); });
+  return mx*1000;
+}
+/* ---------- arm & cup ---------- */
+function carryCupDesired(){
+  const b=S.body; const fx=Math.cos(b.yaw), fy=Math.sin(b.yaw);
+  return {x:b.pos.x+fx*0.42, y:b.pos.y+fy*0.42, z:b.pos.z+0.235+CUP_H/2};
+}
+function stowRingDesired(){
+  const b=S.body; const fx=Math.cos(b.yaw), fy=Math.sin(b.yaw);
+  return {x:b.pos.x+fx*0.30, y:b.pos.y+fy*0.30, z:b.pos.z+0.24};
+}
+function beginArmPlace(){
+  const above={x:S.target.x,y:S.target.y,z:TABLE_TOP+CUP_H/2+0.075};
+  const place={x:S.target.x,y:S.target.y,z:TABLE_TOP+CUP_H/2+0.002};
+  S.arm.segments=[
+    {from:{...S.arm.desiredCupPos},to:above,dur:0.80,kind:'cup'},
+    {from:{...above},to:{...above},dur:0.20,kind:'cup'},
+    {from:{...above},to:place,dur:0.55,kind:'cup'},
+    {from:{...place},to:{...place},dur:0.35,kind:'cup'},
+  ];
+  S.arm.segIdx=0; S.arm.segT=0;
+  setPhase('armPlace');
+  logEvent('arm','机械臂开始移动杯子至靶心上方', {target:{x:+S.target.x.toFixed(3),y:+S.target.y.toFixed(3)}});
+}
+function beginRetract(){
+  const ringNow={...S.arm.desiredRingPos};
+  const lifted={x:ringNow.x,y:ringNow.y,z:ringNow.z+0.11};
+  const stow=stowRingDesired();
+  S.arm.segments=[
+    {from:ringNow,to:lifted,dur:0.40,kind:'ring'},
+    {from:{...lifted},to:stow,dur:0.70,kind:'ring'},
+  ];
+  S.arm.segIdx=0; S.arm.segT=0;
+  setPhase('retract');
+}
+function releaseCup(){
+  const c=S.cup;
+  c.mode='free'; c.vel={...S.arm.ringVel}; c.grounded=false;
+  S.released=true; S.releaseTime=S.simTime;
+  S.supportOfCup='无（空中，刚松爪）';
+  S.place={errAtRelease3:null,maxErrRelease3:0,maxTiltRelease3:0,observeStart:null,maxErrObs:0,maxTiltObs:0,finalErr:null,finalTilt:null};
+  logEvent('release','夹爪打开，杯子脱离承重（2 mm 下落至桌面）',{cupVel:c.vel});
+}
+function cupAxesNow(){
+  return axesFromYawPitchRoll(S.cup.yaw,S.cup.pitch,S.cup.roll);
+}
+function cupBottomCenter(){
+  const ax=cupAxesNow();
+  return vsub(S.cup.pos,vscale(ax.U,CUP_H/2));
+}
+function supportForCup(center){
+  const dx=Math.max(Math.abs(center.x-TARGET_NOMINAL.x)-TABLE_HALF,0);
+  const dy=Math.max(Math.abs(center.y-TARGET_NOMINAL.y)-TABLE_HALF,0);
+  const distRect=Math.hypot(dx,dy);
+  if(distRect<0.035) return {h:TABLE_TOP,type:'桌面'};
+  const sup=supportAtPoint(center.x,center.y);
+  return sup;
+}
+function updateArmAndCup(dt){
+  const arm=S.arm, cup=S.cup, b=S.body;
+  arm.yaw=b.yaw;
+  // desired targets by phase
+  if(S.phase==='walk'||S.phase==='settleStop'||S.phase==='idle'||S.phase==='retreat'||S.phase==='settleRetreat'||S.phase==='observe'||S.phase==='done'){
+    if(cup.mode==='carried'){
+      arm.desiredCupPos=carryCupDesired();
+      arm.desiredRingPos={x:arm.desiredCupPos.x,y:arm.desiredCupPos.y,z:arm.desiredCupPos.z-0.020};
+    } else {
+      arm.desiredRingPos=stowRingDesired();
+    }
+  }
+  // segment progress
+  if((S.phase==='armPlace'||S.phase==='retract')&&arm.segments){
+    const seg=arm.segments[arm.segIdx];
+    if(seg){
+      arm.segT+=dt/seg.dur;
+      const t=sstep(clamp(arm.segT,0,1));
+      const p=vlerp(seg.from,seg.to,t);
+      if(seg.kind==='cup'){ arm.desiredCupPos=p; arm.desiredRingPos={x:p.x,y:p.y,z:p.z-0.020}; }
+      else arm.desiredRingPos=p;
+      if(arm.segT>=1){
+        arm.segIdx++; arm.segT=0;
+        if(arm.segIdx>=arm.segments.length){
+          if(S.phase==='armPlace'){ setPhase('release'); logEvent('arm','杯子已下降至桌面上方 2 mm，开始开爪'); }
+          else if(S.phase==='retract'){ setPhase('retreat'); logEvent('arm','托盘环已抬起脱离杯子并收回，机械臂完全撤走承托；机器人开始后退'); }
+        }
+      }
+    }
+  }
+  if(S.phase==='release'){
+    arm.gripOpen=clamp(arm.gripOpen+dt/0.30,0,1);
+    arm.desiredRingPos={x:arm.desiredCupPos.x,y:arm.desiredCupPos.y,z:arm.desiredCupPos.z-0.020};
+    if(arm.gripOpen>=0.12&&cup.mode==='carried')releaseCup();
+    if(arm.gripOpen>=1){ arm.gripOpen=1; beginRetract(); }
+  }
+  // servo follower (actual ring)
+  const wn=12, zeta=1.0;
+  const acc=vscale(vsub(arm.desiredRingPos,arm.actualRingPos),wn*wn);
+  const damp=vscale(arm.ringVel,2*zeta*wn);
+  const a=vsub(acc,damp);
+  arm.ringVel=vadd(arm.ringVel,vscale(a,dt));
+  arm.actualRingPos=vadd(arm.actualRingPos,vscale(arm.ringVel,dt));
+  // shoulder / wrist / elbow (wrist sits behind+above the cup so the post lands on the ring's back rim, never through the cup)
+  arm.shoulder=bodyLocalToWorld(0.15,0,0.10);
+  { const fx=Math.cos(b.yaw), fy=Math.sin(b.yaw);
+    arm.wrist={x:arm.actualRingPos.x-fx*0.075,y:arm.actualRingPos.y-fy*0.075,z:arm.actualRingPos.z+0.095}; }
+  {
+    const d=vsub(arm.wrist,arm.shoulder); let len=vlen(d);
+    const dir=len<1e-9?{x:1,y:0,z:0}:vscale(d,1/len);
+    const clLen=Math.min(len,0.475); const a2=clLen/2, hp=Math.sqrt(Math.max(0.24*0.24-a2*a2,0));
+    const Fh={x:Math.cos(b.yaw),y:Math.sin(b.yaw),z:0};
+    const pref=vadd({x:0,y:0,z:1},vscale(Fh,-0.25));
+    let bend=vsub(pref,vscale(dir,vdot(pref,dir))); if(vlen(bend)<1e-6)bend={x:0,y:0,z:1}; bend=vnorm(bend);
+    arm.elbow=vadd(arm.shoulder,vadd(vscale(dir,a2),vscale(bend,hp)));
+    if(len>0.475)arm.wristEff=vadd(arm.shoulder,vscale(dir,0.475)); else arm.wristEff={...arm.wrist};
+  }
+  // cup carried straight from actual ring
+  if(cup.mode==='carried'){
+    cup.pos={x:arm.actualRingPos.x,y:arm.actualRingPos.y,z:arm.actualRingPos.z+0.020};
+    cup.yaw=b.yaw; cup.pitch=0; cup.roll=0; cup.pitchVel=0; cup.rollVel=0;
+    cup.vel={...arm.ringVel};
+    S.supportOfCup='机械臂夹爪+托盘环（承重）';
+  } else if(cup.mode==='free'){
+    updateFreeCup(dt);
+  }
+  // tray/arm vs cup penetration checks (simplified, documented)
+  if(cup.mode==='free'||cup.mode==='carried'){
+    const ringC=arm.actualRingPos;
+    const horizDist=Math.hypot(ringC.x-cup.pos.x,ringC.y-cup.pos.y);
+    const clearance=(0.061-0.003)-CUP_R_OUT_B; // ring inner 59mm? torus centreline 61 tube 6 -> inner 55mm vs cup; see below corrected
+    // ring torus: centreline radius 0.061, tube 0.006 -> inner clear radius 0.055. Cup outer at ring height ~0.053.
+    const clear2=0.055-0.0535;
+    if(Math.abs(ringC.z-(cup.pos.z-CUP_H/2))<CUP_H){ // ring plane within cup height band
+      const pen=horizDist-clear2;
+      if(pen>0)recordPen(pen,'杯-托盘环',cup.pos);
+    }
+    // gripper pads gap (pad half-thickness 0.005, centre offset 0.060 + opening)
+    const padOffset=0.060+arm.gripOpen*0.022;
+    const padFaceGap=padOffset-0.005-0.0535;
+    if(padFaceGap<0)recordPen(-padFaceGap,'杯-夹爪',cup.pos);
+  }
+}
+function updateFreeCup(dt){
+  const c=S.cup;
+  c.vel.z-=9.81*dt;
+  c.pos=vadd(c.pos,vscale(c.vel,dt));
+  const axBefore=cupAxesNow();
+  const up= axBefore.U;
+  const horiz= Math.sqrt(Math.max(0,1-up.z*up.z));
+  const effBottom=c.pos.z-CUP_H/2*up.z-CUP_R_OUT_B*horiz;
+  const sup=supportForCup(c.pos);
+  if(effBottom<sup.h){
+    recordPen(sup.h-effBottom,'杯-桌面',c.pos);
+    c.pos.z+=(sup.h-effBottom);
+    if(c.vel.z<0){ const imp=-c.vel.z; c.vel.z=imp>0.25?-c.vel.z*0.10:0; }
+    const fr=Math.exp(-dt*10); c.vel.x*=fr; c.vel.y*=fr;
+    c.grounded=true; c.groundTime+=dt;
+    // tilt spring to upright when supported
+    const k=140,cc=14;
+    c.pitchVel+=(-k*c.pitch-cc*c.pitchVel)*dt;
+    c.rollVel+=(-k*c.roll-cc*c.rollVel)*dt;
+    c.pitch+=c.pitchVel*dt; c.roll+=c.rollVel*dt;
+    S.supportOfCup=sup.type+'（承重）';
+    if(sup.type!=='桌面')c.fallen=true;
+  } else {
+    c.grounded=false; c.groundTime=0;
+    const dr=Math.exp(-dt*0.4); c.pitchVel*=dr; c.rollVel*=dr;
+    c.pitch+=c.pitchVel*dt; c.roll+=c.rollVel*dt;
+    S.supportOfCup='无（空中）';
+  }
+  const tilt=Math.acos(clamp(cupAxesNow().U.z,-1,1))*180/Math.PI;
+  if(tilt>35)c.fallen=true;
+}
+/* ---------- liquid ---------- */
+function liquidUpdate(dt){
+  const L=S.liquid, cup=S.cup;
+  // cup acceleration (smoothed finite difference)
+  const rawVel=dt>0?vscale(vsub(cup.pos,cup.prevPos),1/dt):V();
+  const av=1-Math.exp(-dt*10);
+  cup.velSm=vlerp(cup.velSm,rawVel,av);
+  const rawAcc=dt>0?vscale(vsub(cup.velSm,cup.prevVelSm),1/dt):V();
+  const aa=1-Math.exp(-dt*6);
+  cup.accSm=vlerp(cup.accSm,rawAcc,aa);
+  cup.prevPos={...cup.pos}; cup.prevVelSm={...cup.velSm};
+  // target normal from effective gravity
+  const gEff={x:-cup.accSm.x,y:-cup.accSm.y,z:-9.81-cup.accSm.z};
+  const gl=vlen(gEff);
+  let tAx=L.ax, tAy=L.ay;
+  if(gl>1.0){
+    const nT=vscale(gEff,-1/gl);
+    if(nT.z>0.2){ tAx=clamp(nT.x/nT.z,-0.85,0.85); tAy=clamp(nT.y/nT.z,-0.85,0.85); }
+  }
+  const wn=2*Math.PI*1.4, zeta=0.35;
+  L.axVel+=((wn*wn*(tAx-L.ax)-2*zeta*wn*L.axVel))*dt;
+  L.ayVel+=((wn*wn*(tAy-L.ay)-2*zeta*wn*L.ayVel))*dt;
+  L.ax+=L.axVel*dt; L.ay+=L.ayVel*dt;
+  const uW=vnorm({x:L.ax,y:L.ay,z:1});
+  L.tiltDeg=Math.acos(clamp(uW.z,-1,1))*180/Math.PI;
+  const ax=cupAxesNow();
+  let nCup=vnorm({x:vdot(uW,ax.F),y:vdot(uW,ax.L),z:vdot(uW,ax.U)});
+  L.nCup=nCup;
+  if(L.volMl>0){
+    // retainable volume: plane through lowest rim point
+    const hn=Math.hypot(nCup.x,nCup.y);
+    let vRetain=CUP_CAP_ML;
+    if(hn>1e-6&&nCup.z>0.05){
+      const xr=CUP_R_IN*nCup.x/hn, yr=CUP_R_IN*nCup.y/hn;
+      const haRet=CUP_H_IN-(nCup.x*xr+nCup.y*yr)/Math.max(nCup.z,0.05);
+      vRetain=volumeBelowPlane(haRet,nCup)*1e6;
+    }
+    if(L.volMl>vRetain+1e-9){
+      const spill=L.volMl-vRetain;
+      L.volMl=vRetain; L.spilledMl+=spill; L.spillEvents++;
+      S.pendingVisualSpillMl+=spill;
+      logEvent('spill',`溢出 ${spill.toFixed(2)} mL（保留体积 ${vRetain.toFixed(1)} mL）`,{remainingMl:+L.volMl.toFixed(2),spilledMl:+L.spilledMl.toFixed(2)});
+      spawnSpillDroplets(spill,nCup,ax);
+    }
+  }
+  L.ha=solvePlaneHa(Math.max(L.volMl,0),nCup);
+  L.dirty=true;
+}
+function spawnSpillDroplets(spillMl,nCup,ax){
+  const hn=Math.hypot(nCup.x,nCup.y);
+  if(hn<1e-6)return;
+  const xr=CUP_R_IN*nCup.x/hn, yr=CUP_R_IN*nCup.y/hn;
+  // rim point (inner top) in world: cup local z(rel centre)= -H/2+bottomT+H_IN
+  const lz=-CUP_H/2+CUP_BOTTOM_T+CUP_H_IN;
+  const rimW=vadd(S.cup.pos,vadd(vadd(vscale(ax.F,xr),vscale(ax.L,yr)),vscale(ax.U,lz)));
+  const downLocal=vnorm({x:nCup.x,y:nCup.y,z:0});
+  const downWorld=vnorm(vadd(vscale(ax.F,downLocal.x),vscale(ax.L,downLocal.y)));
+  let guard=0;
+  while(S.pendingVisualSpillMl>0.4&&guard++<6){
+    S.pendingVisualSpillMl-=0.4;
+    const m=dropPool[dropIdx%dropPool.length]; dropIdx++;
+    const r=0.006;
+    const p={x:rimW.x+(Math.sin(S.step*12.9898)*0.5)*0.004,y:rimW.y+(Math.cos(S.step*7.233)*0.5)*0.004,z:rimW.z};
+    m.visible=true; m.scale.set(r,r*1.25,r); setPos(m,p);
+    S.droplets.push({pos:{...p},vel:vadd(vscale(S.cup.velSm,0.65),vadd(vscale(downWorld,0.07),{x:0,y:0,z:0.02})),mesh:m,vol:0.4,landed:false});
+  }
+  if(S.droplets.length>120){ const old=S.droplets.splice(0,S.droplets.length-120); old.forEach(d=>{ if(!d.landed)d.mesh.visible=false; }); }
+}
+function updateDroplets(dt){
+  for(const d of S.droplets){
+    if(d.landed)continue;
+    d.vel.z-=9.81*dt;
+    d.pos=vadd(d.pos,vscale(d.vel,dt));
+    const sup=supportAtPoint(d.pos.x,d.pos.y);
+    const rr=0.006;
+    if(d.pos.z<=sup.h+rr){
+      d.landed=true; d.mesh.visible=false;
+      const sr=clamp(0.006*Math.cbrt(Math.max(d.vol,0.01)/0.4)*2.2,0.005,0.024);
+      const stain=stainPool[stainIdx%stainPool.length]; stainIdx++;
+      const sn=terrainNormal(d.pos.x,d.pos.y);
+      if(sup.type==='桌面'){ stain.quaternion.identity(); }
+      else stain.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),T3(sn));
+      stain.scale.set(sr,1,sr);
+      setPos(stain,{x:d.pos.x,y:d.pos.y,z:sup.h+0.0018});
+      stain.visible=true;
+      d.stainMesh=stain;
+    } else {
+      setPos(d.mesh,d.pos);
+    }
+  }
+  // recycle landed far behind? keep all stains; droplets array capped at spawn
+  if(S.droplets.length>140)S.droplets=S.droplets.filter(d=>!d.landed);
+}
+/* ---------- place tracking ---------- */
+function updatePlaceTracking(){
+  if(!S.released)return;
+  const bc=cupBottomCenter();
+  const errMm=Math.hypot(bc.x-S.target.x,bc.y-S.target.y)*1000;
+  const tiltDeg=Math.acos(clamp(cupAxesNow().U.z,-1,1))*180/Math.PI;
+  const tRel=S.simTime-S.releaseTime;
+  if(tRel<=3.0){ S.place.maxErrRelease3=Math.max(S.place.maxErrRelease3,errMm); S.place.maxTiltRelease3=Math.max(S.place.maxTiltRelease3,tiltDeg); }
+  if(S.place.errAtRelease3===null&&tRel>=3.0)S.place.errAtRelease3=errMm;
+  if(S.phase==='observe'){
+    if(S.place.observeStart===null)S.place.observeStart=S.simTime;
+    S.place.maxErrObs=Math.max(S.place.maxErrObs,errMm);
+    S.place.maxTiltObs=Math.max(S.place.maxTiltObs,tiltDeg);
+  }
+  S._curErrMm=errMm; S._curTiltDeg=tiltDeg;
+}
+/* ---------- phase machine ---------- */
+function allSettled(){
+  return S.legs.every(l=>l.state==='stance'&&Math.hypot(l.footTarget.x-l.settleCurr.x,l.footTarget.y-l.settleCurr.y)<0.018&&l.measure.contact);
+}
+function physicsStep(dt){
+  S.coll.stepMax=0;
+  S.simTime+=dt; S.step++; S.phaseTime+=dt;
+  if(S.phase==='calibration'){
+    const c=S.cup;
+    const targetRad=S.calib.tiltDeg*Math.PI/180;
+    const maxStep=25*Math.PI/180*dt;
+    const cur=-c.pitch; // pitch negative = tilt toward +F handled in slider mapping: use roll for sideways tilt
+    // tilt around forward axis (roll): cup centre fixed at CALIB_CUP_CENTER
+    let dRoll=targetRad-c.roll;
+    c.roll+=clamp(dRoll,-maxStep,maxStep);
+    c.yaw=0.4; c.pitch=0;
+    c.pos={...CALIB_CUP_CENTER}; c.vel=V(); c.velSm=V(); c.accSm=V();
+    S._axes=axesFromYawPitchRoll(S.body.yaw,S.body.pitch,S.body.roll);
+    S.legs.forEach(l=>{ /* keep robot static; IK already valid */ });
+    liquidUpdate(dt);
+    updateDroplets(dt);
+    // collisions negligible in calib except cup vs stand omitted intentionally (clamp holds cup)
+    return;
+  }
+  // target application at final-straight entry
+  if(!S.targetApplied&&S.phase==='walk'&&S.body.s>=S_TURN_END){
+    const fwd={x:0,y:1}, left={x:-1,y:0};
+    S.target={x:TARGET_NOMINAL.x+fwd.x*S.offAlong+left.x*S.offCross,
+              y:TARGET_NOMINAL.y+fwd.y*S.offAlong+left.y*S.offCross, z:TABLE_TOP};
+    S.targetApplied=true;
+    logEvent('target',`进入末段平路：应用目标偏移 纵向 ${Math.round(S.offAlong*1000)} mm / 横向 ${Math.round(S.offCross*1000)} mm（此前未开始下降放杯）`,
+      {target:{x:+S.target.x.toFixed(4),y:+S.target.y.toFixed(4)}});
+    $('targetNote').innerHTML=`<b>靶心偏移已在进入末段平路时应用</b>（纵 ${Math.round(S.offAlong*1000)} mm / 横 ${Math.round(S.offCross*1000)} mm），本次运行锁定。`;
+    $('offAlong').disabled=true; $('offCross').disabled=true; $('btnRandomOffset').disabled=true;
+  }
+  updateBody(dt);
+  updateLegs(dt);
+  measureContacts(dt);
+  updateArmAndCup(dt);
+  liquidUpdate(dt);
+  updateDroplets(dt);
+  updatePlaceTracking();
+  // collision duration bookkeeping
+  if(S.coll.stepMax>0.003){ S.coll.durAbove3+=dt; S.coll.contAbove3+=dt; } else S.coll.contAbove3=0;
+  // phase transitions driven by state
+  if(S.phase==='walk'&&S.body.s>=S_STOP-0.001&&Math.abs(S.body.v)<0.03){
+    setPhase('settleStop'); logEvent('phase','到达放杯停止点，开始停稳对位（脚步收至标称位）',{s:+S.body.s.toFixed(3)});
+  } else if(S.phase==='settleStop'){
+    if(S.phaseTime>2.6){ logEvent('phase','对位超时仍未完全收拢，继续放杯（原始误差照常报告）'); beginArmPlace(); }
+    else if(allSettled()&&S.phaseTime>0.25) beginArmPlace();
+  } else if(S.phase==='retreat'&&S.body.s<=S_RETREAT+0.001&&Math.abs(S.body.v)<0.02){
+    setPhase('settleRetreat'); logEvent('phase','后退到达终点（已退 ≥1 个躯干长），停稳脚步');
+  } else if(S.phase==='settleRetreat'){
+    if(S.phaseTime>2.6||(allSettled()&&S.phaseTime>0.25)){ setPhase('observe'); logEvent('phase','进入放杯后 3 s 观察窗（杯子已脱离承重，机器人静止）'); }
+  } else if(S.phase==='observe'&&S.phaseTime>=3.0){
+    S.place.finalErr=S._curErrMm!==undefined?S._curErrMm:null;
+    S.place.finalTilt=S.place.maxTiltObs;
+    finalizeRun('completed-check');
+  }
+  // timeout
+  if(S.started&&S.phase!=='done'&&S.phase!=='timeout'){
+    const limit=timeLimit();
+    if(S.simTime-S.runStartTime>limit){
+      logEvent('timeout',`超过试跑时限 ${limit.toFixed(1)} s，停止并记为超时`);
+      finalizeRun('timeout');
+    }
+  }
+}
+function timeLimit(){ return 1.5*ROUTE_LEN/S.runSpeed+10; }
+function runElapsed(){ return S.started?Math.max(S.simTime-S.runStartTime,0):0; }
+
+/* ---------- results ---------- */
+function obviousPenetration(){
+  return S.coll.max>0.008||(S.coll.max>0.003&&S.coll.durAbove3>=0.10);
+}
+function deliveredOK(){
+  return S.released&&!S.cup.fallen&&S.supportOfCup.startsWith('桌面');
+}
+function finalizeRun(kind){
+  if(S.resultFinalized&&kind!=='timeout')return;
+  if(S.phase==='done'||S.phase==='timeout'){ /* already */ }
+  const delivered=deliveredOK();
+  const status=kind==='timeout'?'超时':(delivered?'完成':'失败');
+  const slipMm=currentMaxSlipMm();
+  const coffeePct=S.liquid.volMl/CUP_V0_ML*100;
+  const finalErr=(S.phase==='observe'||S.place.finalErr!==null)?S.place.finalErr:(S.released?null:null);
+  // if observe just completed, finalErr set before call
+  const res={
+    configId:configId(), speed:S.runSpeed, h:S.h, offAlongMm:Math.round(S.offAlong*1000), offCrossMm:Math.round(S.offCross*1000),
+    status, delivered, duration:+runElapsed().toFixed(2), limit:+timeLimit().toFixed(2),
+    maxSlipMm:+slipMm.toFixed(3), stanceSegments:S.stanceSegments.length,
+    coffeeMl:+S.liquid.volMl.toFixed(2), coffeePct:+coffeePct.toFixed(2), spilledMl:+S.liquid.spilledMl.toFixed(2),
+    placeErrMm:(S.place.finalErr!==null&&S.place.finalErr!==undefined)?+S.place.finalErr.toFixed(2):null,
+    errAtRelease3:S.place.errAtRelease3!==null?+S.place.errAtRelease3.toFixed(2):null,
+    maxTiltRelease3:+S.place.maxTiltRelease3.toFixed(2), maxTiltObs:+S.place.maxTiltObs.toFixed(2),
+    maxPenMm:+(S.coll.max*1000).toFixed(2), floatingViolated:S.floating.violated,
+    dynamic:S.dynamicFlag, source:S.runSource, step:S.step,
+  };
+  S.lastResult=res; S.resultFinalized=true;
+  S.playing=false;
+  setPhase(kind==='timeout'?'timeout':'done');
+  // record into grid
+  const key=S.runSpeed.toFixed(2)+'|'+S.h.toFixed(2);
+  let recorded=false;
+  if(S.runSource==='grid'){ gridResults[key]=res; recorded=true; }
+  else if(!S.dynamicFlag){ gridResults[key]=res; recorded=true; }
+  updateGridUI();
+  const banner=$('resultBanner');
+  const gatesPass=computeGates(res).every(g=>g.state==='pass');
+  if(status==='完成'&&gatesPass){ banner.className='ok'; }
+  else banner.className='bad';
+  banner.innerHTML=resultBannerHTML(res,recorded);
+  logEvent('result',`试跑结束：${status}`,res);
+  if(gridActive&&!gridStopFlag){
+    const q=gridQueue.slice();
+    if(q.length){ const nxt=q[0]; pendingNextGrid={frames:25,next:nxt}; }
+    else { gridActive=false; $('gridStatus').textContent='全部 9 格已运行完毕（或队列已空）。点任一格可载入其配置手动复跑。'; }
+  }
+}
+function gatesForLive(){
+  return computeGates(null);
+}
+function computeGates(res){
+  const slipMm=res?res.maxSlipMm:currentMaxSlipMm();
+  const segCount=res?res.stanceSegments:S.stanceSegments.length;
+  const coffeePct=res?res.coffeePct:S.liquid.volMl/CUP_V0_ML*100;
+  const finalErr=res?res.placeErrMm:S.place.finalErr;
+  const tiltObs=res?res.maxTiltObs:S.place.maxTiltObs;
+  const tiltRel=res?res.maxTiltRelease3:S.place.maxTiltRelease3;
+  const penMm=res?res.maxPenMm:S.coll.max*1000;
+  const done=res?(res.status==='完成'||res.status==='失败'):(S.phase==='done');
+  const timedOut=res?res.status==='超时':S.phase==='timeout';
+  const mk=(label,value,state)=>({label,value,state});
+  return [
+    mk('时限内完成全部路段', timedOut?`超时（>${fmt(res?res.limit:timeLimit(),1)} s）`:(done?'已完成':'进行中…'),
+       timedOut?'fail':(done?'pass':'pend')),
+    mk('最大支撑滑移 ≤ 3 mm', segCount>0?fmt(slipMm,2)+' mm':'(无支撑段)', segCount===0?'pend':(slipMm<=3?'pass':'fail')),
+    mk('无明显穿越/悬浮推进', `${fmt(penMm,2)} mm${S.floating.violated||(res&&res.floatingViolated)?' · 悬空!':''}`,
+       obviousPenetration()||S.floating.violated||(res&&res.floatingViolated)?'fail':'pass'),
+    mk('咖啡保留 ≥ 初始 90%', fmt(coffeePct,2)+' %', coffeePct>=90?'pass':'fail'),
+    mk('放杯误差 ≤ 10 mm', finalErr===null||finalErr===undefined?'未完成':fmt(finalErr,2)+' mm',
+       (finalErr===null||finalErr===undefined)?'pend':(finalErr<=10?'pass':'fail')),
+    mk('撤承重后 3 s 倾角 ≤ 5°', S.place.errAtRelease3===null&&!(res&&res.errAtRelease3!==null)?'未完成':fmt(tiltRel,1)+'°',
+       (S.place.errAtRelease3===null&&!(res&&res.errAtRelease3!==null))?'pend':(tiltRel<=5?'pass':'fail')),
+    mk('观察窗倾角 ≤ 5°', S.place.observeStart===null&&!(res&&res.maxTiltObs>0)?'未完成':fmt(tiltObs,1)+'°',
+       (S.place.observeStart===null&&!(res&&res.maxTiltObs>0))?'pend':(tiltObs<=5?'pass':'fail')),
+  ];
+}
+function resultBannerHTML(r,recorded){
+  const f=v=>v===null?'未完成':fmt(v,2)+' mm';
+  return `<b>${r.status}</b> · ${r.configId} · 用时 ${fmt(r.duration,1)} s / 时限 ${fmt(r.limit,1)} s<br>`+
+    `最大滑移 ${fmt(r.maxSlipMm,2)} mm · 咖啡剩余 ${fmt(r.coffeePct,1)}%（${fmt(r.coffeeMl,1)} mL）· 放杯误差 ${f(r.placeErrMm)}<br>`+
+    (r.dynamic?'动态干预运行，结果单独报告，不计入 9 格。':(recorded?'已记入对应 3×3 格。':'未记入 9 格。'))+
+    `<br><span style="color:var(--dim)">作品自报测量，待独立复核；原始数值见导出 JSON/CSV。</span>`;
+}
+function configId(){
+  const sp=S.runSource==='grid'||S.started?S.runSpeed:S.speedCmd;
+  return `v${fmt(sp,2)}-h${fmt(S.h,2)}-off${Math.round(S.offAlong*1000)},${Math.round(S.offCross*1000)}`;
+}
+
+/* ================= reset ================= */
+function resetSim(opts={}){
+  const speed=opts.speed!==undefined?opts.speed:S.speedCmd;
+  const h=opts.h!==undefined?opts.h:S.appliedH;
+  S.speedCmd=speed; S.runSpeed=speed;
+  if(opts.h!==undefined||S.appliedH!==h||opts.forceTerrain){ S.h=h; S.appliedH=h; S.pendingH=h; buildTerrain(h); }
+  if(opts.canonicalOffset){ S.offAlong=0; S.offCross=0; $('offAlong').value=0; $('offCross').value=0; }
+  else { S.offAlong=clamp(parseFloat($('offAlong').value||0)/1000,-0.02,0.02); S.offCross=clamp(parseFloat($('offCross').value||0)/1000,-0.02,0.02); }
+  $('offAlong').disabled=false; $('offCross').disabled=false; $('btnRandomOffset').disabled=false;
+  $('targetNote').textContent='偏移只在机器人进入末段平路（转弯结束节点）时应用一次，应用后锁定直至重置。桌子位置与尺寸在所有配置中不变。';
+  S.target={x:TARGET_NOMINAL.x,y:TARGET_NOMINAL.y,z:TABLE_TOP}; S.targetApplied=false;
+  S.simTime=0; S.step=0; S.runStartTime=0; S.started=false;
+  S.body={s:-0.05,v:0,yaw:0,pitch:0,roll:0,z:0,pos:V(X0-0.05,Y0,0),vel:V(),travel:0};
+  { const g=(groundAtS(-0.24)+groundAtS(-0.05)+groundAtS(0.14))/3;
+    S.body.z=g+BODY_CLEAR; S.body.pos=V(X0-0.05,Y0,S.body.z); }
+  S._axes=axesFromYawPitchRoll(0,0,0);
+  S.legs=LEG_DEFS.map(def=>({
+    def, state:'stance',
+    hip:V(), knee:V(), footTarget:V(), footActual:V(), foothold:V(), homeCurr:V(),
+    swingFrom:V(), swingTo:V(), swingT:0, swingDur:0.4, clearance:0.055,
+    measure:{contact:false,lost:0,mark:null,segStartStep:0,segStartTime:0,curMax:0,curSlip:0,dur:0,object:'—'},
+    _gap:0,
+  }));
+  S.legs.forEach(leg=>{
+    leg.homeCurr=homeWorld(leg,S.body.s,0);
+    const stag=(leg.def.group==='A'?0.05:-0.05);
+    const sx=leg.homeCurr.x+stag, sy=leg.homeCurr.y; // yaw=0 at reset, forward=+X
+    leg.foothold={x:sx,y:sy,z:groundWorld(sx,sy)};
+    leg.footTarget={...leg.foothold}; leg.footActual={...leg.foothold};
+  });
+  S.stanceSegments=[]; S.activeSegMax=0;
+  S.cup={pos:V(),vel:V(),prevPos:V(),velSm:V(),prevVelSm:V(),accSm:V(),pitch:0,roll:0,pitchVel:0,rollVel:0,yaw:0,mode:'carried',grounded:false,groundTime:0,fallen:false};
+  S.liquid={nCup:{x:0,y:0,z:1},ha:CUP_H_IN*0.7,volMl:CUP_V0_ML,spilledMl:0,spillEvents:0,ax:0,ay:0,axVel:0,ayVel:0,tiltDeg:0,pendingVisual:0,dirty:true};
+  S.pendingVisualSpillMl=0;
+  const cc=carryCupDesired();
+  S.arm={actualRingPos:{x:cc.x,y:cc.y,z:cc.z-0.020},ringVel:V(),desiredRingPos:{x:cc.x,y:cc.y,z:cc.z-0.020},desiredCupPos:{...cc},gripOpen:0,segments:null,segIdx:0,segT:0,yaw:0,shoulder:V(),elbow:V(),wrist:V(),wristEff:V()};
+  S.cup.pos={...cc}; S.cup.prevPos={...cc};
+  S.supportOfCup='机械臂夹爪+托盘环（承重）';
+  S.released=false; S.releaseTime=null;
+  S.place={errAtRelease3:null,maxErrRelease3:0,maxTiltRelease3:0,observeStart:null,maxErrObs:0,maxTiltObs:0,finalErr:null,finalTilt:null};
+  S._curErrMm=undefined; S._curTiltDeg=undefined;
+  S.coll={max:0,worst:null,durAbove3:0,contAbove3:0,stepMax:0,by:{}};
+  S.droplets=[]; S.stains=[];
+  dropPool.forEach((m,i)=>m.visible=false); stainPool.forEach(m=>m.visible=false);
+  dropIdx=0; stainIdx=0; footholdIdx=0; footholdPool.forEach(m=>{m.visible=false;m.userData.on=false;});
+  S.events=[]; S.floating={timer:0,violated:false,maxDur:0};
+  S.dynamicFlag=false; S.resultFinalized=false; S.lastResult=null;
+  S.runSource=opts.source||'manual';
+  S.calib={tiltDeg:0,tiltCur:0};
+  setPhase('idle'); S.playing=false; simAcc=0;
+  // derived IK once
+  updateLegs(0.0001);
+  // start measured contacts at initial footholds
+  S.legs.forEach(leg=>{
+    const fa=leg.footActual; const g=groundWorld(fa.x,fa.y);
+    const m=leg.measure; m.contact=true; m.mark={x:fa.x,y:fa.y,z:g}; m.segStartTime=0; m.segStartStep=0; m.curMax=0; m.dur=0; m.lost=0; m.curSlip=0; m.object=contactObjectAt(m.mark);
+    spawnFootholdMark(m.mark,terrainNormal(fa.x,fa.y),leg.def.css);
+    armShoulderInit();
+  });
+  // arm derived
+  updateArmDerivedOnly();
+  // liquid plane upright
+  S.liquid.ha=solvePlaneHa(S.liquid.volMl,{x:0,y:0,z:1});
+  // UI sync
+  syncSeg('#segSpeed button','speed',S.speedCmd);
+  syncSeg('#segH button','h',S.appliedH);
+  const banner=$('resultBanner'); banner.className=''; banner.textContent='尚未试跑。选择速度与 h 后按“开始 / 继续”。正式运行、9 格验收与动态干预彼此分开记账。';
+  if(S.appliedH!==undefined)$('terrainNote').textContent='空闲时改高立即重置生效；运行中改为待应用——仅在地形进入节点（s = 0.10 m，坡道前）且前方路段未被足端接触时应用。已过节点则本次运行不应用。';
+  logEvent('reset',`重置完成：v=${fmt(S.runSpeed,2)} m/s, h=${fmt(S.h,2)} m`);
+}
+function armShoulderInit(){ S.arm.shoulder=bodyLocalToWorld(0.15,0,0.10); }
+function updateArmDerivedOnly(){
+  const arm=S.arm,b=S.body;
+  arm.shoulder=bodyLocalToWorld(0.15,0,0.10);
+  { const fx=Math.cos(b.yaw), fy=Math.sin(b.yaw);
+    arm.wrist={x:arm.actualRingPos.x-fx*0.075,y:arm.actualRingPos.y-fy*0.075,z:arm.actualRingPos.z+0.095}; }
+  const d=vsub(arm.wrist,arm.shoulder); let len=vlen(d); const dir=len<1e-9?{x:1,y:0,z:0}:vscale(d,1/len);
+  const clLen=Math.min(len,0.475),a2=clLen/2,hp=Math.sqrt(Math.max(0.24*0.24-a2*a2,0));
+  const Fh={x:Math.cos(b.yaw),y:Math.sin(b.yaw),z:0};
+  const pref=vadd({x:0,y:0,z:1},vscale(Fh,-0.25));
+  let bend=vsub(pref,vscale(dir,vdot(pref,dir))); if(vlen(bend)<1e-6)bend={x:0,y:0,z:1}; bend=vnorm(bend);
+  arm.elbow=vadd(arm.shoulder,vadd(vscale(dir,a2),vscale(bend,hp)));
+  arm.wristEff=len>0.475?vadd(arm.shoulder,vscale(dir,0.475)):{...arm.wrist};
+}
+function syncSeg(sel,attr,val){
+  document.querySelectorAll(sel).forEach(b=>{ b.classList.toggle('active',Math.abs(parseFloat(b.dataset[attr])-val)<1e-9); });
+}
+
+/* ================= render sync ================= */
+function syncRender(){
+  const b=S.body, ax=S._axes;
+  bodyGroup.position.copy(T3(b.pos));
+  bodyGroup.quaternion.copy(quatFromAxes(ax.F,ax.L,ax.U));
+  const showMeasure=$('chkMeasure').checked;
+  S.legs.forEach((leg,i)=>{
+    const lm=legMeshes[i];
+    setBetween(lm.upper,leg.hip,leg.knee);
+    setBetween(lm.lower,leg.knee,leg.footActual);
+    setPos(lm.knee,leg.knee); setPos(lm.hipM,leg.hip);
+    setPos(lm.pad,{x:leg.footActual.x,y:leg.footActual.y,z:leg.footActual.z+0.003});
+    const m=leg.measure;
+    if(showMeasure&&m.contact&&m.mark){
+      setPos(lm.mark,{x:m.mark.x,y:m.mark.y,z:m.mark.z+0.002});
+      lm.mark.visible=true;
+      const arr=lm.line.geometry.getAttribute('position').array;
+      const A=T3({x:m.mark.x,y:m.mark.y,z:m.mark.z+0.004}), B=T3({x:leg.footActual.x,y:leg.footActual.y,z:leg.footActual.z+0.004});
+      arr[0]=A.x;arr[1]=A.y;arr[2]=A.z;arr[3]=B.x;arr[4]=B.y;arr[5]=B.z;
+      lm.line.geometry.getAttribute('position').needsUpdate=true;
+      const slipMm=m.curSlip*1000;
+      lm.line.material.color.set(slipMm>3?0xf87171:(slipMm>1?0xfbbf24:0x4ade80));
+      lm.line.visible=true;
+    } else { lm.mark.visible=false; lm.line.visible=false; }
+  });
+  footholdPool.forEach(m=>{ m.visible=!!m.userData.on&&showMeasure; });
+  // arm
+  const arm=S.arm;
+  setBetween(armMeshes.upper,arm.shoulder,arm.elbow);
+  setBetween(armMeshes.fore,arm.elbow,arm.wristEff||arm.wrist);
+  setPos(armMeshes.elbow,arm.elbow); setPos(armMeshes.shoulder,arm.shoulder); setPos(armMeshes.wrist,arm.wristEff||arm.wrist);
+  setPos(armMeshes.ring,arm.actualRingPos);
+  const armYaw=arm.yaw||b.yaw;
+  const axArm=axesFromYawPitchRoll(armYaw,0,0);
+  { const rimBack=vadd(arm.actualRingPos,vadd(vscale(axArm.F,-0.061),{x:0,y:0,z:0.008}));
+    setBetween(armMeshes.wristPost,arm.wristEff||arm.wrist,rimBack); }
+  const padOff=0.060+arm.gripOpen*0.022;
+  ['L','R'].forEach(sd=>{
+    const sgn=sd==='L'?1:-1;
+    const pc=vadd(arm.actualRingPos,vscale(axArm.L,sgn*padOff));
+    const mesh=sd==='L'?armMeshes.padL:armMeshes.padR;
+    setPos(mesh,pc); mesh.quaternion.copy(quatFromAxes(axArm.F,axArm.L,axArm.U));
+    const link=sd==='L'?armMeshes.linkL:armMeshes.linkR;
+    setBetween(link,vadd(arm.actualRingPos,vscale(axArm.L,sgn*0.058)),pc);
+  });
+  // cup
+  const cax=cupAxesNow();
+  cupGroup.position.copy(T3(S.cup.pos));
+  cupGroup.quaternion.copy(quatFromAxes(cax.F,cax.L,cax.U));
+  if(S.liquid.dirty){ rebuildLiquidMesh(); S.liquid.dirty=false; }
+  // target marker
+  targetGroup.position.copy(T3({x:S.target.x,y:S.target.y,z:TABLE_TOP+0.002}));
+  targetGroup.visible=showMeasure;
+  // labels
+  const showLabels=$('chkLabels').checked;
+  $('labels').style.display=showLabels?'block':'none';
+  if(showLabels){
+    labelDefs.forEach((d,i)=>{
+      const el=labelEls[i];
+      const v=T3(d.get()).project(camera);
+      if(v.z>1||v.z<-1){ el.style.display='none'; return; }
+      el.style.display='block';
+      el.style.left=((v.x*0.5+0.5)*innerWidth)+'px';
+      el.style.top=((-v.y*0.5+0.5)*innerHeight)+'px';
+    });
+  }
+}
+
+/* ================= HUD ================= */
+const legRowsEl=$('legRows');
+LEG_DEFS.forEach(def=>{
+  const tr=document.createElement('tr'); tr.id='legrow-'+def.id;
+  tr.innerHTML=`<td><span class="dot" style="background:${def.css}"></span>${def.id}</td><td class="c">—</td><td class="s">0.00</td><td class="m">0.00</td><td class="mx">0.00</td><td class="o" style="text-align:right">—</td>`;
+  legRowsEl.appendChild(tr);
+});
+let hudTimer=0;
+function updateHUD(){
+  const b=S.body;
+  $('statPhase').textContent=PHASE_LBL[S.phase]||S.phase;
+  $('hudPhase').textContent=PHASE_LBL[S.phase]||S.phase;
+  $('cfgId').textContent=configId()+(S.dynamicFlag?' · 动态':'');
+  $('hudStep').textContent=S.step;
+  $('hudTime').textContent=fmt(S.simTime,2)+' s';
+  $('robotPos').textContent=`${fmt(b.pos.x,3)}, ${fmt(b.pos.y,3)}, ${fmt(b.pos.z,3)}`;
+  $('statS').textContent=`${fmt(Math.max(b.s,0),3)} / ${fmt(ROUTE_LEN,4)} m`;
+  $('routeProgress').value=clamp(b.s,0,ROUTE_LEN);
+  $('statElapsed').textContent=S.started?`${fmt(runElapsed(),1)} / ${fmt(timeLimit(),1)} s`:`0.0 / ${fmt(timeLimit(),1)} s`;
+  $('statSpeedCmd').textContent=fmt(S.speedCmd,2)+' m/s';
+  $('statSpeedAct').textContent=fmt(Math.abs(b.v),3)+' m/s';
+  // gates
+  const gates=S.lastResult&&S.resultFinalized?computeGates(S.lastResult):computeGates(null);
+  $('gates').innerHTML=gates.map(g=>{
+    const cls=g.state==='pass'?'pass':(g.state==='fail'?'fail':'pend');
+    const sym=g.state==='pass'?'通过':(g.state==='fail'?'未达':'未完成/进行中');
+    return `<li><span>${g.label}</span><span class="gv ${cls}">${g.value} · ${sym}</span></li>`;
+  }).join('');
+  // slip
+  $('slipMaxHud').textContent=fmt(currentMaxSlipMm(),2);
+  $('slipDoneHud').textContent=S.stanceSegments.length;
+  $('slipActiveHud').textContent=S.legs.filter(l=>l.measure.contact).length;
+  $('contactCountHud').textContent=S._contactCount!==undefined?S._contactCount:S.legs.filter(l=>l.measure.contact).length;
+  $('floatHud').innerHTML=S.floating.violated?'<span class="fail">已发生（'+fmt(S.floating.maxDur,2)+' s）</span>':'<span class="pass">无</span>';
+  S.legs.forEach(leg=>{
+    const tr=$('legrow-'+leg.def.id); if(!tr)return;
+    const m=leg.measure;
+    tr.querySelector('.c').innerHTML=m.contact?`<span class="dot" style="background:#4ade80"></span>接触`:`<span class="dot" style="background:#64748b"></span>空中`;
+    tr.querySelector('.s').textContent=fmt((m.curSlip||0)*1000,2);
+    tr.querySelector('.m').textContent=m.contact?fmt(m.curMax*1000,2):'—';
+    let mx=0; S.stanceSegments.forEach(s=>{ if(s.leg===leg.def.id)mx=Math.max(mx,s.maxSlipMm); });
+    tr.querySelector('.mx').textContent=fmt(mx,2);
+    tr.querySelector('.o').textContent=m.contact?m.object:'—';
+  });
+  // coffee
+  const L=S.liquid;
+  $('coffeeRem').textContent=fmt(L.volMl,2);
+  $('coffeePct').textContent=fmt(L.volMl/CUP_V0_ML*100,2)+' %';
+  $('coffeeSpill').textContent=fmt(L.spilledMl,2)+' mL';
+  $('coffeeResidual').textContent=fmt(CUP_V0_ML-(L.volMl+L.spilledMl),3)+' mL';
+  $('sloshTilt').textContent=fmt(L.tiltDeg,1)+'°';
+  $('spillCount').textContent=L.spillEvents;
+  // placement
+  $('placeSupport').textContent=S.supportOfCup;
+  $('targetPos').textContent=`${fmt(S.target.x,3)}, ${fmt(S.target.y,3)}${S.targetApplied?'（已应用）':'（标称，待进入末段应用）'}`;
+  const curErr=S._curErrMm;
+  $('placeErr').textContent=(!S.released||!Number.isFinite(curErr))?'未完成':fmt(curErr,2)+' mm';
+  $('placeRelease3').textContent=(!Number.isFinite(S.place.errAtRelease3))?'未完成':`${fmt(S.place.errAtRelease3,2)} mm · 窗最大 ${fmt(S.place.maxErrRelease3,2)} mm`;
+  if(S.place.finalErr!==null&&S.place.finalErr!==undefined){
+    $('placeObserve').textContent=`最终 ${fmt(S.place.finalErr,2)} mm · 窗最大 ${fmt(S.place.maxErrObs,2)} mm`;
+  } else if(S.phase==='observe'){
+    $('placeObserve').textContent=`观察中… 当前 ${fmt(curErr||0,2)} mm · 窗最大 ${fmt(S.place.maxErrObs,2)} mm`;
+  } else $('placeObserve').textContent='未完成';
+  const tiltNow=S._curTiltDeg;
+  $('cupTiltHud').textContent=!S.released?'—':`${fmt(tiltNow||0,1)}°（撤承重窗最大 ${fmt(S.place.maxTiltRelease3,1)}° / 观察窗 ${fmt(S.place.maxTiltObs,1)}°）`;
+  // collisions
+  const penMm=S.coll.max*1000;
+  $('collMax').textContent=fmt(penMm,2)+' mm';
+  $('collClass').textContent=penMm<=1?'数值接触 (≤1 mm)':(penMm<=3?'微小接触误差':(obviousPenetration()?'明显穿越实体':'短暂显著接触'));
+  $('collWorst').textContent=S.coll.worst?`${S.coll.worst.type} @ (${S.coll.worst.pos.x},${S.coll.worst.pos.y},${S.coll.worst.pos.z}) 步${S.coll.worst.step} t=${S.coll.worst.time}s`:'—';
+  $('collDur').textContent=fmt(S.coll.durAbove3,2)+' s';
+  // events (latest 6)
+  $('eventList').innerHTML=S.events.slice(-6).map(e=>`<li>[${fmt(e.time,1)}s] ${e.msg}</li>`).join('');
+}
+
+/* ================= 3x3 grid ================= */
+const SPEEDS=[0.15,0.25,0.35], HS=[0.03,0.05,0.07];
+const gridKeys={};
+function buildGridUI(){
+  const g=$('grid9'); g.innerHTML='';
+  SPEEDS.forEach(sp=>HS.forEach(h=>{
+    const key=sp.toFixed(2)+'|'+h.toFixed(2); gridKeys[key]={speed:sp,h};
+    const cell=document.createElement('div'); cell.className='cell'; cell.id='cell-'+key.replace('|','_');
+    cell.innerHTML=`<div class="ch"><span>${sp.toFixed(2)} m/s · h ${h.toFixed(2)}</span><span class="st st-none">未运行</span></div><div class="cd">点此格载入配置</div>`;
+    cell.onclick=()=>{
+      if(gridActive)return;
+      document.querySelectorAll('.cell').forEach(c=>c.classList.remove('sel'));
+      cell.classList.add('sel');
+      resetSim({speed:sp,h,source:'manual'});
+      $('gridStatus').textContent=`已载入 ${sp.toFixed(2)} m/s · h=${h.toFixed(2)} m（偏移取左栏输入）。按“开始 / 继续”手动运行；无动态改动时结果记入本格。`;
+    };
+    g.appendChild(cell);
+  }));
+}
+function updateGridUI(){
+  SPEEDS.forEach(sp=>HS.forEach(h=>{
+    const key=sp.toFixed(2)+'|'+h.toFixed(2);
+    const cell=document.getElementById('cell-'+key.replace('|','_')); if(!cell)return;
+    const stEl=cell.querySelector('.st'), cdEl=cell.querySelector('.cd');
+    const isRunning=gridActive&&Math.abs(S.runSpeed-sp)<1e-9&&Math.abs(S.h-h)<1e-9&&!S.resultFinalized&&S.started;
+    const r=gridResults[key];
+    if(isRunning){ stEl.textContent='运行中'; stEl.className='st st-run'; cdEl.innerHTML=`进行中… s=${fmt(Math.max(S.body.s,0),2)} m`; return; }
+    if(!r){ stEl.textContent='未运行'; stEl.className='st st-none'; cdEl.innerHTML='点此格载入该配置'; return; }
+    const cls=r.status==='完成'?'st-done':(r.status==='超时'?'st-timeout':'st-fail');
+    stEl.textContent=r.status+(r.dynamic?' · 动态':''); stEl.className='st '+cls;
+    const slipCls=r.maxSlipMm<=3?'':' style="color:var(--red)"';
+    const cofCls=r.coffeePct>=90?'':' style="color:var(--red)"';
+    const errCls=(r.placeErrMm!==null&&r.placeErrMm<=10)?'':' style="color:var(--red)"';
+    cdEl.innerHTML=`用时 <b>${fmt(r.duration,1)}s</b> · 滑移 <b${slipCls}>${fmt(r.maxSlipMm,2)}mm</b><br>咖啡 <b${cofCls}>${fmt(r.coffeePct,1)}%</b> · 放杯 <b${errCls}>${r.placeErrMm===null?'未完成':fmt(r.placeErrMm,2)+'mm'}</b>`;
+  }));
+}
+
+/* ================= export ================= */
+function roundedVec(v){ return v?{x:+v.x.toFixed(4),y:+v.y.toFixed(4),z:+v.z.toFixed(4)}:null; }
+function snapshot(){
+  const bc=S.released?cupBottomCenter():null;
+  const topDist=S.target?Math.hypot(bc?bc.x-S.target.x:0,bc?bc.y-S.target.y:0):null;
+  return {
+    selfReported:true, note:'作品自报测量，待独立复核（无公共测量层）',
+    configId:configId(), config:{speedCmd:S.speedCmd,runSpeed:S.runSpeed,h:S.h,appliedH:S.appliedH,pendingH:S.pendingH,routeLenHorizontal:ROUTE_LEN,offAlongMm:Math.round(S.offAlong*1000),offCrossMm:Math.round(S.offCross*1000),targetApplied:S.targetApplied,dynamic:S.dynamicFlag,source:S.runSource},
+    physicsStep:S.step, simTime:+S.simTime.toFixed(4), phase:S.phase, phaseLabel:PHASE_LBL[S.phase],
+    robot:{pos:roundedVec(S.body.pos),yaw:+S.body.yaw.toFixed(4),pitch:+S.body.pitch.toFixed(4),roll:+S.body.roll.toFixed(4),s:+S.body.s.toFixed(4),speedActual:+S.body.v.toFixed(4),speedCmd:S.speedCmd},
+    legs:S.legs.map(l=>({
+      id:l.def.id, group:l.def.group, hip:roundedVec(l.hip), knee:roundedVec(l.knee),
+      footReferencePoint:roundedVec(l.footActual), footTarget:roundedVec(l.footTarget),
+      controllerState:l.state, measuredContact:l.measure.contact, contactObject:l.measure.contact?l.measure.object:null,
+      footholdMark:l.measure.mark?roundedVec(l.measure.mark):null, currentSlipMm:l.measure.contact?+(l.measure.curSlip*1000).toFixed(3):null,
+      currentSegmentMaxMm:l.measure.contact?+(l.measure.curMax*1000).toFixed(3):null,
+    })),
+    slip:{maxMm:+currentMaxSlipMm().toFixed(3),completedSegments:S.stanceSegments.length,activeSegments:S.legs.filter(l=>l.measure.contact).length,floatingViolated:S.floating.violated},
+    stanceSegments:S.stanceSegments,
+    cup:{pos:roundedVec(S.cup.pos),bottomCenter:bc?roundedVec(bc):null,vel:roundedVec(S.cup.velSm),yaw:+S.cup.yaw.toFixed(4),pitch:+S.cup.pitch.toFixed(4),roll:+S.cup.roll.toFixed(4),mode:S.cup.mode,fallen:S.cup.fallen,support:S.supportOfCup,releaseTime:S.releaseTime},
+    liquid:{volMl:+S.liquid.volMl.toFixed(3),spilledMl:+S.liquid.spilledMl.toFixed(3),initialMl:+CUP_V0_ML.toFixed(3),capacityMl:+CUP_CAP_ML.toFixed(3),residualMl:+((CUP_V0_ML-(S.liquid.volMl+S.liquid.spilledMl))).toFixed(5),surfaceTiltDeg:+S.liquid.tiltDeg.toFixed(2),nCup:{x:+S.liquid.nCup.x.toFixed(4),y:+S.liquid.nCup.y.toFixed(4),z:+S.liquid.nCup.z.toFixed(4)},planeHaM:+S.liquid.ha.toFixed(5),spillEvents:S.liquid.spillEvents},
+    target:{pos:roundedVec(S.target),nominal:roundedVec(TARGET_NOMINAL),applied:S.targetApplied},
+    place:{released:S.released,errAtRelease3Mm:S.place.errAtRelease3, maxErrRelease3Mm:+S.place.maxErrRelease3.toFixed(3),maxTiltRelease3Deg:+S.place.maxTiltRelease3.toFixed(2),finalErrMm:S.place.finalErr,maxErrObsMm:+S.place.maxErrObs.toFixed(3),maxTiltObsDeg:+S.place.maxTiltObs.toFixed(2)},
+    arm:{shoulder:roundedVec(S.arm.shoulder),elbow:roundedVec(S.arm.elbow),wrist:roundedVec(S.arm.wristEff||S.arm.wrist),ring:roundedVec(S.arm.actualRingPos),gripOpen:+S.arm.gripOpen.toFixed(3)},
+    collisions:{maxDepthMm:+(S.coll.max*1000).toFixed(3),worst:S.coll.worst,durationAbove3MmS:+S.coll.durAbove3.toFixed(3),byTypeMm:Object.fromEntries(Object.entries(S.coll.by).map(([k,v])=>[k,+(v*1000).toFixed(3)]))},
+    result:S.lastResult, gridResults, events:S.events.slice(-100),
+  };
+}
+function download(name,text,type){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type:type||'application/json'}));
+  a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+
+/* ================= run control ================= */
+function startRun(){
+  if(S.phase==='calibration'){ logEvent('warn','倾杯校验中：完成校验并重置后才能开始正式送杯'); return; }
+  if(S.phase==='done'||S.phase==='timeout'){ resetSim({speed:S.speedCmd,h:S.appliedH,source:S.runSource==='grid'?'manual':S.runSource}); }
+  if(!S.started){ S.started=true; S.runStartTime=S.simTime; S.runSpeed=S.speedCmd; setPhase('walk'); logEvent('run',`开始试跑 ${configId()}（时限 ${fmt(timeLimit(),1)} s）`); }
+  else if(S.phase==='idle') setPhase('walk');
+  S.playing=true;
+}
+function beginGridNext(cfg){
+  resetSim({speed:cfg.speed,h:cfg.h,source:'grid',canonicalOffset:true});
+  S.boost=5; S.playbackRate=5;
+  syncSeg('#segRate button','rate',5);
+  startRun();
+  $('gridStatus').textContent=`9 格运行中：v=${cfg.speed.toFixed(2)} m/s · h=${cfg.h.toFixed(2)} m（5× 步进加速，物理步长 1/120 s 不变）`;
+}
+function stopGridAll(){
+  gridActive=false; gridStopFlag=true; gridQueue=[]; pendingNextGrid=null;
+  $('gridStatus').textContent='已停止自动队列。当前格可手动暂停/继续；已完成格结果保留。';
+}
+
+/* ---------- UI bindings ---------- */
+$('btnPlay').onclick=()=>{ startRun(); };
+$('btnPause').onclick=()=>{ S.playing=false; simAcc=0; };
+$('btnReset').onclick=()=>{ if(gridActive){stopGridAll();} resetSim({speed:S.speedCmd,h:S.pendingH!==S.appliedH?S.appliedH:S.appliedH,source:'manual'}); S.boost=1; };
+$('btnStep').onclick=()=>{ S.playing=false; if(!S.started&&S.phase!=='calibration')startRun(); S.playing=false; physicsStep(1/120); syncRender(); updateHUD(); };
+$('btnStep05').onclick=()=>{ S.playing=false; if(!S.started&&S.phase!=='calibration')startRun(); S.playing=false; for(let i=0;i<60;i++)physicsStep(1/120); syncRender(); updateHUD(); };
+document.querySelectorAll('#segRate button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#segRate button').forEach(x=>x.classList.remove('active')); b.classList.add('active');
+  S.playbackRate=parseFloat(b.dataset.rate); S.boost=S.playbackRate;
+});
+document.querySelectorAll('#segSpeed button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#segSpeed button').forEach(x=>x.classList.remove('active')); b.classList.add('active');
+  const v=parseFloat(b.dataset.speed);
+  if(S.started&&!S.resultFinalized&&['walk','settleStop','retreat'].includes(S.phase)){
+    S.speedCmd=v; S.dynamicFlag=true;
+    logEvent('dynamic',`运行中改速为 ${v.toFixed(2)} m/s（动态干预，不计入 9 格）`);
+    $('gridStatus').textContent='动态干预运行中：结果单独报告，不写入 9 格。';
+  } else { S.speedCmd=v; if(!S.started)S.runSpeed=v; }
+});
+document.querySelectorAll('#segH button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#segH button').forEach(x=>x.classList.remove('active')); b.classList.add('active');
+  const v=parseFloat(b.dataset.h);
+  const runningActive=S.started&&!S.resultFinalized&&S.phase!=='idle';
+  if(!runningActive){
+    resetSim({speed:S.speedCmd,h:v,source:'manual'});
+  } else {
+    S.pendingH=v;
+    if(S.body.s<S_TERRAIN_NODE){
+      $('terrainNote').innerHTML=`待应用 h = <b>${v.toFixed(2)} m</b>：将在进入节点（s=${S_TERRAIN_NODE} m）应用到前方未接触路段。`;
+      logEvent('terrain-pending',`登记待应用地形 h=${v.toFixed(2)}，将在进入节点生效`);
+    } else {
+      $('terrainNote').innerHTML=`<b>已过地形进入节点</b>：h=${v.toFixed(2)} m 不会在本次运行应用（脚下几何不得瞬移）。下次重置生效。`;
+      logEvent('terrain-rejected',`已过进入节点，h=${v.toFixed(2)} 本次不应用`);
+      S.pendingH=S.appliedH;
+      document.querySelectorAll('#segH button').forEach(x=>x.classList.toggle('active',Math.abs(parseFloat(x.dataset.h)-S.appliedH)<1e-9));
+    }
+  }
+});
+$('btnRandomOffset').onclick=()=>{
+  if(S.targetApplied)return;
+  const a=Math.round((Math.random()*2-1)*20), c=Math.round((Math.random()*2-1)*20);
+  $('offAlong').value=a; $('offCross').value=c;
+  S.offAlong=a/1000; S.offCross=c/1000;
+  logEvent('target',`登记待应用靶心偏移 纵 ${a} mm / 横 ${c} mm（进入末段时生效）`);
+};
+['offAlong','offCross'].forEach(id=>{ $(id).addEventListener('change',()=>{
+  if(S.targetApplied)return;
+  S.offAlong=clamp(parseFloat($('offAlong').value||0)/1000,-0.02,0.02);
+  S.offCross=clamp(parseFloat($('offCross').value||0)/1000,-0.02,0.02);
+  $('offAlong').value=Math.round(S.offAlong*1000); $('offCross').value=Math.round(S.offCross*1000);
+});});
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+$('chkMeasure').onchange=()=>syncRender();
+$('chkCollide').onchange=e=>{ collideGroup.visible=e.target.checked; };
+/* calibration */
+$('btnCalibEnter').onclick=()=>{
+  if(gridActive)stopGridAll();
+  resetSim({speed:S.speedCmd,h:S.appliedH,source:'manual'});
+  setPhase('calibration'); S.playing=true; S.playbackRate=1; S.boost=1;
+  syncSeg('#segRate button','rate',1);
+  S.cup.mode='calibration';
+  S.cup.pos={...CALIB_CUP_CENTER}; S.cup.prevPos={...CALIB_CUP_CENTER};
+  S.cup.yaw=0.4; S.supportOfCup='校验台夹具（承重）';
+  S.liquid.volMl=CUP_V0_ML; S.liquid.spilledMl=0; S.liquid.ax=0; S.liquid.ay=0; S.liquid.axVel=0; S.liquid.ayVel=0;
+  $('tiltRange').disabled=false; document.querySelectorAll('.tiltPreset').forEach(x=>x.disabled=false);
+  $('btnCalibEnter').disabled=true; $('btnCalibExit').disabled=false;
+  $('calibNote').innerHTML='<b>校验中</b>：拖动滑杆倾斜同一只杯子，观察稳定液面、杯口溢出与体积记账。结束后必须点“完成校验并完整重置”。';
+  logEvent('calib','进入静态倾杯校验（同一杯子，完整重置液量）');
+  setView('cup');
+};
+$('btnCalibExit').onclick=()=>{
+  $('tiltRange').disabled=true; document.querySelectorAll('.tiltPreset').forEach(x=>x.disabled=true);
+  $('btnCalibEnter').disabled=false; $('btnCalibExit').disabled=true;
+  $('tiltRange').value=0; $('tiltVal').textContent='0°';
+  resetSim({speed:S.speedCmd,h:S.appliedH,source:'manual'});
+  $('calibNote').textContent='校验已结束并完整重置（液量、液迹、统计全部清除）。现在可以正式开始送杯。';
+  logEvent('calib','完成校验并完整重置，恢复正式运行状态');
+};
+$('tiltRange').addEventListener('input',e=>{
+  S.calib.tiltDeg=parseFloat(e.target.value);
+  $('tiltVal').textContent=e.target.value+'°';
+});
+document.querySelectorAll('.tiltPreset').forEach(b=>b.onclick=()=>{
+  $('tiltRange').value=b.dataset.tilt;
+  $('tiltRange').dispatchEvent(new Event('input'));
+});
+/* export */
+$('btnExportJSON').onclick=()=>download(`hexwalk-state-${configId()}-step${S.step}.json`,JSON.stringify(snapshot(),null,2));
+$('btnExportCSV').onclick=()=>{
+  const head='leg,segIndex,startStep,endStep,startTime,endTime,durationS,maxSlipMm,contactObject,markX,markY,markZ\n';
+  const rows=S.stanceSegments.map(s=>[s.leg,s.segIndex,s.startStep,s.endStep,s.startTime,s.endTime,s.duration,s.maxSlipMm,s.contactObject,s.mark.x,s.mark.y,s.mark.z].join(',')).join('\n');
+  download(`hexwalk-stance-${configId()}.csv`,head+rows,'text/csv');
+};
+/* grid */
+$('btnGridAll').onclick=()=>{
+  if(gridActive)return;
+  gridStopFlag=false; gridActive=true;
+  gridQueue=[];
+  SPEEDS.forEach(sp=>HS.forEach(h=>gridQueue.push({speed:sp,h})));
+  const first=gridQueue.shift();
+  beginGridNext(first);
+};
+$('btnGridStop').onclick=()=>stopGridAll();
+$('btnToggleL').onclick=()=>document.body.classList.toggle('hideL');
+$('btnToggleR').onclick=()=>document.body.classList.toggle('hideR');
+
+/* ================= main loop ================= */
+const DT=1/120;
+let lastT=performance.now();
+function animate(now){
+  requestAnimationFrame(animate);
+  const wallDt=Math.min((now-lastT)/1000,0.06); lastT=now;
+  if(pendingNextGrid){
+    pendingNextGrid.frames--;
+    if(pendingNextGrid.frames<=0){
+      const cfg=pendingNextGrid.next; pendingNextGrid=null;
+      if(gridActive&&!gridStopFlag){ gridQueue=gridQueue.filter(q=>!(q.speed===cfg.speed&&q.h===cfg.h)); beginGridNext(cfg); }
+    }
+  }
+  if(S.playing&&(S.started||S.phase==='calibration')){
+    const rate=S.phase==='calibration'?S.playbackRate:(S.boost||S.playbackRate);
+    simAcc+=wallDt*rate;
+    let n=0;
+    while(simAcc>=DT&&n<400){
+      physicsStep(DT); simAcc-=DT; n++;
+      if(S.phase==='done'||S.phase==='timeout'){ S.playing=false; simAcc=0; break; }
+    }
+    if(n>=400)simAcc=0;
+  }
+  if($('chkFollow').checked){
+    const anchor=(S.cup.mode==='free'&&(S.phase==='armPlace'||S.phase==='release'||S.phase==='retract'||S.phase==='observe'||S.phase==='done'))?S.cup.pos:S.body.pos;
+    const t=T3(anchor);
+    cam.target.lerp(t,0.12);
+    applyCamera();
+  }
+  const nowMs=performance.now();
+  if(nowMs-hudTimer>90){ hudTimer=nowMs; updateHUD(); if(S.started&&gridActive)updateGridUI(); }
+  syncRender();
+  renderer.render(scene,camera);
+}
+
+/* ================= init ================= */
+window.__hexwalk={S,resetSim,startRun,physicsStep,snapshot,finalizeRun,computeGates,currentMaxSlipMm};
+buildGridUI();
+resetSim({speed:0.25,h:0.05,source:'manual',forceTerrain:true});
+applyCamera();
+updateHUD();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

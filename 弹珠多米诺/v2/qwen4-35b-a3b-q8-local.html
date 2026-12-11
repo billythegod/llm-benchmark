@@ -1,0 +1,2142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>桌面连锁机械装置 · 球→跷跷板→闸门→小车→12 号牌→铃→营业/下班</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; background:#0b1020; color:#e5e7eb; }
+  #wrap { display:grid; grid-template-columns: 1fr 380px; height:100vh; }
+  #stage { position:relative; }
+  canvas { width:100%; height:100%; display:block; cursor:grab; }
+  #side { border-left:1px solid #1f2937; padding:10px; overflow:auto; font-size:12px; }
+  h1 { font-size:14px; margin:0 0 6px; }
+  .btns { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:8px; }
+  button { background:#1e293b; color:#e5e7eb; border:1px solid #334155; border-radius:4px;
+           padding:4px 7px; font-size:11px; cursor:pointer; font-family:inherit; }
+  button:hover { background:#334155; }
+  button.warn { border-color:#b45309; }
+  .panel { border:1px solid #1f2937; border-radius:5px; padding:6px; margin-bottom:8px; }
+  .panel h2 { font-size:12px; margin:0 0 4px; color:#93c5fd; }
+  #hud div { margin:1px 0; }
+  .ok { color:#4ade80; } .bad { color:#f87171; }
+  table { border-collapse:collapse; font-size:11px; width:100%; }
+  td,th { border:1px solid #1f2937; padding:2px 4px; }
+  .gridcell { text-align:center; }
+  #links div { margin:0 0 1px; }
+  input[type=range]{ width:100%; }
+  .note { color:#94a3b8; font-size:11px; line-height:1.45; }
+  select { background:#1e293b; color:#e5e7eb; border:1px solid #334155; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage"><canvas id="cv"></canvas></div>
+  <div id="side">
+    <h1>桌面连锁机械装置（单一因果链）</h1>
+    <div class="btns">
+      <button id="bRelease">释放第一颗球</button>
+      <button id="bPause">暂停/继续</button>
+      <button id="bReset">重置</button>
+      <button id="bSlow">慢放 0.17×</button>
+      <button id="bG">重力减半</button>
+      <button id="bFit">全景观看</button>
+    </div>
+    <div class="btns">
+      <button id="bCol">碰撞体轮廓</button>
+      <button id="bCon">接触标记</button>
+      <button id="bExport">导出配置+读数</button>
+      <button id="bExportTraj">导出原始轨迹 CSV</button>
+    </div>
+
+    <div class="panel">
+      <h2>现场干预（只能在标注节点、接触发生前执行）</h2>
+      <div class="btns">
+        <button id="bLock" class="warn">① 球到达前锁住跷跷板</button>
+        <button id="bBaffle" class="warn">② 小车到达接力区前插挡板</button>
+      </div>
+      <div class="btns">
+        <span>③ 隔板位置 k =</span>
+        <select id="selK"><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option></select>
+        <button id="bPart" class="warn">插入固定透明隔板</button>
+      </div>
+      <div id="ivMsg" class="note"></div>
+      <div id="obsMsg" class="note"></div>
+    </div>
+
+    <div class="panel">
+      <h2>三种必须看得见的读数</h2>
+      <div id="hud"></div>
+    </div>
+
+    <div class="panel">
+      <h2>因果核验链（逐段证据）</h2>
+      <div id="links"></div>
+    </div>
+
+    <div class="panel">
+      <h2>穿透 / 异常事件</h2>
+      <div id="anom"></div>
+      <div id="replayInfo" class="note"></div>
+      <div class="btns">
+        <button id="bAnom">跳到首次异常前 1 s</button>
+      </div>
+      <input type="range" id="scrub" min="0" max="1" value="0">
+      <div class="note" id="scrubInfo">回放滑杆：先运行一段，再拖动回看任意物理步</div>
+    </div>
+
+    <div class="panel">
+      <h2>9 格稳定性（同一成品，完整重置后启动）</h2>
+      <div class="btns"><button id="bGrid">运行 3×3 面板</button><button id="bBase">标称基线连续 ×3</button></div>
+      <div id="gridInfo" class="note"></div>
+      <div id="gridTable"></div>
+    </div>
+
+    <div class="panel">
+      <h2>说明</h2>
+      <div class="note">
+        能量只来自：第一颗球的初始重力势能 m·g·h0，以及指示牌滑块初始位置的重力势能（释放后靠重力下落，无弹簧、无中途补力）。<br>
+        所有关键事件都由真实接触/约束变化触发；没有任何统一时间轴、固定延迟回调或“上一阶段完成”标签。<br>
+        公开近似：碰撞为顺序冲量求解（含摩擦锥、恢复系数），位置修正用伪速度 split-impulse（不注入能量）；
+        小车车轮与车体固连，以低摩擦滑移加阻尼近似滚动；骨牌为 2D 剖面（60×6×30 mm，间距 42 mm = 0.70×牌高）。<br>
+        <b>本页所有数字均为作品自报测量，待独立复核。</b>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==== src/physics.js ==== */
+/* ============================================================================
+ * physics.js — 2D 刚体引擎（自写，顺序冲量 + 热启动 + Baumgarte/split-impulse）
+ * 单位：米 / 千克 / 秒。所有碰撞与约束都是真实的接触与约束求解，
+ * 没有任何“预设角度动画”或阶段回调。
+ * ==========================================================================*/
+'use strict';
+var PHY = (function () {
+
+  /* ---------------------------------------------------------------- 数学 */
+  function v(x, y) { return { x: x, y: y }; }
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+
+  /* ------------------------------------------------------- 多边形质量属性 */
+  function polyProps(verts, density) {
+    var n = verts.length, A = 0, cx = 0, cy = 0, Inum = 0, i, p, q, cr;
+    for (i = 0; i < n; i++) {
+      p = verts[i]; q = verts[(i + 1) % n];
+      cr = p.x * q.y - q.x * p.y;
+      A += cr;
+      cx += (p.x + q.x) * cr;
+      cy += (p.y + q.y) * cr;
+      Inum += cr * (p.x * p.x + p.x * q.x + q.x * q.x + p.y * p.y + p.y * q.y + q.y * q.y);
+    }
+    A *= 0.5;
+    if (Math.abs(A) < 1e-14) return { area: 0, cx: 0, cy: 0, I: 0, m: 0 };
+    cx /= (6 * A); cy /= (6 * A);
+    var Io = density * Inum / 12;              // 对原点
+    var m = density * Math.abs(A);
+    var Ic = Io - m * (cx * cx + cy * cy);     // 对质心
+    return { area: Math.abs(A), cx: cx, cy: cy, I: Math.abs(Ic), m: m };
+  }
+
+  /* ---------------------------------------------------------------- Body */
+  var _nextId = 1;
+  function Body(o) {
+    this.id = _nextId++;
+    this.name = o.name || ('body' + this.id);
+    this.tag = o.tag || this.name;
+    this.static = !!o.static;
+    this.parts = [];
+    var density = o.density || 1000;
+    var i, k, pt, props, msum = 0, mx = 0, my = 0, Itot = 0;
+
+    for (i = 0; i < o.parts.length; i++) {
+      pt = o.parts[i];
+      if (pt.type === 'circle') {
+        var m = Math.PI * pt.r * pt.r * density;
+        this.parts.push({ type: 'circle', r: pt.r, ox: pt.ox || 0, oy: pt.oy || 0,
+                          cx: pt.ox || 0, cy: pt.oy || 0,
+                          area: Math.PI * pt.r * pt.r, pm: m, pI: m * pt.r * pt.r * 0.5 });
+        props = { area: Math.PI * pt.r * pt.r, cx: pt.ox || 0, cy: pt.oy || 0,
+                  I: m * pt.r * pt.r * 0.5, m: m };
+      } else {
+        var verts = pt.verts.slice();
+        // 统一为逆时针（SAT 外法线假设 CCW）
+        var sa = 0;
+        for (var wi = 0; wi < verts.length; wi++) {
+          var wj = (wi + 1) % verts.length;
+          sa += verts[wi].x * verts[wj].y - verts[wj].x * verts[wi].y;
+        }
+        if (sa < 0) { verts.reverse(); for (var vi = 0; vi < verts.length; vi++) verts[vi] = { x: verts[vi].x, y: verts[vi].y }; }
+        props = polyProps(verts, density);
+        var off = { x: pt.ox || 0, y: pt.oy || 0 };
+        this.parts.push({ type: 'poly', verts: verts, ox: off.x, oy: off.y,
+                          area: props.area, pm: props.m, pI: props.I,
+                          cx: props.cx + off.x, cy: props.cy + off.y });
+        props.cx += off.x; props.cy += off.y;
+      }
+      msum += props.m; mx += props.m * props.cx; my += props.m * props.cy;
+    }
+    // 质心平移：让 body.pos 就是质心
+    var comx = msum > 0 ? mx / msum : 0, comy = msum > 0 ? my / msum : 0;
+    for (i = 0; i < this.parts.length; i++) {
+      k = this.parts[i];
+      k.cx -= comx; k.cy -= comy;
+      if (k.type === 'poly') {
+        for (var j = 0; j < k.verts.length; j++) { k.verts[j].x -= comx; k.verts[j].y -= comy; }
+      } else {
+        k.ox -= comx; k.oy -= comy;     // 圆部分的偏心也要随质心平移
+      }
+    }
+    this.comOffset = v(comx, comy);
+    this.angle = o.angle || 0;
+    // 几何按 (o.x,o.y)+顶点 放置；body.pos 是质心，若给定初始角度需按角度旋转质心偏移
+    {
+      const c0 = Math.cos(this.angle), s0 = Math.sin(this.angle);
+      this.pos = v((o.x || 0) + comx * c0 - comy * s0, (o.y || 0) + comx * s0 + comy * c0);
+    }
+
+    var massScale = (o.mass !== undefined) ? (o.mass / msum) : 1;
+    this.mass = msum * massScale;
+    this.I = 0;
+    for (i = 0; i < this.parts.length; i++) {
+      k = this.parts[i];
+      var mi = k.pm * massScale;
+      this.I += k.pI * massScale + mi * (k.cx * k.cx + k.cy * k.cy);
+    }
+    this.msum = msum;
+    this.invM = this.static ? 0 : 1 / this.mass;
+    this.invI = (this.static || this.I <= 0) ? 0 : 1 / this.I;
+    this.vel = v(0, 0);
+    this.w = 0;
+    this.pvx = 0; this.pvy = 0; this.pw = 0;   // 位置层伪速度
+    this.friction = (o.friction !== undefined) ? o.friction : 0.45;
+    this.restitution = (o.restitution !== undefined) ? o.restitution : 0.0;
+    this.linDamp = o.linDamp || 0;
+    this.angDamp = o.angDamp || 0;
+    this.color = o.color || '#888';
+    this.visible = (o.visible !== undefined) ? o.visible : true;
+    this.noCollide = o.noCollide || null;   // 名字数组：与之不碰撞
+    this.world = [];
+    this.aabb = { minx: 0, miny: 0, maxx: 0, maxy: 0 };
+    this.updateTransform();
+  }
+
+  Body.prototype.updateTransform = function () {
+    var c = Math.cos(this.angle), s = Math.sin(this.angle), i, k, j;
+    this._c = c; this._s = s;
+    if (!this.world || this.world.length !== this.parts.length) {
+      this.world = [];
+      for (i = 0; i < this.parts.length; i++) {
+        this.world.push(this.parts[i].type === 'circle'
+          ? { type: 'circle', r: 0, x: 0, y: 0 }
+          : { type: 'poly', verts: this.parts[i].verts.map(function () { return { x: 0, y: 0 }; }) });
+      }
+    }
+    var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
+    for (i = 0; i < this.parts.length; i++) {
+      k = this.parts[i];
+      var out = this.world[i];
+      if (k.type === 'circle') {
+        out.type = 'circle'; out.r = k.r;
+        out.x = this.pos.x + k.ox * c - k.oy * s;
+        out.y = this.pos.y + k.ox * s + k.oy * c;
+        minx = Math.min(minx, out.x - k.r); maxx = Math.max(maxx, out.x + k.r);
+        miny = Math.min(miny, out.y - k.r); maxy = Math.max(maxy, out.y + k.r);
+      } else {
+        out.type = 'poly';
+        for (j = 0; j < k.verts.length; j++) {
+          var lx = k.verts[j].x, ly = k.verts[j].y;
+          out.verts[j].x = this.pos.x + lx * c - ly * s;
+          out.verts[j].y = this.pos.y + lx * s + ly * c;
+          minx = Math.min(minx, out.verts[j].x); maxx = Math.max(maxx, out.verts[j].x);
+          miny = Math.min(miny, out.verts[j].y); maxy = Math.max(maxy, out.verts[j].y);
+        }
+      }
+    }
+    this.aabb.minx = minx; this.aabb.miny = miny; this.aabb.maxx = maxx; this.aabb.maxy = maxy;
+  };
+
+  Body.prototype.localToWorld = function (lx, ly) {
+    var c = this._c, s = this._s;
+    return v(this.pos.x + lx * c - ly * s, this.pos.y + lx * s + ly * c);
+  };
+  Body.prototype.worldToLocal = function (wx, wy) {
+    var c = this._c, s = this._s, dx = wx - this.pos.x, dy = wy - this.pos.y;
+    return v(dx * c + dy * s, -dx * s + dy * c);
+  };
+  Body.prototype.applyImpulse = function (ix, iy, rx, ry) {
+    if (this.static) return;
+    this.vel.x += ix * this.invM; this.vel.y += iy * this.invM;
+    this.w += this.invI * (rx * iy - ry * ix);
+  };
+  Body.prototype.setVelocity = function (x, y, w) { this.vel.x = x; this.vel.y = y; if (w !== undefined) this.w = w; };
+
+  function box(cx, cy, hw, hh) { // 轴对齐盒（局部），CCW
+    return [{ x: cx - hw, y: cy - hh }, { x: cx + hw, y: cy - hh },
+            { x: cx + hw, y: cy + hh }, { x: cx - hw, y: cy + hh }];
+  }
+  function rectPart(cx, cy, hw, hh, ang) {
+    var vs = box(cx, cy, hw, hh);
+    if (ang) {
+      var c = Math.cos(ang), s = Math.sin(ang);
+      for (var i = 0; i < 4; i++) {
+        var x = vs[i].x - cx, y = vs[i].y - cy;
+        vs[i] = { x: cx + x * c - y * s, y: cy + x * s + y * c };
+      }
+    }
+    return { type: 'poly', verts: vs };
+  }
+  // 斜坡/条带：从 (x1,y1) 到 (x2,y2) 的中线，厚度 t（法向）
+  function barPart(x1, y1, x2, y2, t, up) {
+    var dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy);
+    var nx = -dy / L * t * 0.5 * (up === false ? -1 : 1), ny = dx / L * t * 0.5 * (up === false ? -1 : 1);
+    return { type: 'poly', verts: [
+      { x: x1 - nx, y: y1 - ny }, { x: x2 - nx, y: y2 - ny },
+      { x: x2 + nx, y: y2 + ny }, { x: x1 + nx, y: y1 + ny }] };
+  }
+
+  /* --------------------------------------------------------- 碰撞：多边形 */
+  function faceNormal(verts, i, out) {
+    var a = verts[i], b = verts[(i + 1) % verts.length];
+    var ex = b.x - a.x, ey = b.y - a.y, L = Math.hypot(ex, ey) || 1;
+    out.x = ey / L; out.y = -ex / L;
+    return out;
+  }
+  var _n1 = v(0, 0), _n2 = v(0, 0);
+  function maxSeparation(va, vb, out) {
+    var best = -1e9, bestI = 0, i, j;
+    for (i = 0; i < va.length; i++) {
+      faceNormal(va, i, _n1);
+      // 支撑点：vb 在 -n 方向最远的点
+      var minD = 1e9, sup = vb[0];
+      for (j = 0; j < vb.length; j++) {
+        var d = vb[j].x * _n1.x + vb[j].y * _n1.y;
+        if (d < minD) { minD = d; sup = vb[j]; }
+      }
+      var anchor = va[i];
+      var sep = (sup.x - anchor.x) * _n1.x + (sup.y - anchor.y) * _n1.y;
+      if (sep > best) { best = sep; bestI = i; }
+    }
+    out.sep = best; out.i = bestI; out.nx = _n1.x; out.ny = _n1.y;
+    return out;
+  }
+  var _msA = { sep: 0, i: 0, nx: 0, ny: 0 }, _msB = { sep: 0, i: 0, nx: 0, ny: 0 };
+
+  function clipSegment(vin, vout, nx, ny, offset) {
+    // 保留 dot(n,p) - offset <= 0 的部分
+    var d0 = nx * vin[0].x + ny * vin[0].y - offset;
+    var d1 = nx * vin[1].x + ny * vin[1].y - offset;
+    var out = [];
+    if (d0 <= 0) out.push(vin[0]);
+    if (d1 <= 0) out.push(vin[1]);
+    if (d0 * d1 < 0) {
+      var t = d0 / (d0 - d1);
+      out.push({ x: vin[0].x + t * (vin[1].x - vin[0].x), y: vin[0].y + t * (vin[1].y - vin[0].y) });
+    }
+    vout.length = 0;
+    for (var i = 0; i < out.length && i < 2; i++) vout.push(out[i]);
+    return vout.length;
+  }
+  var _clipA = [], _clipB = [];
+
+  function collidePolyPoly(A, B, man) {
+    var ra = maxSeparation(A, B, _msA); if (ra.sep > 0) return false;
+    var rb = maxSeparation(B, A, _msB); if (rb.sep > 0) return false;
+    var refV, incV, refI, flip;
+    if (rb.sep > ra.sep + 1e-4) { refV = B; incV = A; refI = rb.i; flip = true; }
+    else { refV = A; incV = B; refI = ra.i; flip = false; }
+    faceNormal(refV, refI, _n2);
+    var rnx = _n2.x, rny = _n2.y;
+    // 入射边：法向与参考法最反平行的边
+    var bestDot = 1e9, incI = 0;
+    for (var i = 0; i < incV.length; i++) {
+      faceNormal(incV, i, _n1);
+      var d = _n1.x * rnx + _n1.y * rny;
+      if (d < bestDot) { bestDot = d; incI = i; }
+    }
+    var iv = [{ x: incV[incI].x, y: incV[incI].y },
+              { x: incV[(incI + 1) % incV.length].x, y: incV[(incI + 1) % incV.length].y }];
+    var r1 = refV[refI], r2 = refV[(refI + 1) % refV.length];
+    var tx = r2.x - r1.x, ty = r2.y - r1.y, tl = Math.hypot(tx, ty) || 1;
+    tx /= tl; ty /= tl;
+    // 侧面裁剪
+    if (clipSegment(iv, _clipA, -tx, -ty, -(tx * r1.x + ty * r1.y)) < 2) return false;
+    if (clipSegment(_clipA, _clipB, tx, ty, tx * r2.x + ty * r2.y) < 2) return false;
+    var rn = rnx * r1.x + rny * r1.y;
+    var cnt = 0;
+    man.points.length = 0;
+    for (var k = 0; k < _clipB.length; k++) {
+      var p = _clipB[k];
+      var sep = rnx * p.x + rny * p.y - rn;
+      if (sep <= 0.0005) {
+        man.points.push({ x: p.x, y: p.y, pen: -sep, Pn: 0, Pt: 0, mb: 0, mnx: 0, mny: 0, mid: 0 });
+        cnt++;
+      }
+    }
+    if (!cnt) return false;
+    if (flip) { man.nx = -rnx; man.ny = -rny; } else { man.nx = rnx; man.ny = rny; }
+    man.count = cnt;
+    return true;
+  }
+
+  /* ----------------------------------------------------- 碰撞：圆 vs 多边形 */
+  function collideCirclePoly(C, P, man) {
+    // 找最大分离轴（多边形面），若无则用最近顶点
+    var ra = maxSeparation(P, [v(C.x, C.y)], _msA);
+    if (ra.sep > C.r) return false;
+    var bestSep = ra.sep, bestI = ra.i;
+    for (var i = 0; i < P.length; i++) {
+      faceNormal(P, i, _n1);
+      var d = _n1.x * (C.x - P[i].x) + _n1.y * (C.y - P[i].y);
+      if (d > C.r) return false;
+      if (d > bestSep) { bestSep = d; bestI = i; }
+    }
+    var a = P[bestI], b = P[(bestI + 1) % P.length];
+    var ex = b.x - a.x, ey = b.y - a.y;
+    var t = ((C.x - a.x) * ex + (C.y - a.y) * ey) / (ex * ex + ey * ey);
+    var px, py;
+    if (t <= 0) { px = a.x; py = a.y; }
+    else if (t >= 1) { px = b.x; py = b.y; }
+    else { px = a.x + t * ex; py = a.y + t * ey; }
+    var dx = C.x - px, dy = C.y - py, dist = Math.hypot(dx, dy);
+    var nx, ny;
+    if (dist > 1e-9) { nx = -dx / dist; ny = -dy / dist; }   // 指向圆外
+    else { faceNormal(P, bestI, _n1); nx = _n1.x; ny = _n1.y; }
+    man.nx = nx; man.ny = ny;
+    man.points.length = 0;
+    man.points.push({ x: px, y: py, pen: Math.max(0, C.r - dist), Pn: 0, Pt: 0, mb: 0, mnx: 0, mny: 0, mid: 0 });
+    man.count = 1;
+    return true;
+  }
+  function collideCircleCircle(A, B, man) {
+    var dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy), rs = A.r + B.r;
+    if (d > rs) return false;
+    var nx, ny;
+    if (d > 1e-9) { nx = dx / d; ny = dy / d; } else { nx = 0; ny = 1; d = 0; }
+    man.nx = nx; man.ny = ny;
+    man.points.length = 0;
+    man.points.push({ x: A.x + nx * A.r, y: A.y + ny * A.r, pen: rs - d, Pn: 0, Pt: 0, mb: 0, mnx: 0, mny: 0, mid: 0 });
+    man.count = 1;
+    return true;
+  }
+
+  /* ---------------------------------------------------------------- 关节 */
+  function Revolute(A, B, wx, wy, opts) {
+    opts = opts || {};
+    this.world = B.worldRef || A.worldRef || null;
+    this.type = 'revolute';
+    this.A = A; this.B = B;
+    this.la = A.worldToLocal(wx, wy);
+    this.lb = B.worldToLocal(wx, wy);
+    this.P = { x: 0, y: 0 };
+    this.PP = { x: 0, y: 0 };
+    this.world = null;
+    this.biasFactor = opts.bias !== undefined ? opts.bias : 0.2;
+    this.maxBias = opts.maxBias || 4.0;
+    this.enabled = true;
+    this.name = opts.name || 'revolute';
+    this.anchorWorld = v(wx, wy);
+    this.breakForce = opts.breakForce || 0;   // >0 时可为“可断裂”，记录事件
+    this.broken = false;
+  }
+  Revolute.prototype.anchorA = function () { return this.A.localToWorld(this.la.x, this.la.y); };
+  Revolute.prototype.anchorB = function () { return this.B.localToWorld(this.lb.x, this.lb.y); };
+  Revolute.prototype.error = function () {
+    var a = this.anchorA(), b = this.anchorB();
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+
+  function Prismatic(A, B, wx, wy, ax, ay, opts) {
+    opts = opts || {};
+    this.world = B.worldRef || A.worldRef || null;
+    this.type = 'prismatic';
+    this.A = A; this.B = B;
+    this.la = A.worldToLocal(wx, wy);
+    this.lb = B.worldToLocal(wx, wy);
+    var l = B.worldToLocal(wx + ax, wy + ay);
+    this.localAxis = v(l.x - this.lb.x, l.y - this.lb.y);
+    var L = Math.hypot(this.localAxis.x, this.localAxis.y) || 1;
+    this.localAxis.x /= L; this.localAxis.y /= L;
+    this.angle0 = B.angle - A.angle;
+    this.Pn = 0; this.Pa = 0; this.PnL = 0; this.PnA = 0;
+    this.world = null;
+    this.biasFactor = opts.bias !== undefined ? opts.bias : 0.2;
+    this.maxBias = opts.maxBias || 4.0;
+    this.enabled = true;
+    this.name = opts.name || 'prismatic';
+    this.broken = false;
+  }
+  Prismatic.prototype.axisWorld = function () {
+    var c = Math.cos(this.B.angle), s = Math.sin(this.B.angle);
+    return v(this.localAxis.x * c - this.localAxis.y * s, this.localAxis.x * s + this.localAxis.y * c);
+  };
+  Prismatic.prototype.error = function () {
+    var a = this.A.localToWorld(this.la.x, this.la.y), b = this.B.localToWorld(this.lb.x, this.lb.y);
+    var ax = this.axisWorld(), dx = b.x - a.x, dy = b.y - a.y;
+    var lat = -ax.y * dx + ax.x * dy;
+    var ang = this.B.angle - this.A.angle - this.angle0;
+    return Math.hypot(lat, ang * 0.05);
+  };
+
+  /* ---------------------------------------------------------------- World */
+  function World() {
+    this.bodies = [];
+    this.joints = [];
+    this.gravity = v(0, -9.81);
+    this.dt = 1 / 600;
+    this.iterations = 14;
+    this.posIterations = 4;
+    this.slop = 0.00015;
+    this.beta = 0.22;
+    this.maxPointImpulse = 2.0;     // 单点法向冲量上限 (kg·s)，纯数值保护
+    this.maxJointImpulse = 6.0;     // 关节冲量上限 (kg·s)
+    this.speedClamp = 60;           // 速度上限 (m/s)，纯数值保护
+    this.anomalies = [];
+    this.cache = {};           // key -> manifold（热启动）
+    this.stepIndex = 0;
+    this.time = 0;
+    this.events = [];          // 接触 begin/end、约束事件
+    this.contactLog = [];      // 完整接触记录（含冲量）
+    this.recording = false;
+    this._tmpMan = { nx: 0, ny: 0, points: [], count: 0 };
+    this.stats = { pairs: 0, manifolds: 0, maxPen: 0 };
+    this.listeners = [];
+  }
+  World.prototype.add = function (b) { this.bodies.push(b); return b; };
+  World.prototype.remove = function (b) {
+    var i = this.bodies.indexOf(b); if (i >= 0) this.bodies.splice(i, 1);
+  };
+  World.prototype.addJoint = function (j) { if (!j.world) j.world = this; this.joints.push(j); return j; };
+  World.prototype.removeJoint = function (j) {
+    var i = this.joints.indexOf(j); if (i >= 0) this.joints.splice(i, 1);
+  };
+  World.prototype.on = function (fn) { this.listeners.push(fn); };
+  World.prototype.emit = function (e) {
+    for (var i = 0; i < this.listeners.length; i++) this.listeners[i](e);
+  };
+
+  function noCollide(a, b) {
+    if (a.noCollide && a.noCollide.indexOf(b.name) >= 0) return true;
+    if (b.noCollide && b.noCollide.indexOf(a.name) >= 0) return true;
+    return false;
+  }
+
+  World.prototype.narrowphase = function () {
+    var bs = this.bodies, i, j, bi, bj;
+    var mans = [];
+    for (i = 0; i < bs.length; i++) {
+      bi = bs[i];
+      for (j = i + 1; j < bs.length; j++) {
+        bj = bs[j];
+        if (bi.static && bj.static) continue;
+        if (noCollide(bi, bj)) continue;
+        var A = bi.aabb, B = bj.aabb;
+        if (A.minx > B.maxx || B.minx > A.maxx || A.miny > B.maxy || B.miny > A.maxy) continue;
+        for (var p = 0; p < bi.world.length; p++) {
+          for (var q = 0; q < bj.world.length; q++) {
+            var wa = bi.world[p], wb = bj.world[q];
+            var man = { a: bi, b: bj, ia: p, ib: q, nx: 0, ny: 0, points: [], count: 0, world: this };
+            var hit = false;
+            if (wa.type === 'circle' && wb.type === 'circle') hit = collideCircleCircle(wa, wb, man);
+            else if (wa.type === 'circle') {
+              // collideCirclePoly 返回的法向由多边形指向圆；此处 A 是圆、B 是多边形，
+              // 约定 n 由 A 指向 B，因此直接使用（不再取反）。
+              var tmp2 = { nx: 0, ny: 0, points: [], count: 0 };
+              if (collideCirclePoly(wa, wb.verts, tmp2)) {
+                man.nx = tmp2.nx; man.ny = tmp2.ny; man.points = tmp2.points; man.count = tmp2.count;
+                hit = true;
+              }
+            }
+            else if (wb.type === 'circle') {
+              var tmp = { nx: 0, ny: 0, points: [], count: 0 };
+              if (collideCirclePoly(wb, wa.verts, tmp)) {
+                man.nx = -tmp.nx; man.ny = -tmp.ny; man.points = tmp.points; man.count = tmp.count;
+                hit = true;
+              }
+            } else hit = collidePolyPoly(wa.verts, wb.verts, man);
+            if (hit) { mans.push(man); this.stats.manifolds++; }
+          }
+        }
+      }
+    }
+    return mans;
+  };
+
+  World.prototype.key = function (m) {
+    return m.a.id + ':' + m.b.id + ':' + m.ia + ':' + m.ib;
+  };
+
+  /* ==== 求解器：速度层（真实冲量）+ 位置层（伪速度 split impulse，不注入能量）==== */
+
+  World.prototype.approachSpeed = function (m) {
+    var A = m.a, B = m.b, nx = m.nx, ny = m.ny, p = m.points[0];
+    var rax = p.x - A.pos.x, ray = p.y - A.pos.y;
+    var rbx = p.x - B.pos.x, rby = p.y - B.pos.y;
+    var vax = A.vel.x - A.w * ray, vay = A.vel.y + A.w * rax;
+    var vbx = B.vel.x - B.w * rby, vby = B.vel.y + B.w * rbx;
+    return -((vbx - vax) * nx + (vby - vay) * ny);   // >0 表示接近
+  };
+
+  function applyPointImpulseVel(A, B, c, nx, ny, tx, ty, dPn, dPt) {
+    var rax = c.x - A.pos.x, ray = c.y - A.pos.y;
+    var rbx = c.x - B.pos.x, rby = c.y - B.pos.y;
+    var Px = dPn * nx + dPt * tx, Py = dPn * ny + dPt * ty;
+    A.vel.x -= Px * A.invM; A.vel.y -= Py * A.invM; A.w -= (rax * Py - ray * Px) * A.invI;
+    B.vel.x += Px * B.invM; B.vel.y += Py * B.invM; B.w += (rbx * Py - rby * Px) * B.invI;
+  }
+
+  /* 两点接触用 2x2 块求解（Box2D 风格），避免顺序求解把载荷全压到一个接触点 */
+  function solveManifoldVel(m) {
+    var A = m.a, B = m.b, nx = m.nx, ny = m.ny, tx = -ny, ty = nx;
+    var mu = Math.sqrt(A.friction * B.friction);
+    var bias = m.restBias || 0;
+    var act = [];
+    for (var i = 0; i < m.count; i++) if (m.points[i].pen > -m.world.slop) act.push(m.points[i]);
+    if (act.length === 2) {
+      var c1 = act[0], c2 = act[1];
+      var r1ax = c1.x - A.pos.x, r1ay = c1.y - A.pos.y;
+      var r2ax = c2.x - A.pos.x, r2ay = c2.y - A.pos.y;
+      var r1bx = c1.x - B.pos.x, r1by = c1.y - B.pos.y;
+      var r2bx = c2.x - B.pos.x, r2by = c2.y - B.pos.y;
+      var n1a = r1ax * ny - r1ay * nx, n2a = r2ax * ny - r2ay * nx;
+      var n1b = r1bx * ny - r1by * nx, n2b = r2bx * ny - r2by * nx;
+      var k11 = A.invM + B.invM + A.invI * n1a * n1a + B.invI * n1b * n1b;
+      var k22 = A.invM + B.invM + A.invI * n2a * n2a + B.invI * n2b * n2b;
+      var k12 = A.invM + B.invM + A.invI * n1a * n2a + B.invI * n1b * n2b;
+      var vn1 = ((B.vel.x - B.w * r1by) - (A.vel.x - A.w * r1ay)) * nx
+              + ((B.vel.y + B.w * r1bx) - (A.vel.y + A.w * r1ax)) * ny;
+      var vn2 = ((B.vel.x - B.w * r2by) - (A.vel.x - A.w * r2ay)) * nx
+              + ((B.vel.y + B.w * r2bx) - (A.vel.y + A.w * r2ax)) * ny;
+      var bx = -(vn1 - bias), by = -(vn2 - bias);
+      var det = k11 * k22 - k12 * k12;
+      var x1, x2, ok = false;
+      if (Math.abs(det) > 1e-18 && Math.max(Math.abs(k11), Math.abs(k22)) > 0) {
+        // x 为新的累积冲量：vn + A*(x - Pn_old) = bias  =>  x = Pn_old + A^-1 (bias - vn)
+        x1 = c1.Pn + (k22 * bx - k12 * by) / det;
+        x2 = c2.Pn + (k11 * by - k12 * bx) / det;
+        if (x1 >= 0 && x2 >= 0) ok = true;
+      }
+      if (ok) {
+        x1 = Math.min(x1, m.world.maxPointImpulse);
+        x2 = Math.min(x2, m.world.maxPointImpulse);
+        var d1 = x1 - c1.Pn, d2 = x2 - c2.Pn;
+        c1.Pn = x1; c2.Pn = x2;
+        applyPointImpulseVel(A, B, c1, nx, ny, tx, ty, d1, 0);
+        applyPointImpulseVel(A, B, c2, nx, ny, tx, ty, d2, 0);
+      } else {
+        // 退化：逐点求解并夹紧
+        for (var q = 0; q < 2; q++) {
+          var c = act[q];
+          var vn = q === 0 ? vn1 : vn2;
+          var kk = q === 0 ? k11 : k22;
+          if (kk <= 0) continue;
+          var dP = -(vn - bias) / kk;
+          var np = c.Pn + dP; if (np < 0) { dP = -c.Pn; np = 0; }
+          dP = np - c.Pn; c.Pn = np;
+          applyPointImpulseVel(A, B, c, nx, ny, tx, ty, dP, 0);
+        }
+      }
+      c1.mb = k11 > 0 ? 1 / k11 : 0; c2.mb = k22 > 0 ? 1 / k22 : 0;
+    } else {
+      for (var t = 0; t < act.length; t++) {
+        var cc = act[t];
+        var rax = cc.x - A.pos.x, ray = cc.y - A.pos.y;
+        var rbx = cc.x - B.pos.x, rby = cc.y - B.pos.y;
+        var rnA = rax * ny - ray * nx, rnB = rbx * ny - rby * nx;
+        var kN = A.invM + B.invM + A.invI * rnA * rnA + B.invI * rnB * rnB;
+        if (kN <= 0) continue;
+        cc.mb = 1 / kN;
+        var vnx = ((B.vel.x - B.w * rby) - (A.vel.x - A.w * ray)) * nx
+                + ((B.vel.y + B.w * rbx) - (A.vel.y + A.w * rax)) * ny;
+        var dPn = cc.mb * (-vnx + bias);
+        var newPn = Math.min(Math.max(cc.Pn + dPn, 0), m.world.maxPointImpulse);
+        dPn = newPn - cc.Pn; cc.Pn = newPn;
+        applyPointImpulseVel(A, B, cc, nx, ny, tx, ty, dPn, 0);
+      }
+    }
+    // 摩擦（逐点，库仑锥）
+    for (var i2 = 0; i2 < act.length; i2++) {
+      var cp = act[i2];
+      var rax2 = cp.x - A.pos.x, ray2 = cp.y - A.pos.y;
+      var rbx2 = cp.x - B.pos.x, rby2 = cp.y - B.pos.y;
+      var vt = ((B.vel.x - B.w * rby2) - (A.vel.x - A.w * ray2)) * tx
+             + ((B.vel.y + B.w * rbx2) - (A.vel.y + A.w * rax2)) * ty;
+      var rtA = rax2 * ty - ray2 * tx, rtB = rbx2 * ty - rby2 * tx;
+      var kT = A.invM + B.invM + A.invI * rtA * rtA + B.invI * rtB * rtB;
+      if (kT <= 0) continue;
+      var maxPt = mu * cp.Pn;
+      var newPt = clamp(cp.Pt - vt / kT, -maxPt, maxPt);
+      var dPt = newPt - cp.Pt; cp.Pt = newPt;
+      applyPointImpulseVel(A, B, cp, nx, ny, tx, ty, 0, dPt);
+    }
+  }
+
+  /* 位置层：只用伪速度修正穿透，不回写真实速度 => 不注入能量 */
+  function solveManifoldPos(m, dt) {
+    var A = m.a, B = m.b, nx = m.nx, ny = m.ny;
+    var beta = m.world.beta / dt;
+    for (var i = 0; i < m.count; i++) {
+      var c = m.points[i];
+      if (c.pen <= 0) continue;
+      var corr = Math.min(0.02, beta * (c.pen - m.world.slop));
+      if (corr <= 0) continue;
+      var rax = c.x - A.pos.x, ray = c.y - A.pos.y;
+      var rbx = c.x - B.pos.x, rby = c.y - B.pos.y;
+      var rnA = rax * ny - ray * nx, rnB = rbx * ny - rby * nx;
+      var kN = A.invM + B.invM + A.invI * rnA * rnA + B.invI * rnB * rnB;
+      if (kN <= 0) continue;
+      var vax = A.pvx - A.pw * ray, vay = A.pvy + A.pw * rax;
+      var vbx = B.pvx - B.pw * rby, vby = B.pvy + B.pw * rbx;
+      var vn = (vbx - vax) * nx + (vby - vay) * ny;
+      var dL = (corr - vn) / kN;
+      var newL = Math.max(c.PL + dL, 0);
+      dL = newL - c.PL; c.PL = newL;
+      var Px = dL * nx, Py = dL * ny;
+      A.pvx -= Px * A.invM; A.pvy -= Py * A.invM; A.pw -= (rax * Py - ray * Px) * A.invI;
+      B.pvx += Px * B.invM; B.pvy += Py * B.invM; B.pw += (rbx * Py - rby * Px) * B.invI;
+    }
+  }
+
+  function solveJointVel(J) {
+    if (J.type === 'revolute') {
+      var A = J.A, B = J.B;
+      var cx = (B.vel.x - B.w * J.rB.y) - (A.vel.x - A.w * J.rA.y);
+      var cy = (B.vel.y + B.w * J.rB.x) - (A.vel.y + A.w * J.rA.x);
+      var dx = -(J.m11 * cx + J.m12 * cy);
+      var dy = -(J.m21 * cx + J.m22 * cy);
+      J.P.x += dx; J.P.y += dy;
+      var jm = Math.hypot(J.P.x, J.P.y);
+      if (jm > J.world.maxJointImpulse) { J.P.x *= J.world.maxJointImpulse / jm; J.P.y *= J.world.maxJointImpulse / jm; }
+      A.vel.x -= dx * A.invM; A.vel.y -= dy * A.invM; A.w -= (J.rA.x * dy - J.rA.y * dx) * A.invI;
+      B.vel.x += dx * B.invM; B.vel.y += dy * B.invM; B.w += (J.rB.x * dy - J.rB.y * dx) * B.invI;
+    } else {
+      var A2 = J.A, B2 = J.B;
+      var vn = ((B2.vel.x - B2.w * J.rB.y) - (A2.vel.x - A2.w * J.rA.y)) * J.tx
+             + ((B2.vel.y + B2.w * J.rB.x) - (A2.vel.y + A2.w * J.rA.x)) * J.ty;
+      var dL = -J.mL * vn;
+      var newL = J.Pn + dL; dL = newL - J.Pn; J.Pn = newL;
+      var Lx = dL * J.tx, Ly = dL * J.ty;
+      A2.vel.x -= Lx * A2.invM; A2.vel.y -= Ly * A2.invM; A2.w -= (J.rA.x * Ly - J.rA.y * Lx) * A2.invI;
+      B2.vel.x += Lx * B2.invM; B2.vel.y += Ly * B2.invM; B2.w += (J.rB.x * Ly - J.rB.y * Lx) * B2.invI;
+      var va = (B2.w - A2.w);
+      var dA = -J.mAng * va;
+      var newA = J.Pa + dA; dA = newA - J.Pa; J.Pa = newA;
+      A2.w -= dA * A2.invI; B2.w += dA * B2.invI;
+    }
+  }
+
+  function solveJointPos(J, dt) {
+    var beta = J.biasFactor / dt;
+    if (J.type === 'revolute') {
+      var A = J.A, B = J.B;
+      var cx = (B.pvx - B.pw * J.rB.y) - (A.pvx - A.pw * J.rA.y) + J.pbiasx;
+      var cy = (B.pvy + B.pw * J.rB.x) - (A.pvy + A.pw * J.rA.x) + J.pbiasy;
+      var dx = -(J.m11 * cx + J.m12 * cy);
+      var dy = -(J.m21 * cx + J.m22 * cy);
+      J.PP.x += dx; J.PP.y += dy;
+      A.pvx -= dx * A.invM; A.pvy -= dy * A.invM; A.pw -= (J.rA.x * dy - J.rA.y * dx) * A.invI;
+      B.pvx += dx * B.invM; B.pvy += dy * B.invM; B.pw += (J.rB.x * dy - J.rB.y * dx) * B.invI;
+    } else {
+      var A2 = J.A, B2 = J.B;
+      var vn = ((B2.pvx - B2.pw * J.rB.y) - (A2.pvx - A2.pw * J.rA.y)) * J.tx
+             + ((B2.pvy + B2.pw * J.rB.x) - (A2.pvy + A2.pw * J.rA.x)) * J.ty;
+      var dL = -J.mL * (vn + J.pbiasL);
+      J.PnL += dL;
+      var Lx = dL * J.tx, Ly = dL * J.ty;
+      A2.pvx -= Lx * A2.invM; A2.pvy -= Ly * A2.invM; A2.pw -= (J.rA.x * Ly - J.rA.y * Lx) * A2.invI;
+      B2.pvx += Lx * B2.invM; B2.pvy += Ly * B2.invM; B2.pw += (J.rB.x * Ly - J.rB.y * Lx) * B2.invI;
+      var dA = -J.mAng * ((B2.pw - A2.pw) + J.pbiasA);
+      J.PnA += dA;
+      A2.pw -= dA * A2.invI; B2.pw += dA * B2.invI;
+    }
+  }
+
+  World.prototype.step = function (dt) {
+    var i, j, b;
+    this.dt = dt;
+    // 1) 外力 -> 速度
+    for (i = 0; i < this.bodies.length; i++) {
+      b = this.bodies[i];
+      b.pvx = 0; b.pvy = 0; b.pw = 0;
+      if (b.static) continue;
+      b.vel.x += this.gravity.x * dt;
+      b.vel.y += this.gravity.y * dt;
+      if (b.linDamp) { var f = Math.max(0, 1 - b.linDamp * dt); b.vel.x *= f; b.vel.y *= f; }
+      if (b.angDamp) { b.w *= Math.max(0, 1 - b.angDamp * dt); }
+    }
+    // 2) 变换 + 碰撞检测
+    for (i = 0; i < this.bodies.length; i++) { b = this.bodies[i]; b.updateTransform(); }
+    var mans = this.narrowphase();
+    this.stats.pairs = mans.length;
+
+    // 3) 缓存比对：begin / persist / end
+    var newCache = {}, touched = {};
+    for (i = 0; i < mans.length; i++) {
+      var m = mans[i], key = this.key(m);
+      var old = this.cache[key];
+      m.maxPen = 0;
+      for (j = 0; j < m.count; j++) {
+        m.points[j].PL = 0;
+        if (m.points[j].pen > m.maxPen) m.maxPen = m.points[j].pen;
+      }
+      if (old && old.step === this.stepIndex - 1) {
+        for (j = 0; j < m.count; j++) {
+          var oi = Math.min(j, old.points.length - 1);
+          m.points[j].Pn = old.points[oi].Pn;
+          m.points[j].Pt = old.points[oi].Pt;
+        }
+        m.restBias = 0;                       // 恢复系数只在接触开始的瞬间施加
+        m.begun = false;
+      } else {
+        var appr = this.approachSpeed(m);
+        var e = Math.max(m.a.restitution, m.b.restitution);
+        m.restBias = (appr > 0.15) ? e * appr : 0;
+        m.begun = true;
+      }
+      newCache[key] = m; touched[key] = m;
+    }
+    this._beginList = [];
+    for (i = 0; i < mans.length; i++) {
+      var mm = mans[i], ky = this.key(mm);
+      if (newCache[ky].begun) {
+        this._beginList.push({ type: 'contactBegin', step: this.stepIndex, t: this.time,
+          a: mm.a.name, b: mm.b.name, aid: mm.a.id, bid: mm.b.id,
+          px: mm.points[0].x, py: mm.points[0].y, pen: mm.maxPen,
+          approach: this.approachSpeed(mm), nx: mm.nx, ny: mm.ny,
+          jn: 0, man: mm });
+      }
+    }
+    for (var kk in this.cache) {
+      if (!touched[kk] && this.cache[kk].step === this.stepIndex - 1) {
+        var oc = this.cache[kk];
+        this.emit({ type: 'contactEnd', step: this.stepIndex, t: this.time,
+                    a: oc.a.name, b: oc.b.name, aid: oc.a.id, bid: oc.b.id,
+                    maxImpulse: oc.totalJn || 0, lastPen: oc.maxPen || 0 });
+      }
+    }
+    this.cache = newCache;
+
+    // 4) 关节预处理
+    var invDt = 1 / dt;
+    for (i = 0; i < this.joints.length; i++) {
+      var jt = this.joints[i];
+      if (!jt.enabled) continue;
+      if (jt.type === 'revolute') {
+        var a = jt.anchorA(), bb = jt.anchorB();
+        var mA = jt.A, mB = jt.B;
+        jt.rA = { x: a.x - mA.pos.x, y: a.y - mA.pos.y };
+        jt.rB = { x: bb.x - mB.pos.x, y: bb.y - mB.pos.y };
+        var ex = bb.x - a.x, ey = bb.y - a.y;
+        jt.err = Math.hypot(ex, ey);
+        var bias = Math.min(jt.maxBias, jt.biasFactor * invDt * Math.min(jt.err, 0.02));
+        jt.pbiasx = ex * bias; jt.pbiasy = ey * bias;
+        var rax = jt.rA.x, ray = jt.rA.y, rbx = jt.rB.x, rby = jt.rB.y;
+        var k11 = mA.invM + mB.invM + mA.invI * ray * ray + mB.invI * rby * rby;
+        var k12 = -mA.invI * rax * ray - mB.invI * rbx * rby;   // 与 Box2D revolute 的 K12 一致
+        var k22 = mA.invM + mB.invM + mA.invI * rax * rax + mB.invI * rbx * rbx;
+        // 2x2 对称矩阵的伪逆（按特征分解）：锚点落在质心时矩阵秩一，直接求逆会爆炸
+        var tr = k11 + k22, dif = k11 - k22;
+        var disc = Math.sqrt(dif * dif + 4 * k12 * k12);
+        var l1 = (tr + disc) / 2, l2 = (tr - disc) / 2;
+        var tol = 1e-7 * (Math.abs(l1) + Math.abs(l2) + 1e-12);
+        var m11 = 0, m12 = 0, m22 = 0;
+        if (l1 > tol) {
+          // 特征向量
+          var vx, vy;
+          if (Math.abs(k12) > tol) { vx = l1 - k22; vy = k12; }
+          else if (Math.abs(dif) < tol) { vx = 1; vy = 1; }
+          else { vx = 1; vy = 0; }
+          var nl = Math.hypot(vx, vy) || 1; vx /= nl; vy /= nl;
+          m11 += vx * vx / l1; m12 += vx * vy / l1; m22 += vy * vy / l1;
+        }
+        if (Math.abs(l2) > tol) {
+          var wx, wy;
+          if (Math.abs(k12) > tol) { wx = l2 - k22; wy = k12; }
+          else if (Math.abs(dif) < tol) { wx = -1; wy = 1; }
+          else { wx = 0; wy = 1; }
+          var nw = Math.hypot(wx, wy) || 1; wx /= nw; wy /= nw;
+          m11 += wx * wx / l2; m12 += wx * wy / l2; m22 += wy * wy / l2;
+        }
+        jt.m11 = m11; jt.m12 = m12; jt.m21 = m12; jt.m22 = m22;
+        if (!jt.PP) jt.PP = { x: 0, y: 0 };
+      } else if (jt.type === 'prismatic') {
+        var ax = jt.axisWorld();
+        jt.tx = -ax.y; jt.ty = ax.x;
+        var A2 = jt.A, B2 = jt.B;
+        var pa = A2.localToWorld(jt.la.x, jt.la.y), pb = B2.localToWorld(jt.lb.x, jt.lb.y);
+        jt.rA = { x: pa.x - A2.pos.x, y: pa.y - A2.pos.y };
+        jt.rB = { x: pb.x - B2.pos.x, y: pb.y - B2.pos.y };
+        var ddx = pb.x - pa.x, ddy = pb.y - pa.y * 0 - pa.y;
+        var latErr = (jt.tx * ddx + jt.ty * ddy);
+        var angErr = (B2.angle - A2.angle) - jt.angle0;
+        var bL = Math.min(jt.maxBias, jt.biasFactor * invDt * clamp(latErr, -0.01, 0.01));
+        var bA = Math.min(jt.maxBias * 0.05, jt.biasFactor * invDt * clamp(angErr, -0.2, 0.2));
+        jt.pbiasL = bL; jt.pbiasA = bA;
+        var t1 = jt.rA.x * jt.ty - jt.rA.y * jt.tx;
+        var t2 = jt.rB.x * jt.ty - jt.rB.y * jt.tx;
+        jt.mL = 1 / (A2.invM + B2.invM + A2.invI * t1 * t1 + B2.invI * t2 * t2);
+        jt.mAng = 1 / (A2.invI + B2.invI);
+      }
+    }
+
+    // 5) 热启动
+    for (i = 0; i < mans.length; i++) {
+      var M = mans[i];
+      for (j = 0; j < M.count; j++) {
+        var c = M.points[j];
+        if (!c.Pn && !c.Pt) continue;
+        applyContactImpulse(M, c, c.Pn, c.Pt);
+      }
+    }
+    for (i = 0; i < this.joints.length; i++) {
+      var J = this.joints[i];
+      if (!J.enabled) continue;
+      if (J.type === 'revolute') {
+        applyJointImpulseVel(J, J.P.x, J.P.y);
+      } else {
+        applyJointImpulseVel(J, J.Pn, J.Pa);
+      }
+    }
+
+    // 6) 速度求解
+    for (var it = 0; it < this.iterations; it++) {
+      for (i = 0; i < mans.length; i++) solveManifoldVel(mans[i]);
+      for (i = 0; i < this.joints.length; i++) {
+        if (this.joints[i].enabled) solveJointVel(this.joints[i]);
+      }
+    }
+    for (i = 0; i < mans.length; i++) {
+      var tot = 0;
+      for (j = 0; j < mans[i].count; j++) tot += mans[i].points[j].Pn;
+      mans[i].totalJn = tot * dt;
+      mans[i].totalPt = 0;
+      for (j = 0; j < mans[i].count; j++) mans[i].totalPt += Math.abs(mans[i].points[j].Pt);
+    }
+
+    // 7) 位置求解（伪速度 split-impulse，只修正穿透，不回写真实速度）
+    for (var pit = 0; pit < this.posIterations; pit++) {
+      for (i = 0; i < mans.length; i++) solveManifoldPos(mans[i], dt);
+      for (i = 0; i < this.joints.length; i++) {
+        if (this.joints[i].enabled) solveJointPos(this.joints[i], dt);
+      }
+    }
+
+    // 8) 积分位置（真实速度 + 伪速度），带数值保护
+    for (i = 0; i < this.bodies.length; i++) {
+      b = this.bodies[i];
+      if (b.static) continue;
+      var vx = b.vel.x + b.pvx, vy = b.vel.y + b.pvy, vw = b.w + b.pw;
+      var sp = Math.hypot(vx, vy);
+      if (sp > this.speedClamp) { vx *= this.speedClamp / sp; vy *= this.speedClamp / sp; b.vel.x = vx; b.vel.y = vy; }
+      if (Math.abs(vw) > 4000) { vw = 4000 * Math.sign(vw); b.w = vw; }
+      b.pos.x += vx * dt;
+      b.pos.y += vy * dt;
+      b.angle += vw * dt;
+      b.pvx = 0; b.pvy = 0; b.pw = 0;
+    }
+
+    // 9) 事件（补冲量）
+    for (i = 0; i < this._beginList.length; i++) {
+      var e3 = this._beginList[i];
+      if (e3.man) e3.jn = e3.man.totalJn || 0;
+      if (this.recording) { this.contactLog.push(e3); this.events.push(e3); }
+      this.emit(e3);
+    }
+    for (i = 0; i < mans.length; i++) {
+      if (mans[i].maxPen > this.stats.maxPen) this.stats.maxPen = mans[i].maxPen;
+    }
+    this.lastManifolds = mans;
+    this.stepIndex++;
+    this.time += dt;
+    return mans;
+  };
+
+  function applyContactImpulse(M, c, Pn, Pt) {
+    var A = M.a, B = M.b, nx = M.nx, ny = M.ny, tx = -ny, ty = nx;
+    var rax = c.x - A.pos.x, ray = c.y - A.pos.y;
+    var rbx = c.x - B.pos.x, rby = c.y - B.pos.y;
+    var Px = Pn * nx + Pt * tx, Py = Pn * ny + Pt * ty;
+    A.vel.x -= Px * A.invM; A.vel.y -= Py * A.invM; A.w -= (rax * Py - ray * Px) * A.invI;
+    B.vel.x += Px * B.invM; B.vel.y += Py * B.invM; B.w += (rbx * Py - rby * Px) * B.invI;
+  }
+  function applyJointImpulseVel(J, P1, P2) {
+    if (J.type === 'revolute') {
+      var A = J.A, B = J.B;
+      A.vel.x -= P1 * A.invM; A.vel.y -= P2 * A.invM;
+      A.w -= (J.rA.x * P2 - J.rA.y * P1) * A.invI;
+      B.vel.x += P1 * B.invM; B.vel.y += P2 * B.invM;
+      B.w += (J.rB.x * P2 - J.rB.y * P1) * B.invI;
+    } else {
+      var A2 = J.A, B2 = J.B;
+      var Lx = P1 * J.tx, Ly = P1 * J.ty;
+      A2.vel.x -= Lx * A2.invM; A2.vel.y -= Ly * A2.invM;
+      A2.w -= (J.rA.x * Ly - J.rA.y * Lx) * A2.invI;
+      B2.vel.x += Lx * B2.invM; B2.vel.y += Ly * B2.invM;
+      B2.w += (J.rB.x * Ly - J.rB.y * Lx) * B2.invI;
+      A2.w -= P2 * A2.invI; B2.w += P2 * B2.invI;
+    }
+  }
+
+  /* 凸多边形重叠测试（用于干预插入前的“不能插进运动物体内部”检查） */
+  function polyOverlap(A, B) {
+    for (const [P, Q] of [[A, B], [B, A]]) {
+      for (let i = 0; i < P.length; i++) {
+        const a = P[i], b = P[(i + 1) % P.length];
+        const nx = b.y - a.y, ny = -(b.x - a.x);
+        let minP = 1e9, maxP = -1e9, minQ = 1e9, maxQ = -1e9;
+        for (const p of P) { const d = p.x * nx + p.y * ny; if (d < minP) minP = d; if (d > maxP) maxP = d; }
+        for (const q of Q) { const d = q.x * nx + q.y * ny; if (d < minQ) minQ = d; if (d > maxQ) maxQ = d; }
+        if (maxP < minQ || maxQ < minP) return false;
+      }
+    }
+    return true;
+  }
+
+  return {
+    polyOverlap,
+    v: v, clamp: clamp, Body: Body, box: box, rectPart: rectPart, barPart: barPart,
+    World: World, Revolute: Revolute, Prismatic: Prismatic, polyProps: polyProps,
+    _dt: 1 / 600, _slop: 0.00015,
+    resetCounters: function () { _nextId = 1; }
+  };
+})();
+
+/* ==== src/scene.js ==== */
+/* ============================================================================
+ * scene.js — 桌面连锁机械装置：几何、材料参数、约束
+ * 单位：米（1mm = 0.001m）。多米诺 60×6×30mm，标称中心间距 42mm = 0.70×牌高。
+ *
+ * 能量来源（初始化时全部可见、冻结，运行中不补充）：
+ *   (1) 第一颗球的初始重力势能 E = m·g·h0（h0 在界面上按“球心 − 接球位置”显示）
+ *   (2) 指示牌滑块初始位置的重力势能（释放后靠重力下落，无弹簧）
+ * 其余全部是重力驱动的被动机构；没有统一时间轴、固定延迟回调或阶段标签。
+ * ==========================================================================*/
+'use strict';
+var SCN = (function () {
+  let G_;
+
+  /* ---------------- 冻结材料参数 ---------------- */
+  const MAT = {
+    h0: 0.120,                 // 标称释放高度：球心相对接球位置的重心高度差 (m)
+    dominoH: 0.060, dominoT: 0.006, dominoW: 0.030,
+    dominoSP: 0.042, dominoN: 12,
+    dominoMass: 0.020, dominoFriction: 0.42, dominoRest: 0.02,
+    ballR: 0.015, ballMass: 0.030, ballRest: 0.08, ballRollDamp: 2.6,
+    beamMass: 0.250, beamRest: 0.02, beamAngDamp: 1.2,
+    beamComTarget: 0.0008,     // 静止时轻微右偏，使梁稳定压在反向止挡上    // 跷跷板配平目标：质心相对支点左偏 7.5mm（自动配重块实现）
+    gateMass: 0.003,
+    cartMass: 0.050, cartFriction: 0.005, cartLinDamp: 0.30,
+    strikerMass: 0.006, bellMass: 0.012, sliderMass: 0.005, catchMass: 0.002,
+    frictionBase: 0.55, frictionTrack: 0.25
+  };
+
+  /* ---------------- 固定几何 ---------------- */
+  const G = {
+    baseX0: -1.14, baseX1: 0.80,
+    rampTop: { x: -1.05, y: 0.255 }, rampBot: { x: -0.48, y: 0.190 }, rampTh: 0.014,
+    // 跷跷板（整体位于小车轨道左侧）
+    pivot: { x: -0.300, y: 0.115 },
+    beamMainR: 0.060, beamMainTh: 0.010,   // 主梁（厚 10mm）
+    beamArmR: 0.254, beamArmTh: 0.0025,    // 细长挂钩臂（厚 2.5mm）
+    beamL: -0.170,
+    panArm: 0.085, panInner: 0.072, panWall: 0.004, panWallH: 0.024, panRightOff: -0.058,
+    pivotPost: { x0: -0.306, x1: -0.294, top: 0.096 },   // 立柱顶端低于梁底，避免干扰转动
+    cwStop: { px0: -0.484, px1: -0.474, ptop: 0.1418, bx0: -0.474, bx1: -0.444, by0: 0.1418, by1: 0.152 },
+    cwTrim: { x: -0.164, w: 0.024 },
+    // 闸门（gateX 为闸门板中心）
+    gateX: -0.030, gateTh: 0.005, gateBot0: 0.050, gateTop0: 0.165, gateRise: 0.040,
+    lugDx0: -0.030, lugDx1: 0.000, lugY0: 0.143, lugY1: 0.149,
+    shelfDx0: -0.030, shelfDx1: -0.010, shelfY0: 0.139, shelfY1: 0.143,
+    hookDx0: -0.026, hookDx1: -0.018,
+    gateStopY: 0.205,
+    // 小车轨道
+    slopeTop: { x: -0.24, y: 0.078 }, slopeBot: { x: 0.030, y: 0.050 },   // 单一连续斜坡直到牌阵基座边缘
+    runwayX0: -0.06, runwayX1: 0.030,   // （保留字段名；实际跑道已并入连续斜坡）
+    pitX1: 0.048,
+    relayX0: 0.030, relayX1: 0.80, relayY: 0.050,
+    grooveX0: 0.062, grooveX1: 0.070, grooveD: 0.006,   // 小车限位槽（1 号牌倒下不受影响）
+    dom1X: 0.053,
+    cartChassis: { x0: -0.022, x1: 0.022, y0: 0.002, y1: 0.016 },
+    cartBlade: { x0: 0.022, x1: 0.042, y0: -0.006, y1: 0.016 },
+    wheelR: 0.006, wheelDx: 0.014, cartStartX: -0.226,
+    // 敲铃 + 铃 + 指示牌（随牌阵末端平移 dxEnd）
+    beamY: 0.138,             // 末端门架横梁上沿
+    strikerDx: 0.037,          // 摆锤支点相对 12 号牌中心的偏移
+    strikerLen: 0.028,         // 摆杆长度（支点到锤头中心）
+    bellDx: 0.060,
+    bellW: 0.020, bellBotY: 0.070,
+    bellFinger: { dx0: -0.004, dx1: 0.036, y0: 0.089, y1: 0.097 },   // 铃舌（相对铃支点）
+    restDx: 0.056,           // 指示牌承台右缘相对铃支点的偏移
+    catchDx: 0.040,          // 承块（可水平滑出）相对铃支点的偏移
+    restTop: 0.088,          // 承台顶面高度（滑块挂钩停靠面）
+    sliderDx0b: 0,
+    slider: { y0: 0.100, y1: 0.133 },
+    sliderDx0: 0.006, sliderDx1: 0.066,
+    signFall: 0.044,
+    openPanel: { y0: 0.056, y1: 0.089 }
+  };
+
+  function rect(x0, y0, x1, y1) {
+    return { type: 'poly', verts: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }] };
+  }
+  function inclinePart(x1, y1, x2, y2, thick) {
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy);
+    const nx = dy / L * thick, ny = -dx / L * thick;
+    return { type: 'poly', verts: [{ x: x1, y: y1 }, { x: x2, y: y2 },
+      { x: x2 + nx, y: y2 + ny }, { x: x1 + nx, y: y1 + ny }] };
+  }
+
+  function build(opt) {
+    opt = opt || {};
+    G_ = G;
+    const spF = opt.spFactor || 1.0;
+    const hF = opt.hFactor || 1.0;
+    const halfG = !!opt.halfG;
+    const w = new PHY.World();
+    w.recording = true;
+    w.iterations = opt.iterations || 16;
+    w.posIterations = 4;
+    w.gravity.y = halfG ? -4.905 : -9.81;
+
+    const R = { params: { spFactor: spF, hFactor: hF, halfG: halfG, g: w.gravity.y, mat: MAT, geo: G },
+                bodies: {}, statics: [], interventions: [], events: [] };
+    const S = (name, parts, extra) => {
+      const b = new PHY.Body(Object.assign({ name: name, static: true, friction: MAT.frictionBase,
+        restitution: 0, parts: parts, color: '#6b7280' }, extra || {}));
+      w.add(b); R.statics.push(b); R.bodies[name] = b; return b;
+    };
+
+    /* --- 基座 --- */
+    const base = S('base', [rect(G.baseX0, -0.06, G.baseX1, 0)], { color: '#3f3f46' });
+    R.anchor = base;
+
+    /* --- 坡道 + 释放销 --- */
+    const catchY = G.pivot.y + G.beamMainTh / 2 + MAT.ballR;
+    const startY = catchY + MAT.h0 * hF;
+    const ax = G.rampTop.x, ay = G.rampTop.y, bx = G.rampBot.x, by = G.rampBot.y;
+    const slope = (ay - by) / (bx - ax);
+    const offN = MAT.ballR / Math.cos(Math.atan(slope));
+    let startX = bx - (startY - offN - by) / slope;
+    if (startX < ax + 0.02) startX = ax + 0.02;
+    R.catchY = catchY; R.h0Actual = MAT.h0 * hF; R.ballStart = { x: startX, y: startY };
+    const rampTopX = Math.min(ax, startX - 0.04);
+    S('ramp', [inclinePart(rampTopX, ay + (ax - rampTopX) * slope, bx, by, G.rampTh)],
+      { color: '#78716c', friction: 0.5 });
+    S('rampLeg1', [rect(-0.99, 0, -0.97, 0.235)], { color: '#57534e' });
+    S('rampLeg2', [rect(-0.72, 0, -0.70, 0.212)], { color: '#57534e' });
+    const crX = startX + MAT.ballR + 0.0005;
+    const crSurf = by + (bx - crX) * slope;   // 坡面高度（x 越小越高）
+    S('cradle', [rect(crX, crSurf - 0.002, crX + 0.008, crSurf + 0.014)], { color: '#b91c1c' });
+
+    /* --- 小球 --- */
+    const ball = new PHY.Body({ name: 'ball', x: startX, y: startY, mass: MAT.ballMass,
+      friction: 0.5, restitution: MAT.ballRest, angDamp: MAT.ballRollDamp,
+      parts: [{ type: 'circle', r: MAT.ballR }], color: '#f59e0b' });
+    w.add(ball); R.bodies.ball = ball;
+
+    /* --- 跷跷板：主梁 + 细长挂钩臂 + 接球盘 + 配重块 --- */
+    const px = -G.panArm;
+    const beamParts = [
+      rect(G.beamL, -G.beamMainTh / 2, G.beamMainR, G.beamMainTh / 2),
+      rect(G.beamMainR, -G.beamArmTh / 2, G.beamArmR, G.beamArmTh / 2),
+      rect(px - G.panInner / 2 - G.panWall, G.beamMainTh / 2, px - G.panInner / 2, G.beamMainTh / 2 + G.panWallH),
+      rect(G.panRightOff, G.beamMainTh / 2, G.panRightOff + G.panWall, G.beamMainTh / 2 + G.panWallH),
+      rect(G.gateX + G.hookDx0 - G.pivot.x, G.beamArmTh / 2, G.gateX + G.hookDx1 - G.pivot.x, G.shelfY0 - G.pivot.y),
+      rect(G.gateX + G.shelfDx0 - G.pivot.x, G.shelfY0 - G.pivot.y, G.gateX + G.shelfDx1 - G.pivot.x, G.shelfY1 - G.pivot.y)
+    ];
+    { // 自动配重：解出配重块面积后一次性构造
+      let A = 0, M = 0;
+      for (const p of beamParts) { const pr = PHY.polyProps(p.verts, 1); A += pr.area; M += pr.m * pr.cx; }
+      const trimW = G.cwTrim.w, target = MAT.beamComTarget;
+      const trimX = G.cwTrim.x;                       // 配重块放在梁左端上方（兼作反向止挡的撞块）
+      const at = (target * A - M) / (trimX + trimW / 2 - target);
+      if (at > 0 && at / trimW < 0.06) {
+        const th = at / trimW;
+        beamParts.push(rect(trimX, G.beamMainTh / 2, trimX + trimW, G.beamMainTh / 2 + th));
+        R.trim = { area: at, thick: th, x: trimX, w: trimW };
+      }
+    }
+    const beam = new PHY.Body({ name: 'beam', x: G.pivot.x, y: G.pivot.y, mass: MAT.beamMass,
+      friction: 0.5, restitution: MAT.beamRest, angDamp: MAT.beamAngDamp,
+      parts: beamParts, color: '#0ea5e9' });
+    w.add(beam); R.bodies.beam = beam;
+    R.beamCom = { x: beam.pos.x - G.pivot.x, y: beam.pos.y - G.pivot.y };
+    R.pivotJoint = w.addJoint(new PHY.Revolute(base, beam, G.pivot.x, G.pivot.y, { name: 'seesawPivot' }));
+    S('pivotPost', [rect(G.pivotPost.x0, 0, G.pivotPost.x1, G.pivotPost.top)], { color: '#57534e' });
+    S('beamStop', [rect(G.cwStop.px0, 0, G.cwStop.px1, G.cwStop.ptop),
+                   rect(G.cwStop.bx0, G.cwStop.by0, G.cwStop.bx1, G.cwStop.by1)], { color: '#7c2d12' });
+
+    /* --- 斜坡参数（提前计算，供闸门/小车共用） --- */
+    const slopeK = (G.slopeTop.y - G.slopeBot.y) / (G.slopeBot.x - G.slopeTop.x);
+    const surfAt = (x) => G.slopeBot.y + (G.slopeBot.x - x) * slopeK;
+    R.surfAt = surfAt;
+
+    /* --- 闸门（底部落在斜坡表面上） --- */
+    const gx = G.gateX;
+    G.gateBot0 = surfAt(gx);
+    G.gateTop0 = G.gateBot0 + 0.115;
+    const gateH = G.gateTop0 - G.gateBot0, gateCy = (G.gateBot0 + G.gateTop0) / 2;
+    const gate = new PHY.Body({ name: 'gate', x: gx, y: gateCy, mass: MAT.gateMass,
+      friction: 0.35, restitution: 0,
+      parts: [rect(-G.gateTh / 2, -gateH / 2, G.gateTh / 2, gateH / 2),
+              rect(G.lugDx0, G.lugY0 - gateCy, G.lugDx1, G.lugY1 - gateCy)],
+      color: '#22c55e' });
+    w.add(gate); R.bodies.gate = gate;
+    R.gateY0 = gate.pos.y;
+    R.gateJoint = w.addJoint(new PHY.Prismatic(base, gate, gx, gateCy, 0, 1, { name: 'gateGuide', bias: 0.25 }));
+    S('gateGuideL', [rect(gx - 0.0060, G.gateBot0 + 0.048, gx - 0.0030, G.gateBot0 + 0.082)], { color: '#4b5563' });
+    S('gateGuideR', [rect(gx + 0.0030, G.gateBot0 + 0.048, gx + 0.0160, G.gateBot0 + 0.167)], { color: '#4b5563' });
+    S('gateTopStop', [rect(gx - 0.010, G.gateBot0 + 0.155, gx + 0.016, G.gateBot0 + 0.167)], { color: '#7c2d12' });
+
+    /* --- 小车轨道 / 跑道 / 限位坑 / 牌阵基座 --- */
+    S('cartSlope', [inclinePart(G.slopeTop.x, G.slopeTop.y, G.slopeBot.x, G.slopeBot.y, 0.030)],
+      { color: '#78716c', friction: MAT.frictionTrack });
+    S('runway', [rect(G.runwayX0, 0, G.runwayX1, G.relayY)], { color: '#57534e', friction: MAT.frictionTrack });
+    S('relayBase', [rect(G.relayX0, 0, G.grooveX0, G.relayY),
+                  rect(G.grooveX1, 0, G.relayX1, G.relayY)], { color: '#44403c', friction: MAT.frictionTrack });
+
+    /* --- 小车（整体刚体：车体 + 推板 + 两个车轮圆） ---
+     * 近似说明：车轮不单独建模转动自由度，与车体固连，用低摩擦滑移 + 阻尼近似滚动阻力。
+     * 这是公开说明的近似，不改变任何能量来源；小车的驱动力仍然只有重力。 */
+    const cx0 = G.cartStartX;
+    const ang0 = -Math.atan(slopeK);
+    const Ln = Math.sqrt(1 + slopeK * slopeK);
+    const axleY = surfAt(cx0) + G.wheelR / Ln;
+    const axleX = cx0 + G.wheelR * slopeK / Ln;
+    const chassis = new PHY.Body({ name: 'cart', x: axleX, y: axleY, angle: ang0, mass: MAT.cartMass,
+      friction: MAT.cartFriction, restitution: 0.02, linDamp: MAT.cartLinDamp,
+      parts: [rect(G.cartChassis.x0, G.cartChassis.y0, G.cartChassis.x1, G.cartChassis.y1),
+              rect(G.cartBlade.x0, G.cartBlade.y0, G.cartBlade.x1, G.cartBlade.y1),
+              // 滑行底靴（承载面）：以低摩擦滑移近似车轮滚动，公开说明的近似
+              rect(-0.024, -G.wheelR, 0.024, -G.wheelR + 0.006)],
+      color: '#a855f7' });
+    w.add(chassis); R.bodies.cart = chassis;
+    R.cartWheelLocal = [{ x: -G.wheelDx, y: 0, r: G.wheelR }, { x: G.wheelDx, y: 0, r: G.wheelR }];
+    R.wheels = [];
+
+    /* --- 多米诺（1 号位置固定，间距变化时后续牌沿 +x 重排） --- */
+    R.dominoes = [];
+    const sp = MAT.dominoSP * spF;
+    for (let i = 0; i < MAT.dominoN; i++) {
+      const d = new PHY.Body({ name: 'dom' + (i + 1), x: G.dom1X + i * sp, y: G.relayY + MAT.dominoH / 2,
+        mass: MAT.dominoMass, friction: MAT.dominoFriction, restitution: MAT.dominoRest,
+        parts: [rect(-MAT.dominoT / 2, -MAT.dominoH / 2, MAT.dominoT / 2, MAT.dominoH / 2)],
+        color: '#e5e7eb' });
+      w.add(d); R.dominoes.push(d); R.bodies[d.name] = d;
+    }
+
+    /* --- 末端机构：横梁门架 + 悬挂摆锤 + 悬挂铃 + 棘舌 + 指示牌滑块 ---
+     * 门架支架位于 12 号牌倒落扫掠区（半径 60mm）之上/之外，摆锤与铃都悬挂在横梁下。 */
+    const dxEnd = (sp - MAT.dominoSP) * (MAT.dominoN - 1);
+    R.dxEnd = dxEnd;
+    const endX = G.dom1X + (MAT.dominoN - 1) * MAT.dominoSP;
+    R.endX = endX;
+    const spx = endX + G.strikerDx + dxEnd;        // 摆锤支点 x
+    const bpx = endX + G.bellDx + dxEnd;           // 铃支点 x
+    const Lx  = endX + G.latchDx + dxEnd;          // 棘舌支点 x
+    const beamY = G.beamY;                         // 横梁上沿
+    S('endFrame', [rect(spx - 0.022, beamY - 0.008, bpx + 0.014, beamY),
+                   rect(spx - 0.016, 0.115, spx - 0.010, beamY - 0.008)], { color: '#57534e' });
+
+    /* 摆锤：顶支点悬挂摆杆 + 底部锤头 */
+    const striker = new PHY.Body({ name: 'striker', x: spx, y: beamY - 0.012, mass: MAT.strikerMass,
+      friction: 0.12, restitution: 0.05, angDamp: 0.3,
+      parts: [rect(-0.0025, -G.strikerLen, 0.0025, 0),
+              rect(-0.009, -G.strikerLen, 0.009, -G.strikerLen + 0.016)],
+      color: '#f43f5e' });
+    w.add(striker); R.bodies.striker = striker;
+    R.strikerJoint = w.addJoint(new PHY.Revolute(base, striker, spx, beamY - 0.012, { name: 'strikerPivot', bias: 0.3 }));
+
+    /* 铃：悬挂在横梁下，受锤击后摆动；铃舌推动棘舌尾部 */
+    const bellTop = beamY - 0.012;
+    const bellCy = (bellTop + G.bellBotY) / 2;
+    const bellHalf = (bellTop - G.bellBotY) / 2;
+    const bell = new PHY.Body({ name: 'bell', x: bpx, y: bellCy, mass: MAT.bellMass,
+      friction: 0.12, restitution: 0.25, angDamp: 0.6,
+      parts: [rect(-G.bellW / 2, -bellHalf, G.bellW / 2, bellHalf),
+              rect(G.bellFinger.dx0, G.bellFinger.y0 - bellCy, G.bellFinger.dx1, G.bellFinger.y1 - bellCy)],
+      color: '#eab308' });
+    w.add(bell); R.bodies.bell = bell;
+    R.bellJoint = w.addJoint(new PHY.Revolute(base, bell, bpx, bellTop, { name: 'bellPivot', bias: 0.3 }));
+
+    /* 指示牌：滑块挂钩停在可水平滑出的“承块”上；铃舌推开承块 -> 滑块靠重力落入窗口 */
+    const Rx = bpx + G.restDx;
+    S('signRest', [rect(Rx - 0.035, G.relayY, Rx - 0.019, G.restTop)], { color: '#7c2d12' });
+    const catchX = bpx + G.catchDx;   // 承块位置独立于承台，便于解耦调校
+    const catchBody = new PHY.Body({ name: 'signCatch', x: catchX, y: G.restTop + 0.003,
+      mass: MAT.catchMass, friction: 0.10, restitution: 0,
+      parts: [rect(-0.003, -0.003, 0.003, 0.003)], color: '#f97316' });
+    w.add(catchBody); R.bodies.catchPiece = catchBody;
+    R.catchJoint = w.addJoint(new PHY.Prismatic(base, catchBody, catchX, G.restTop + 0.003, 1, 0,
+      { name: 'catchSlide', bias: 0.3 }));
+    R.catchX0 = catchX;
+
+    const sl = { x0: Rx + G.sliderDx0, x1: Rx + G.sliderDx1 };
+    R.sliderX = sl;
+    S('openPanel', [rect(sl.x0, G.openPanel.y0, sl.x1, G.openPanel.y1)],
+      { color: '#16a34a', noCollide: ['signSlider', 'bell', 'signCatch'] });
+    S('signStop', [rect(sl.x0 - 0.002, 0.050, sl.x1 + 0.004, 0.056)], { color: '#7c2d12' });
+    S('signGuideR', [rect(sl.x1 + 0.001, 0.044, sl.x1 + 0.008, 0.160)], { color: '#475569' });
+    const sliderCy = (G.slider.y0 + G.slider.y1) / 2;
+    const sliderCx = (sl.x0 + sl.x1) / 2;
+    const slider = new PHY.Body({ name: 'signSlider', x: sliderCx, y: sliderCy,
+      mass: MAT.sliderMass, friction: 0.15, restitution: 0,
+      parts: [rect(-(sl.x1 - sl.x0) / 2, -(G.slider.y1 - G.slider.y0) / 2, (sl.x1 - sl.x0) / 2, (G.slider.y1 - G.slider.y0) / 2),
+              rect(catchX - 0.003 - sliderCx, G.restTop + 0.006 - sliderCy, catchX - 0.0015 - sliderCx, G.slider.y0 - sliderCy)],
+      color: '#dc2626' });
+    w.add(slider); R.bodies.slider = slider; R.bodies.signSlider = slider;
+    R.sliderY0 = slider.pos.y;
+    R.sliderJoint = w.addJoint(new PHY.Prismatic(base, slider, sliderCx, sliderCy, 0, 1,
+      { name: 'signSlide', bias: 0.3 }));
+    R.latchX = Rx; R.latchY = G.restTop; R.restX = Rx;
+    R.bellPivotWorld = { x: bpx, y: bellTop }; R.strikerPivotWorld = { x: spx, y: beamY - 0.012 };
+
+    R.world = w; R.sp = sp;
+    return R;
+  }
+
+  /* --- 释放第一颗球：移除释放销（真实约束变化，记录对象与时刻） --- */
+  function release(R) {
+    const w = R.world, c = R.bodies.cradle;
+    if (!c) return null;
+    const ev = { type: 'userRelease', step: w.stepIndex, t: w.time, body: 'cradle',
+      detail: '移除释放销 cradle：小球唯一约束消失，此后仅由重力势能驱动' };
+    w.remove(c); R.bodies.cradle = null;
+    R.events.push(ev); w.emit(ev);
+    return ev;
+  }
+
+  /* ================= 现场干预：只改变真实碰撞体，不用任何逻辑开关 ================= */
+  function aabbOverlap(b, r) {
+    const A = b.aabb;
+    return !(A.minx > r.x1 || r.x0 > A.maxx || A.miny > r.y1 || r.y0 > A.maxy);
+  }
+  function rectVerts(r) {
+    return [{ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y0 }, { x: r.x1, y: r.y1 }, { x: r.x0, y: r.y1 }];
+  }
+  function blockedBy(R, rect, ignore) {
+    const rv = rectVerts(rect);
+    for (const b of R.world.bodies) {
+      if (ignore.indexOf(b.name) >= 0) continue;
+      if (!aabbOverlap(b, rect)) continue;
+      for (const p of b.world) {
+        if (p.type === 'circle') {
+          // 圆与矩形：粗略用圆心到矩形距离
+          const cx = Math.max(rect.x0, Math.min(rect.x1, p.x));
+          const cy = Math.max(rect.y0, Math.min(rect.y1, p.y));
+          if (Math.hypot(p.x - cx, p.y - cy) < p.r) return b.name;
+        } else if (PHY.polyOverlap(rv, p.verts)) return b.name;
+      }
+    }
+    return null;
+  }
+  function addStatic(R, name, parts, color) {
+    const b = new PHY.Body({ name, static: true, parts, color: color || '#22d3ee', friction: 0.5 });
+    R.world.add(b); R.statics.push(b); R.bodies[name] = b;
+    R.interventions.push({ name, step: R.world.stepIndex, t: R.world.time });
+    return b;
+  }
+
+  /* ① 球到达前锁住跷跷板：在接球盘正下方插入实体止挡（顶面距梁底 0.5 mm） */
+  function lockSeesaw(R, hasBallTouchedBeam) {
+    if (R.interventions.some(i => i.name === 'lockSeesaw')) return { ok: false, msg: '已插入' };
+    if (hasBallTouchedBeam) return { ok: false, msg: '拒绝：球已经到达跷跷板，干预节点已过（不得事后拦截）' };
+    const G = G_, x0 = G.pivot.x - G.panArm - 0.014, x1 = G.pivot.x - G.panArm + 0.006;
+    const hit = blockedBy(R, { x0, y0: 0, x1, y1: 0.1095 }, ['base']);
+    if (hit) return { ok: false, msg: '拒绝：插入位置被 ' + hit + ' 占据，不能插进运动物体内部' };
+    addStatic(R, 'lockSeesaw', [rect(x0, 0, x1, 0.1095)], '#0ea5e9');
+    return { ok: true, msg: '已插入跷跷板锁销（顶面 109.5 mm，梁底 110.0 mm）' };
+  }
+
+  /* ② 小车到达接力区前插入固定挡板 */
+  function insertBaffle(R) {
+    if (R.interventions.some(i => i.name === 'cartBaffle')) return { ok: false, msg: '已插入' };
+    const cart = R.bodies.cart;
+    const front = Math.max.apply(null, cart.world.map(p => p.type === 'poly' ? Math.max.apply(null, p.verts.map(v => v.x)) : p.x + p.r));
+    if (front > -0.030) return { ok: false, msg: '拒绝：小车已抵达挡板位置（前缘 x=' + front.toFixed(3) + '）' };
+    const x0 = 0.010, x1 = 0.016;
+    const ys = R.surfAt((x0 + x1) / 2);
+    const hit = blockedBy(R, { x0, y0: ys, x1, y1: ys + 0.045 }, ['base', 'runway', 'cartSlope']);
+    if (hit) return { ok: false, msg: '拒绝：插入位置被 ' + hit + ' 占据' };
+    addStatic(R, 'cartBaffle', [rect(x0, ys - 0.004, x1, ys + 0.045)], '#f59e0b');
+    return { ok: true, msg: `已插入小车挡板（接力区之前，x∈[${(x0*1000).toFixed(0)},${(x1*1000).toFixed(0)}] mm，自坡面起 45 mm 高）` };
+  }
+
+  /* ③ 在 k 与 k+1 号之间插入无法绕过的固定隔板（顶部高于牌顶，底部固定于基座） */
+  function insertPartition(R, k, tiltFn) {
+    if (k < 4 || k > 8) return { ok: false, msg: 'k 只支持 4..8' };
+    if (R.interventions.some(i => i.name === 'partition')) return { ok: false, msg: '已插入隔板' };
+    const dk = R.dominoes[k - 1], dk1 = R.dominoes[k];
+    if (Math.abs(tiltFn(dk)) > 5 || Math.abs(tiltFn(dk1)) > 5)
+      return { ok: false, msg: '拒绝：' + k + ' 号或 ' + (k + 1) + ' 号已倾倒，隔板不能触碰尚未运动的牌' };
+    const xm = (dk.pos.x + dk1.pos.x) / 2;
+    const x0 = xm - 0.0025, x1 = xm + 0.0025;
+    const hit = blockedBy(R, { x0, y0: G_.relayY, x1, y1: 0.150 }, ['base', 'relayBase']);
+    if (hit) return { ok: false, msg: '拒绝：插入位置被 ' + hit + ' 占据' };
+    addStatic(R, 'partition', [rect(x0, G_.relayY, x1, 0.150),
+                               rect(x0 - 0.006, G_.relayY, x1 + 0.006, G_.relayY + 0.006)], '#67e8f9');
+    return { ok: true, msg: '已在 ' + k + '/' + (k + 1) + ' 号之间插入隔板（厚 5 mm，顶 150 mm > 牌顶 110 mm，底固定于基座）' };
+  }
+
+  return { MAT: MAT, G: G, build: build, release: release, rect: rect, inclinePart: inclinePart,
+           lockSeesaw, insertBaffle, insertPartition, blockedBy };
+})();
+
+/* ==== src/analysis.js ==== */
+/* ============================================================================
+ * analysis.js — 裁判层：从真实姿态/接触/约束重算读数（不信任何 UI 计数）
+ *  - 倒下判定：倾角相对初始竖直 > 60° 且连续保持 ≥ 0.20 s
+ *  - 因果核验：逐段要求真实接触/约束事件证据（接触点、冲量、方向、时刻）
+ *  - 断点读数：最后一次有依据的传递 + 首次缺少依据的下游动作
+ *  - 穿透/异常：数值容差与明显穿越分开统计，同一对象对同一段异常只计一次
+ * ==========================================================================*/
+'use strict';
+var ANA = (function () {
+
+  const FALLEN_DEG = 60, FALLEN_HOLD = 0.20;
+
+  function tiltOf(b, ref) {
+    let a = b.angle - (ref || 0);
+    a = a % (2 * Math.PI);
+    if (a > Math.PI) a -= 2 * Math.PI;
+    if (a < -Math.PI) a += 2 * Math.PI;
+    return Math.abs(a) * 180 / Math.PI;
+  }
+
+  function Analyser(R) {
+    this.R = R;
+    this.w = R.world;
+    this.dt = 1 / 600;
+    this.reset();
+  }
+  Analyser.prototype.reset = function () {
+    const R = this.R;
+    this.dom = R.dominoes.map(() => ({ over: 0, fallen: false, tFallen: null, maxTilt: 0, ref: 0 }));
+    this.rings = [];                 // 铃的每次真实敲击
+    this.contacts = [];              // 关键接触记录
+    this.first = {};                  // 每个对象对的首次接触（含双方运动状态）
+    this.pen = {};                   // 对象对 -> {maxPen, steps, firstStep, lastStep, count}
+    this.anomalies = [];             // 合并后的异常事件
+    this._anomOpen = {};
+    this.ghost = [];                 // 无接触却加速的物体（隐形加速自检）
+    this.signChanged = false;
+    this.tSign = null;
+    this.gateOpened = false;
+    this.tGate = null;
+    this.cartBlocked = null;
+  };
+
+  /* 记录一次接触（含冲量与位置），只保留链路相关的对象对 */
+  Analyser.prototype.onEvent = function (e) {
+    if (e.type !== 'contactBegin') return;
+    const A = this.R.bodies[e.a], B = this.R.bodies[e.b];
+    const st = (b) => b ? { x: b.pos.x, y: b.pos.y, ang: b.angle, w: b.w } : null;
+    const rec = { step: e.step, t: e.t, a: e.a, b: e.b, x: e.px, y: e.py,
+                  jn: e.jn, approach: e.approach, pen: e.pen,
+                  aState: st(A), bState: st(B) };
+    this.contacts.push(rec);
+    if (this.contacts.length > 40000) this.contacts.splice(0, 10000);
+    const key = e.a + '>' + e.b;
+    if (!this.first[key]) this.first[key] = rec;
+    const key2 = e.b + '>' + e.a;
+    if (!this.first[key2]) this.first[key2] = rec;
+    if (e.a === 'striker' && e.b === 'bell' || e.a === 'bell' && e.b === 'striker') {
+      if (e.approach > 0.05) this.rings.push({ step: e.step, t: e.t, x: e.px, y: e.py, approach: e.approach });
+    }
+  };
+
+  /* 每个物理步调用 */
+  Analyser.prototype.update = function () {
+    const R = this.R, w = this.w;
+    // 1) 倒下判定
+    for (let i = 0; i < this.dom.length; i++) {
+      const d = R.dominoes[i], s = this.dom[i];
+      const t = tiltOf(d, s.ref);
+      if (t > s.maxTilt) s.maxTilt = t;
+      if (t > FALLEN_DEG) { s.over += this.dt; if (!s.fallen && s.over >= FALLEN_HOLD) { s.fallen = true; s.tFallen = w.time; } }
+      else s.over = 0;
+    }
+    // 2) 穿透统计（按对象对合并）
+    const key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
+    for (const m of w.lastManifolds || []) {
+      if (m.maxPen <= 0) continue;
+      const k = key(m.a.name, m.b.name);
+      let p = this.pen[k];
+      if (!p) { p = this.pen[k] = { maxPen: 0, steps: 0, firstStep: w.stepIndex, lastStep: w.stepIndex, count: 0 }; }
+      if (m.maxPen > p.maxPen) p.maxPen = m.maxPen;
+      p.steps++; p.lastStep = w.stepIndex;
+    }
+    // 3) 明显穿越 / 数值容差 分级（连续同一对象对算一个异常事件）
+    for (const k in this.pen) {
+      const p = this.pen[k];
+      const lvl = p.maxPen > 0.003 ? 2 : (p.maxPen > 0.0008 ? 1 : 0);
+      const ak = k + '#' + lvl;
+      if (lvl > 0 && !this._anomOpen[ak]) {
+        this._anomOpen[ak] = true;
+        this.anomalies.push({ key: k, level: lvl, firstStep: p.firstStep, lastStep: p.lastStep,
+                              maxPen: p.maxPen, steps: p.steps, t: w.time });
+      } else if (lvl > 0 && this._anomOpen[ak]) {
+        const a = this.anomalies.find(x => x.key === k && x.level === lvl);
+        if (a) { a.lastStep = p.lastStep; a.maxPen = Math.max(a.maxPen, p.maxPen); a.steps = p.steps; }
+      }
+    }
+    // 4) 指示牌状态（从真实位置重算）
+    const fall = R.sliderY0 - R.bodies.signSlider.pos.y;
+    if (!this.signChanged && fall > 0.02) { this.signChanged = true; this.tSign = w.time; }
+    if (!this.gateOpened && (R.bodies.gate.pos.y - R.gateY0) > 0.02) { this.gateOpened = true; this.tGate = w.time; }
+  };
+
+  /* ---- 因果链核验：全部基于真实接触记录 + 双方运动状态 + 事后姿态变化 ---- */
+  Analyser.prototype.verify = function () {
+    const R = this.R, F = this.first;
+    const relayY = SCN.G.relayY;
+    const links = [];
+    const add = (from, to, ok, rec, note) => links.push({ from, to, ok: !!ok, t: rec ? rec.t : null,
+      step: rec ? rec.step : null, note: note || '' });
+    const rec = (a, b) => F[a + '>' + b] || null;
+    const desc = (c) => c ? `t=${c.t.toFixed(3)}s 步${c.step} 接触点(${c.x.toFixed(4)},${c.y.toFixed(4)}) 冲量${c.jn.toExponential(2)} N·s` : '无接触记录';
+
+    // 0) 人释放
+    const rel = R.events.find(e => e.type === 'userRelease');
+    add('人释放', '球', !!rel, rel, rel ? rel.detail : '未释放');
+
+    // 1) 球 -> 接球盘：接触 + 盘随之后真实下压（跷跷板转角增大）
+    const c1 = rec('ball', 'beam');
+    const beamMoved = Math.abs(R.bodies.beam.angle) > 0.02;
+    add('球', '跷跷板', !!c1 && c1.jn > 1e-7 && beamMoved, c1,
+        desc(c1) + (beamMoved ? `；跷跷板转角 ${(R.bodies.beam.angle*180/Math.PI).toFixed(1)}°` : '；跷跷板未动'));
+
+    // 2) 跷跷板 -> 闸门：接触 + 闸门真实升高
+    const c2 = rec('beam', 'gate');
+    const gateRise = R.bodies.gate.pos.y - R.gateY0;
+    add('跷跷板', '闸门', !!c2 && gateRise > 0.02, c2, desc(c2) + `；闸门实际升高 ${(gateRise*1000).toFixed(1)} mm`);
+
+    // 3) 闸门 -> 小车：解除阻挡后小车真实前进
+    const c3 = rec('gate', 'cart');
+    const cartAdvanced = R.bodies.cart.pos.x > SCN.G.cartStartX + 0.08;
+    add('闸门', '小车', !!c3 && cartAdvanced, c3, desc(c3) + (cartAdvanced ? '；小车已越过闸门' : '；小车未前进'));
+
+    // 4) 小车 -> 1 号牌
+    const c4 = rec('cart', 'dom1');
+    const cartMoving = c4 && c4.aState && Math.abs(c4.aState.w) > 0 || (c4 && c4.bState && Math.abs(c4.bState.w) > 0);
+    add('小车', '1号', !!c4 && c4.jn > 1e-8, c4, desc(c4));
+
+    // 5) 相邻牌：接触 + 冲量 + 接触点在牌身 + 上游朝下游转动 + 下游随后确实继续倾倒
+    const tiltIn = [], verified = [];
+    let broken = null;
+    for (let i = 0; i < R.dominoes.length; i++) {
+      const d = R.dominoes[i];
+      tiltIn.push(ANA.tiltOf(d, 0));
+    }
+    for (let i = 0; i < R.dominoes.length - 1; i++) {
+      const a = 'dom' + (i + 1), b = 'dom' + (i + 2);
+      const c = rec(a, b);
+      let ok = false, note = desc(c);
+      if (c) {
+        const onBody = c.y > relayY + 0.002 && c.y < relayY + 0.062;
+        const upstream = (c.a === a) ? c.aState : c.bState;
+        const turning = upstream && Math.abs(upstream.w) > 0.25;
+        const closing = c.approach > 0.03;   // 接触点法向接近速度＝真实的能量传递证据
+        ok = c.jn > 1e-8 && onBody && (turning || closing);
+        note += `；接触点在牌身内=${onBody} 上游角速度=${upstream?upstream.w.toFixed(2):'?' } rad/s`;
+      }
+      if (!ok && !broken) broken = (i + 1) + '号→' + (i + 2) + '号';
+      add(a, (i + 2) + '号', ok, c, note);
+      verified.push(ok);
+    }
+    // 6) 12 号 -> 摆锤 -> 铃
+    const c6 = rec('dom12', 'striker');
+    add('12号', '摆锤', !!c6 && c6.jn > 1e-8, c6, desc(c6));
+    const ring = this.rings[0] || null;
+    add('摆锤', '铃', !!ring, ring, ring
+      ? `第 1 次真实敲击 t=${ring.t.toFixed(3)} s 步${ring.step} 接近速度 ${ring.approach.toFixed(2)} m/s；共 ${this.rings.length} 次`
+      : '铃未被敲击');
+    // 7) 铃 -> 承块 -> 指示牌
+    const c7 = rec('bell', 'signCatch');
+    const signFall = R.sliderY0 - R.bodies.signSlider.pos.y;
+    add('铃', '指示牌', !!c7 && signFall > 0.02, c7, desc(c7) + `；指示牌实际下落 ${(signFall*1000).toFixed(1)} mm`);
+
+    // 有效倒牌：从球到该牌每一段都有证据
+    const chainUp = [!!c1 && c1.jn > 1e-7 && beamMoved, !!c2 && gateRise > 0.02,
+                     !!c3 && cartAdvanced, !!c4 && c4.jn > 1e-8];
+    const allUp = chainUp.every(Boolean);
+    const validFallen = [];
+    for (let i = 0; i < R.dominoes.length; i++) {
+      const prevOK = i === 0 ? allUp : verified[i - 1];
+      validFallen.push(prevOK);
+    }
+    let lastLink = rel ? '人释放→球' : '（未释放）';
+    if (links[1] && links[1].ok) lastLink = '球→跷跷板';
+    if (links[2] && links[2].ok) lastLink = '跷跷板→闸门';
+    if (links[3] && links[3].ok) lastLink = '闸门→小车';
+    if (links[4] && links[4].ok) lastLink = '小车→1号';
+    for (let i = 0; i < verified.length; i++) if (verified[i]) lastLink = (i + 1) + '号→' + (i + 2) + '号';
+    if (links[links.length - 3] && links[links.length - 3].ok) lastLink = '12号→摆锤';
+    if (ring) lastLink = '摆锤→铃（已真实敲铃）';
+
+    // 首次缺少依据的下游动作
+    let unsupported = null;
+    for (let i = 0; i < R.dominoes.length; i++) {
+      const prevOK = i === 0 ? allUp : verified[i - 1];
+      const t = ANA.tiltOf(R.dominoes[i], this.dom[i].ref);
+      if (!prevOK && t > 15) { unsupported = (i + 1) + '号（倾角 ' + t.toFixed(0) + '°，但上游缺少接触证据）'; break; }
+    }
+    return { links, verified, validFallen, lastLink, broken, unsupported,
+             gateRise, cartAdvanced, signFall, ring, tiltIn };
+  };
+
+  return { Analyser, tiltOf, FALLEN_DEG, FALLEN_HOLD };
+})();
+
+/* ==== src/app.js ==== */
+/* ============================================================================
+ * app.js — 交互界面：渲染、控制、三类现场干预、9 格稳定性、导出、回放
+ * 所有读数都来自 ANA（由姿态/接触/约束重算），界面自身不维护“成功”标志。
+ * ==========================================================================*/
+'use strict';
+var APP = (function () {
+
+  const DT = 1 / 600;
+  const ST = {
+    R: null, ana: null, running: false, released: false, paused: false,
+    slow: false, halfG: false, t: 0, steps: 0,
+    traj: null, trajN: 0, replay: -1,
+    showColliders: true, showContacts: true,
+    cam: { x: -0.15, y: 0.10, scale: 900 },
+    interventions: { lock: false, baffle: false, partition: 0 },
+    obsWindow: null,          // 阻断观察窗
+    runs: [],                 // 9 格 / 基线结果
+    lastAnomalyStep: -1
+  };
+
+  /* ---------------------------------------------------------------- 场景 */
+  function build(opts) {
+    ST.R = SCN.build(opts || {});
+    ST.ana = new ANA.Analyser(ST.R);
+    ST.R.world.on(e => ST.ana.onEvent(e));
+    ST.running = false; ST.released = false; ST.paused = false;
+    ST.t = 0; ST.steps = 0; ST.traj = null; ST.trajN = 0; ST.replay = -1;
+    ST.interventions = { lock: false, baffle: false, partition: 0 };
+    ST.obsWindow = null;
+    ST.lastAnomalyStep = -1;
+    if (ST.halfG) ST.R.world.gravity.y = -4.905;
+    fitCamera();
+    return ST.R;
+  }
+
+  function fitCamera() {
+    const c = ST.cam;
+    c.x = -0.16; c.y = 0.105; c.scale = Math.min(1400, Math.max(600, window.innerWidth / 2.2));
+  }
+
+  /* ---------------------------------------------------------------- 干预 */
+  function overlapsAny(rect, ignoreNames) {
+    const R = ST.R;
+    for (const b of R.world.bodies) {
+      if (ignoreNames && ignoreNames.indexOf(b.name) >= 0) continue;
+      if (b.static && b.tag === 'decor') continue;
+      const A = b.aabb;
+      if (A.minx > rect.x1 || rect.x0 > A.maxx || A.miny > rect.y1 || rect.y0 > A.maxy) continue;
+      // 粗略：AABB 重叠即拒绝（干预必须插在自由空间）
+      return b.name;
+    }
+    return null;
+  }
+
+  function addStatic(name, parts, color) {
+    const b = new PHY.Body({ name, static: true, parts, color: color || '#22d3ee', friction: 0.5 });
+    ST.R.world.add(b); ST.R.statics.push(b); ST.R.bodies[name] = b;
+    ST.R.interventions.push({ name, step: ST.R.world.stepIndex, t: ST.R.world.time });
+    return b;
+  }
+
+  /* 干预：全部由 SCN 提供（只增删真实碰撞体，没有任何逻辑开关） */
+  function ballTouchedBeam() {
+    return ST.ana.contacts.some(c => (c.a === 'ball' && c.b === 'beam') || (c.a === 'beam' && c.b === 'ball'));
+  }
+  function lockSeesaw() {
+    const r = SCN.lockSeesaw(ST.R, ballTouchedBeam());
+    if (r.ok) ST.interventions.lock = true;
+    return r.msg;
+  }
+  function insertBaffle() {
+    const r = SCN.insertBaffle(ST.R);
+    if (r.ok) ST.interventions.baffle = true;
+    return r.msg;
+  }
+  function insertPartition(k) {
+    const r = SCN.insertPartition(ST.R, k, d => ANA.tiltOf(d, 0));
+    if (r.ok) {
+      ST.interventions.partition = k;
+      ST.obsWindow = { startStep: ST.R.world.stepIndex, startTime: ST.R.world.time, k,
+                       samples: [], verdict: null, done: false };
+    }
+    return r.msg;
+  }
+
+  /* ---------------------------------------------------------------- 声音 */
+  const AUD = { ctx: null, rings: [] };
+  function ensureAudio() {
+    if (!AUD.ctx) {
+      try { AUD.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AUD.ctx = null; }
+    }
+    if (AUD.ctx && AUD.ctx.state === 'suspended') AUD.ctx.resume();
+  }
+  function playBell() {
+    ensureAudio();
+    const rec = { step: ST.R.world.stepIndex, simTime: ST.R.world.time,
+                  wallClock: performance.now(), audioClock: AUD.ctx ? AUD.ctx.currentTime : null };
+    AUD.rings.push(rec);
+    if (!AUD.ctx) return;
+    const t0 = AUD.ctx.currentTime;
+    const g = AUD.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.6);
+    g.connect(AUD.ctx.destination);
+    // 铃的非谐泛音
+    for (const [f, a] of [[1180, 1], [1790, 0.5], [2650, 0.28], [3420, 0.14]]) {
+      const o = AUD.ctx.createOscillator();
+      o.type = 'sine'; o.frequency.value = f;
+      const gg = AUD.ctx.createGain(); gg.gain.value = a * 0.3;
+      o.connect(gg); gg.connect(g); o.start(t0); o.stop(t0 + 1.7);
+    }
+  }
+
+  /* ---------------------------------------------------------------- 主循环 */
+  function stepOnce() {
+    const w = ST.R.world;
+    const before = ST.ana.rings.length;
+    w.step(DT);
+    ST.ana.update();
+    if (ST.ana.rings.length > before) playBell();   // 只在真实撞铃的接触事件上发声
+    ST.t = w.time; ST.steps = w.stepIndex;
+    recordTraj();
+    if (ST.obsWindow) observeWindow();
+  }
+
+  function recordTraj() {
+    if (!ST.traj) {
+      const nb = ST.R.world.bodies.filter(b => !b.static).length;
+      ST.trajN = 0;
+      ST.trajCap = Math.ceil(32 / DT) + 10;
+      ST.traj = new Float32Array(ST.trajCap * (nb * 6 + 1));
+      ST.trajNames = ST.R.world.bodies.filter(b => !b.static).map(b => b.name);
+      ST.trajStride = nb * 6 + 1;
+    }
+    const i = ST.trajN;
+    if (i >= ST.trajCap) return;
+    const T = ST.traj;
+    T[i * ST.trajStride] = ST.R.world.time;
+    let o = 1;
+    for (const b of ST.R.world.bodies) {
+      if (b.static) continue;
+      T[i * ST.trajStride + o++] = b.pos.x;
+      T[i * ST.trajStride + o++] = b.pos.y;
+      T[i * ST.trajStride + o++] = b.angle;
+      T[i * ST.trajStride + o++] = b.vel.x;
+      T[i * ST.trajStride + o++] = b.vel.y;
+      T[i * ST.trajStride + o++] = b.w;
+    }
+    ST.trajN = i + 1;
+  }
+
+  /* 阻断观察窗：阻断后至少再模拟 5 秒，记录下游姿态/运动/声音 */
+  function observeWindow() {
+    const ow = ST.obsWindow;
+    if (ow.done) return;
+    if (ST.R.world.time - ow.startTime >= 5.0) {
+      ow.done = true;
+      const R = ST.R;
+      const down = [];
+      for (let i = ow.k; i < R.dominoes.length; i++) down.push(ANA.tiltOf(R.dominoes[i], 0));
+      const moving = R.dominoes.slice(ow.k).some(d => Math.hypot(d.vel.x, d.vel.y) > 0.01 || Math.abs(d.w) > 0.2);
+      ow.result = {
+        k: ow.k, t: R.world.time,
+        downstreamTilts: down.map(a => +(a).toFixed(1)),
+        downstreamMoving: moving,
+        bellRings: ST.ana.rings.length,
+        signFall: +(R.sliderY0 - R.bodies.signSlider.pos.y).toFixed(4),
+        contactWithPartition: ST.ana.contacts.some(c => c.a === 'partition' || c.b === 'partition')
+      };
+      ow.verdict = ow.result.contactWithPartition
+        ? (moving || ow.result.bellRings > 0 ? '阻断成立但下游仍有动作/铃声：违规' : '阻断测试通过（上游已传到隔断，下游静止）')
+        : '前置条件未满足：上游链条没有传到隔断';
+    } else if (ow.samples.length < 4000) {
+      ow.samples.push({ t: +ST.R.world.time.toFixed(3), tilts: R_dom_tilts(), bell: ST.ana.rings.length });
+    }
+  }
+  function R_dom_tilts() {
+    return ST.R.dominoes.map(d => +(ANA.tiltOf(d, 0)).toFixed(1));
+  }
+
+  /* ---------------------------------------------------------------- 渲染 */
+  let cv = null, ctx = null;
+  function init(canvas) {
+    cv = canvas; ctx = cv.getContext('2d');
+    resize();
+    window.addEventListener('resize', resize);
+    let drag = null;
+    cv.addEventListener('mousedown', e => { drag = { x: e.clientX, y: e.clientY }; });
+    window.addEventListener('mouseup', () => drag = null);
+    window.addEventListener('mousemove', e => {
+      if (!drag) return;
+      ST.cam.x -= (e.clientX - drag.x) / ST.cam.scale;
+      ST.cam.y += (e.clientY - drag.y) / ST.cam.scale;
+      drag = { x: e.clientX, y: e.clientY };
+    });
+    cv.addEventListener('wheel', e => {
+      e.preventDefault();
+      ST.cam.scale *= e.deltaY < 0 ? 1.12 : 0.89;
+      ST.cam.scale = Math.max(200, Math.min(6000, ST.cam.scale));
+    }, { passive: false });
+  }
+  function resize() {
+    if (!cv) return;
+    const r = cv.getBoundingClientRect();
+    cv.width = Math.round(r.width * devicePixelRatio);
+    cv.height = Math.round(r.height * devicePixelRatio);
+  }
+  function W2S(x, y) {
+    const r = cv.getBoundingClientRect();
+    return [ (x - ST.cam.x) * ST.cam.scale + r.width / 2, r.height / 2 - (y - ST.cam.y) * ST.cam.scale ];
+  }
+
+  function drawBody(b, alpha) {
+    for (const p of b.world) {
+      ctx.beginPath();
+      if (p.type === 'circle') {
+        const [sx, sy] = W2S(p.x, p.y);
+        ctx.arc(sx, sy, p.r * ST.cam.scale, 0, 7);
+      } else {
+        for (let i = 0; i < p.verts.length; i++) {
+          const [sx, sy] = W2S(p.verts[i].x, p.verts[i].y);
+          if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+        }
+        ctx.closePath();
+      }
+      ctx.fillStyle = b.color; ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+      ctx.fill();
+      if (ST.showColliders) { ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1; ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function render() {
+    if (!ctx) return;
+    const r = cv.getBoundingClientRect();
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    ctx.clearRect(0, 0, r.width, r.height);
+    ctx.fillStyle = '#0b1020'; ctx.fillRect(0, 0, r.width, r.height);
+    if (!ST.R) return;
+
+    const replaying = ST.replay >= 0 && ST.traj;
+    if (replaying) drawReplay(); else for (const b of ST.R.world.bodies) drawBody(b);
+
+    // 多米诺编号 + 当前真实倾角
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ST.R.dominoes.forEach((d, i) => {
+      const [sx, sy] = W2S(d.pos.x, d.pos.y);
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate(-d.angle);
+      const s = ST.domTextSize ? 1 : 1;
+      ctx.font = `${Math.max(9, 0.012 * ST.cam.scale)}px monospace`;
+      ctx.fillStyle = '#111';
+      ctx.fillText(String(i + 1), 0, 0);
+      ctx.restore();
+      const t = ANA.tiltOf(d, ST.ana.dom[i].ref);
+      ctx.font = `${Math.max(8, 0.008 * ST.cam.scale)}px monospace`;
+      ctx.fillStyle = ST.ana.dom[i].fallen ? '#22c55e' : (t > 60 ? '#facc15' : '#94a3b8');
+      ctx.fillText(t.toFixed(0) + '°', sx, sy - 0.045 * ST.cam.scale);
+    });
+
+    // 接触标记
+    if (ST.showContacts) {
+      const w = ST.R.world;
+      for (const m of (w.lastManifolds || [])) {
+        for (const p of m.points) {
+          if (p.pen <= 0) continue;
+          const [sx, sy] = W2S(p.x, p.y);
+          ctx.beginPath(); ctx.arc(sx, sy, 2.5, 0, 7);
+          ctx.fillStyle = m.maxPen > 0.0008 ? '#f97316' : '#38bdf8'; ctx.fill();
+        }
+      }
+    }
+    // h0 标注
+    if (ST.R.ballStart) {
+      const [sx0, sy0] = W2S(ST.R.ballStart.x, ST.R.ballStart.y);
+      const [sx1, sy1] = W2S(ST.R.ballStart.x, ST.R.catchY);
+      ctx.strokeStyle = '#f59e0b'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(sx0, sy0); ctx.lineTo(sx1, sy1); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#f59e0b'; ctx.textAlign = 'left';
+      ctx.font = '11px monospace';
+      ctx.fillText('h0=' + (ST.R.h0Actual * 1000).toFixed(0) + 'mm', sx0 + 6, (sy0 + sy1) / 2);
+    }
+  }
+
+  function drawReplay() {
+    const i = ST.replay, T = ST.traj, st = ST.trajStride, names = ST.trajNames;
+    // 直接用存储的姿态重建几何（不改动物理状态：只改渲染副本的姿态缓存）
+    for (let bi = 0; bi < names.length; bi++) {
+      const b = ST.R.bodies[names[bi]];
+      if (!b) continue;
+      const x = T[i * st + 1 + bi * 6], y = T[i * st + 2 + bi * 6], a = T[i * st + 3 + bi * 6];
+      const saveX = b.pos.x, saveY = b.pos.y, saveA = b.angle;
+      b.pos.x = x; b.pos.y = y; b.angle = a; b.updateTransform();
+      drawBody(b);
+      b.pos.x = saveX; b.pos.y = saveY; b.angle = saveA; b.updateTransform();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.textAlign = 'left';
+    ctx.font = '13px monospace';
+    ctx.fillText('回放：物理步 ' + i + '  t=' + T[i * st].toFixed(3) + ' s（物理时间已冻结，恢复后从该步继续）', 10, 18);
+  }
+
+  /* ---------------------------------------------------------------- 控制 */
+  function release() {
+    if (ST.released) return;
+    SCN.release(ST.R);
+    ST.released = true; ST.running = true; ST.paused = false;
+  }
+  function togglePause() { ST.paused = !ST.paused; }
+  function reset(opts) {
+    const halfG = ST.halfG;
+    build(Object.assign({ halfG }, opts || {}));
+  }
+
+  function frame() {
+    requestAnimationFrame(frame);
+    if (ST.R && ST.running && !ST.paused && ST.replay < 0) {
+      const n = ST.slow ? 2 : 10;           // 慢放＝减少单位墙钟时间推进的模拟步数
+      for (let i = 0; i < n; i++) stepOnce();
+    }
+    render();
+    updateHUD();
+  }
+
+  /* ---------------------------------------------------------------- HUD */
+  function updateHUD() {
+    const el = id => document.getElementById(id);
+    if (!el('hud') || !ST.R) return;
+    const R = ST.R, ana = ST.ana;
+    const fallen = ana.dom.filter(d => d.fallen).length;
+    const v = ana.verify();
+    const valid = v.validFallen.filter(Boolean).length;
+    el('hud').innerHTML = [
+      `模拟时间 ${R.world.time.toFixed(2)} s ／ 物理步 ${R.world.stepIndex} ／ dt=${(DT*1000).toFixed(3)} ms`,
+      `实际 g = ${(-R.world.gravity.y).toFixed(3)} m/s²${ST.halfG ? '（重力减半）' : ''}`,
+      `h0 = ${(R.h0Actual * 1000).toFixed(1)} mm（球心相对接球位置 ${(R.catchY*1000).toFixed(1)} mm）`,
+      `实际倒下 ${fallen}/12    因果核验通过 ${valid}/12`,
+      `最后一次有依据的传递：${v.lastLink}`,
+      `首次缺少依据的下游动作：${v.unsupported || '无'}`,
+      `链条断点：${v.broken || '无'}`,
+      `铃的真实敲击次数：${ana.rings.length}${ana.rings.length ? '（首次 t=' + ana.rings[0].t.toFixed(3) + ' s，步 ' + ana.rings[0].step + '）' : ''}`,
+      `声音请求记录：${AUD.rings.length ? AUD.rings.map(r => '步' + r.step + '/模拟' + r.simTime.toFixed(3) + 's/音频时钟' + (r.audioClock === null ? '不可用' : r.audioClock.toFixed(3) + 's')).join('；') : '尚无'}`,
+      `注意：上面的“声音请求时间”是程序内记录，不等于扬声器实际出声延迟；真实音画同步须用带声音录屏复核，不混用墙钟/模拟/音频时钟做毫秒比较。`,
+      `指示牌：${ana.signChanged ? '已切到“下班”（滑块下落 ' + ((R.sliderY0 - R.bodies.signSlider.pos.y) * 1000).toFixed(1) + ' mm）' : '仍为“营业”'}`,
+      `闸门升高 ${((R.bodies.gate.pos.y - R.gateY0) * 1000).toFixed(1)} mm ／ 小车 x=${R.bodies.cart.pos.x.toFixed(3)}`,
+      `穿透异常事件 ${ana.anomalies.length} 件（详见下表）`
+    ].map(s => '<div>' + s + '</div>').join('');
+
+    const lt = el('links');
+    if (lt) lt.innerHTML = v.links.map(l =>
+      `<div class="${l.ok ? 'ok' : 'bad'}">${l.from} → ${l.to}：${l.ok ? '有证据' : '待核验'} ${l.note ? '· ' + l.note : ''}</div>`).join('');
+
+    const at = el('anom');
+    if (at) {
+      const rows = ana.anomalies.slice(0, 12).map(a =>
+        `<div>对象对 ${a.key.replace('|','↔')} 级别${a.level === 2 ? '明显穿越' : '数值容差'} 最大穿透 ${(a.maxPen*1000).toFixed(3)} mm 持续 ${a.steps} 步（步 ${a.firstStep}→${a.lastStep}）</div>`);
+      at.innerHTML = rows.length ? rows.join('') : '<div>无</div>';
+    }
+    if (ana.anomalies.length && ST.lastAnomalyStep < 0) ST.lastAnomalyStep = ana.anomalies[0].firstStep;
+    const rb = el('replayInfo');
+    if (rb) rb.textContent = ST.lastAnomalyStep >= 0
+      ? `首次异常发生在物理步 ${ST.lastAnomalyStep}（t=${(ST.lastAnomalyStep*DT).toFixed(3)} s）`
+      : '尚未出现异常';
+  }
+
+  /* ---------------------------------------------------------------- 导出 */
+  function exportJSON() {
+    const R = ST.R, ana = ST.ana, v = ana.verify();
+    return {
+      meta: { generated: new Date().toISOString(), note: '作品自报测量，待独立复核' },
+      params: { mat: SCN.MAT, geo: SCN.G, run: R.params },
+      energy: { ballPE: SCN.MAT.ballMass * (-R.world.gravity.y) * R.h0Actual },
+      frozen: '所有质量/摩擦/恢复系数/储能参数在冻结后不再按测试编号调整',
+      readings: {
+        fallen: ana.dom.filter(d => d.fallen).length,
+        verified: v.validFallen.filter(Boolean).length,
+        lastLink: v.lastLink, broken: v.broken, unsupported: v.unsupported,
+        bellRings: ana.rings, signChanged: ana.signChanged, tSign: ana.tSign
+      },
+      dominoes: R.dominoes.map((d, i) => ({
+        name: d.name, x: d.pos.x, y: d.pos.y, tiltDeg: +ANA.tiltOf(d, ana.dom[i].ref).toFixed(2),
+        fallen: ana.dom[i].fallen, tFallen: ana.dom[i].tFallen, verified: v.validFallen[i]
+      })),
+      links: v.links, anomalies: ana.anomalies, interventions: R.interventions,
+      contacts: ana.contacts.slice(0, 4000)
+    };
+  }
+  function exportTrajectory() {
+    const T = ST.traj, st = ST.trajStride, names = ST.trajNames;
+    const out = [['step', 't'].concat(names.flatMap(n => [n + ':x', n + ':y', n + ':ang', n + ':vx', n + ':vy', n + ':w']))].join(',');
+    const rows = [out];
+    for (let i = 0; i < ST.trajN; i++) {
+      const r = [i, T[i * st].toFixed(5)];
+      for (let j = 0; j < names.length; j++) {
+        const o = i * st + 1 + j * 6;
+        r.push(T[o].toFixed(5), T[o+1].toFixed(5), T[o+2].toFixed(5), T[o+3].toFixed(5), T[o+4].toFixed(5), T[o+5].toFixed(5));
+      }
+      rows.push(r.join(','));
+    }
+    return rows.join('\n');
+  }
+  function download(name, text, mime) {
+    const blob = new Blob([text], { type: mime || 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+
+  /* ---------------------------------------------------------------- 9 格 */
+  function runHeadless(opts, maxT) {
+    const R = SCN.build(opts);
+    const ana = new ANA.Analyser(R);
+    R.world.on(e => ana.onEvent(e));
+    SCN.release(R);
+    let steps = 0, lastFallen = 0, fallenSince = 0;
+    const maxSteps = Math.round((maxT || 30) / DT);
+    let signT = null, ringT = null;
+    while (steps < maxSteps) {
+      R.world.step(DT); ana.update(); steps++;
+      if (signT === null && (R.sliderY0 - R.bodies.signSlider.pos.y) > 0.02) signT = R.world.time;
+      if (ringT === null && ana.rings.length) ringT = ana.rings[0].t;
+      const f = ana.dom.filter(d => d.fallen).length;
+      if (f > lastFallen) { lastFallen = f; fallenSince = R.world.time; }
+      if (f === 12 && R.world.time - fallenSince > 0.3 && signT !== null) break;
+    }
+    const v = ana.verify();
+    return {
+      cfg: opts, steps, t: R.world.time,
+      fallen: ana.dom.filter(d => d.fallen).length,
+      verified: v.validFallen.filter(Boolean).length,
+      bell: ana.rings.length, tRing: ringT, tSign: signT,
+      anomalies: ana.anomalies.length,
+      lastLink: v.lastLink, broken: v.broken,
+      tilt: R.dominoes.map(d => +ANA.tiltOf(d, 0).toFixed(0)),
+      complete: ana.dom.filter(d => d.fallen).length === 12 && ana.rings.length > 0 &&
+                v.validFallen.filter(Boolean).length === 12
+    };
+  }
+
+  function runGrid(done) {
+    const hs = [0.95, 1.00, 1.05], sp = [0.95, 1.00, 1.05];
+    const cells = [];
+    for (const h of hs) for (const s of sp) cells.push({ hFactor: h, spFactor: s });
+    let i = 0;
+    const results = [];
+    function next() {
+      if (i >= cells.length) { done(results); return; }
+      const c = cells[i++];
+      setTimeout(() => {
+        const r = runHeadless({ hFactor: c.hFactor, spFactor: c.spFactor }, 30);
+        results.push(r);
+        const el = document.getElementById('gridInfo');
+        if (el) el.textContent = `已运行 ${results.length}/9 格…`;
+        next();
+      }, 0);
+    }
+    next();
+  }
+
+  function runBaseline3(done) {
+    const out = [];
+    let i = 0;
+    function next() {
+      if (i >= 3) { done(out); return; }
+      setTimeout(() => {
+        out.push(runHeadless({ hFactor: 1, spFactor: 1 }, 30));
+        i++;
+        const el = document.getElementById('gridInfo');
+        if (el) el.textContent = `标称基线连续重置运行 ${i}/3 …`;
+        next();
+      }, 0);
+    }
+    next();
+  }
+
+  return { ST, build, init, render, frame, release, togglePause, reset, fitCamera, ensureAudio, AUD,
+           lockSeesaw, insertBaffle, insertPartition, exportJSON, exportTrajectory,
+           download, runGrid, runBaseline3, runHeadless, DT };
+})();
+</script>
+<script>
+(function boot(){
+  const cv = document.getElementById('cv');
+  APP.init(cv);
+  APP.build({});
+  APP.frame();
+  const msg = (id, t) => document.getElementById(id).textContent = t;
+  document.getElementById('bRelease').onclick = () => { APP.release(); msg('ivMsg','已释放：仅移除释放销，之后全部由重力驱动'); };
+  document.getElementById('bPause').onclick = () => APP.togglePause();
+  document.getElementById('bReset').onclick = () => { APP.reset(); msg('ivMsg','已重置：清除所有动态状态、回调、旧声音与统计'); msg('obsMsg',''); };
+  document.getElementById('bSlow').onclick = (e) => { APP.ST.slow = !APP.ST.slow; e.target.textContent = APP.ST.slow ? '常速' : '慢放 0.17×'; };
+  document.getElementById('bG').onclick = (e) => { APP.ST.halfG = !APP.ST.halfG; APP.reset(); e.target.textContent = APP.ST.halfG ? '恢复常重力' : '重力减半'; };
+  document.getElementById('bFit').onclick = () => APP.fitCamera();
+  document.getElementById('bCol').onclick = () => APP.ST.showColliders = !APP.ST.showColliders;
+  document.getElementById('bCon').onclick = () => APP.ST.showContacts = !APP.ST.showContacts;
+  document.getElementById('bLock').onclick = () => msg('ivMsg', APP.lockSeesaw());
+  document.getElementById('bBaffle').onclick = () => msg('ivMsg', APP.insertBaffle());
+  document.getElementById('bPart').onclick = () => { const m = APP.insertPartition(+document.getElementById('selK').value); msg('ivMsg', m); };
+  document.getElementById('bExport').onclick = () => APP.download('domino_config_readings.json', JSON.stringify(APP.exportJSON(), null, 1));
+  document.getElementById('bExportTraj').onclick = () => APP.download('domino_trajectory.csv', APP.exportTrajectory(), 'text/csv');
+  document.getElementById('bAnom').onclick = () => {
+    const s = APP.ST.lastAnomalyStep;
+    if (s < 0) { msg('ivMsg','尚无异常'); return; }
+    APP.ST.replay = Math.max(0, s - 600);
+    msg('ivMsg','已回放到首次异常之前（步 ' + APP.ST.replay + '）');
+  };
+  const scrub = document.getElementById('scrub');
+  scrub.oninput = () => {
+    const n = APP.ST.trajN || 1;
+    scrub.max = n - 1;
+    APP.ST.replay = Math.round(+scrub.value);
+    document.getElementById('scrubInfo').textContent = '回放步 ' + APP.ST.replay + ' / ' + (n-1) + '（物理时间冻结）';
+  };
+  setInterval(() => {
+    const n = APP.ST.trajN || 1;
+    if (+scrub.max !== n-1) { scrub.max = n-1; if (APP.ST.replay < 0) scrub.value = n-1; }
+    const ow = APP.ST.obsWindow;
+    if (ow) msg('obsMsg', ow.done ? ('阻断观察窗（≥5 s）：' + ow.verdict + ' 下游倾角 ' + ow.result.downstreamTilts.join(',') + '° 铃声 ' + ow.result.bellRings + ' 次')
+                                  : ('阻断观察窗：已记录 ' + ow.samples.length + ' 帧下游姿态，还需模拟到 5 s…'));
+  }, 400);
+  document.getElementById('bGrid').onclick = () => {
+    APP.runGrid(res => {
+      let h = '<table><tr><th>h0系数\\间距系数</th><th>0.95</th><th>1.00</th><th>1.05</th></tr>';
+      const hs=[0.95,1.0,1.05];
+      for (const hh of hs) {
+        h += '<tr><th>' + hh.toFixed(2) + '</th>';
+        for (const ss of [0.95,1.0,1.05]) {
+          const r = res.find(x => Math.abs(x.cfg.hFactor-hh)<1e-9 && Math.abs(x.cfg.spFactor-ss)<1e-9);
+          h += r ? `<td class="gridcell">${r.fallen}/12 核${r.verified} ${r.complete?'✔':'✖'}<br>${r.t.toFixed(1)}s</td>` : '<td>-</td>';
+        }
+        h += '</tr>';
+      }
+      h += '</table>';
+      document.getElementById('gridTable').innerHTML = h;
+      const ok = res.filter(r=>r.complete).length;
+      document.getElementById('gridInfo').textContent =
+        `9 格有效通关 ${ok}/9（同一成品的工作范围展示，不是模型成功概率统计）。明细：` +
+        res.map(r=>`[${r.cfg.hFactor},${r.cfg.spFactor}] 倒${r.fallen} 核${r.verified} 铃${r.bell} ${r.complete?'完成':'停在'+r.lastLink}`).join(' | ');
+    });
+  };
+  document.getElementById('bBase').onclick = () => {
+    APP.runBaseline3(res => {
+      document.getElementById('gridInfo').textContent =
+        '标称基线连续完整重置 3 次（复位状态检查，不作为 3 个独立样本）：' +
+        res.map(r=>`倒${r.fallen} 核${r.verified} 铃${r.bell} t=${r.t.toFixed(2)}s ${r.complete?'完成':'未完成'}`).join(' | ');
+    });
+  };
+})();
+</script>
+</body>
+</html>

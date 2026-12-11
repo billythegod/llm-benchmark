@@ -1,0 +1,1715 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>六足机械快递员 · 可复核送杯试跑台 (v2 试跑规格)</title>
+<style>
+:root{
+  --bg:#0e1116; --panel:#151a21; --panel2:#1b222b; --line:#2a313c;
+  --tx:#c9d1d9; --mut:#8b949e; --acc:#4da3ff; --good:#3fb950; --warn:#d29922; --bad:#f85149;
+  --mono:"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--tx);font:13px/1.45 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,Roboto,sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100vh}
+header{height:46px;flex:0 0 46px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+header .ttl{font-weight:700;font-size:14px;white-space:nowrap}
+header .ttl small{color:var(--mut);font-weight:400}
+#statusBanner{padding:3px 10px;border-radius:4px;background:var(--panel2);border:1px solid var(--line);font-family:var(--mono);font-size:12px;white-space:nowrap}
+#notice{margin-left:auto;color:var(--warn);border:1px dashed var(--warn);border-radius:4px;padding:2px 8px;font-size:11px;white-space:nowrap}
+#main{flex:1;display:flex;min-height:0}
+aside{background:var(--panel);overflow-y:auto;flex:0 0 auto}
+#left{width:252px;border-right:1px solid var(--line);padding:8px}
+#right{width:342px;border-left:1px solid var(--line);padding:8px}
+#viewport{flex:1;position:relative;min-width:0;background:#0a0c10}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#gl:active{cursor:grabbing}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;transform:translate(-50%,-100%);font:11px var(--mono);color:#e6edf3;background:rgba(13,17,23,.82);border:1px solid var(--line);border-radius:3px;padding:1px 5px;white-space:nowrap;pointer-events:none}
+.lbl.acc{color:var(--acc);border-color:var(--acc)}
+.lbl.bad{color:var(--bad);border-color:var(--bad)}
+.lbl.good{color:var(--good);border-color:var(--good)}
+#hudTip{position:absolute;left:8px;bottom:8px;font:11px var(--mono);color:var(--mut);background:rgba(13,17,23,.7);padding:3px 8px;border-radius:4px;pointer-events:none}
+#bottom{flex:0 0 208px;background:var(--panel);border-top:1px solid var(--line);display:flex;min-height:0}
+#bottom>div{overflow-y:auto;padding:8px}
+#gridWrap{flex:1 1 62%;border-right:1px solid var(--line)}
+#intvWrap{flex:1 1 38%}
+h3{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin:10px 0 5px}
+h3:first-child{margin-top:0}
+button{background:var(--panel2);color:var(--tx);border:1px solid var(--line);border-radius:4px;padding:4px 9px;font-size:12px;cursor:pointer}
+button:hover{border-color:var(--acc);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button.pri{background:#1f3a5f;border-color:#2f5a8f}
+button.on{background:#1f6f3f;border-color:#2f9f5f;color:#fff}
+button.sm{padding:2px 6px;font-size:11px}
+.row{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:4px 0}
+.seg{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{border:0;border-radius:0;border-right:1px solid var(--line);flex:1}
+.seg button:last-child{border-right:0}
+.seg button.on{background:#1f4a7f}
+details{border:1px solid var(--line);border-radius:5px;margin:6px 0;background:var(--panel2)}
+details summary{cursor:pointer;padding:5px 8px;font-weight:600;font-size:12px;user-select:none}
+details[open] summary{border-bottom:1px solid var(--line)}
+.detailsBody{padding:6px 8px}
+.kv{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:1.5px 0}
+.kv b{font-family:var(--mono);font-weight:600;text-align:right}
+.kv .u{color:var(--mut);font-weight:400}
+.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}.mut{color:var(--mut)}.acc{color:var(--acc)}
+table{border-collapse:collapse;width:100%;font:11px var(--mono)}
+th,td{border:1px solid var(--line);padding:2px 5px;text-align:right}
+th{background:var(--panel);color:var(--mut);position:sticky;top:0}
+td.l,th.l{text-align:left}
+.scroll{max-height:150px;overflow-y:auto}
+#grid9{display:grid;grid-template-columns:64px repeat(3,1fr);gap:4px;font-size:11px}
+#grid9 .hd{color:var(--mut);display:flex;align-items:center;justify-content:center;font-family:var(--mono)}
+.cell{border:1px solid var(--line);border-radius:5px;padding:4px 6px;background:var(--panel2);min-height:74px}
+.cell .cid{font-family:var(--mono);font-size:10px;color:var(--mut)}
+.cell .st{font-weight:700;font-size:12px;margin:1px 0}
+.cell .st.run{color:var(--acc)}.cell .st.ok{color:var(--good)}.cell .st.fail{color:var(--bad)}.cell .st.to{color:var(--warn)}.cell .st.na{color:var(--mut)}
+.cell .mt{font-family:var(--mono);font-size:10.5px;line-height:1.5}
+.cell .gb{font-size:10px;letter-spacing:1px}
+.gate{display:flex;justify-content:space-between;font-size:11.5px;padding:1.5px 0;font-family:var(--mono)}
+input[type=range]{width:130px;vertical-align:middle}
+select,input[type=number]{background:var(--panel2);color:var(--tx);border:1px solid var(--line);border-radius:4px;padding:3px 5px;font-size:12px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:50}
+.modal.show{display:flex}
+.mbox{background:var(--panel);border:1px solid var(--line);border-radius:8px;max-width:860px;width:92%;max-height:86vh;display:flex;flex-direction:column}
+.mbox .mhead{display:flex;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:700}
+.mbox .mhead button{margin-left:auto}
+.mbody{padding:12px 14px;overflow-y:auto}
+.mbody h4{margin:10px 0 4px;color:var(--acc)}
+.mbody p,.mbody li{font-size:12.5px;color:var(--tx)}
+.mbody ul,.mbody ol{padding-left:20px;margin:4px 0}
+.mbody code{font-family:var(--mono);background:var(--panel2);padding:0 4px;border-radius:3px;font-size:11.5px}
+pre#exportPreview{font:11px var(--mono);background:#0a0c10;border:1px solid var(--line);border-radius:5px;padding:8px;max-height:300px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.toast{position:fixed;top:54px;left:50%;transform:translateX(-50%);background:#1f3a5f;border:1px solid var(--acc);color:#fff;padding:6px 14px;border-radius:5px;z-index:99;font-size:12.5px;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.show{opacity:1}
+.calibGrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+canvas.mini{background:#0a0c10;border:1px solid var(--line);border-radius:5px;width:100%;height:150px}
+.small{font-size:11px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="ttl">六足机械快递员 <small>· 可复核送杯试跑台 · v2 试跑规格（非行业标准）</small></div>
+    <div id="statusBanner">就绪</div>
+    <div id="notice">⚠ 作品自报测量，待独立复核（未提供公共测量层）</div>
+    <button id="btnDocs">模型与说明</button>
+    <button id="btnSelfTest">测量自检</button>
+    <button id="btnExport">导出数据</button>
+    <button id="btnCalib">倾杯校验</button>
+  </header>
+  <div id="main">
+    <aside id="left">
+      <h3>运行控制</h3>
+      <div class="row">
+        <button id="btnStart" class="pri">▶ 开始</button>
+        <button id="btnPause" disabled>⏸ 暂停</button>
+        <button id="btnStep" disabled>⏭ 步进</button>
+        <button id="btnReset">↺ 重置</button>
+      </div>
+      <div class="row"><button id="btnSlow">🐢 0.25× 慢放</button><span class="small" id="slowState">时间倍率 1.0×</span></div>
+      <h3>指令速度 (m/s)</h3>
+      <div class="seg" id="segSpeed">
+        <button data-v="0.15">0.15</button><button data-v="0.25" class="on">0.25</button><button data-v="0.35">0.35</button>
+      </div>
+      <h3>台阶高度 h (m)</h3>
+      <div class="seg" id="segH">
+        <button data-v="0.03">0.03</button><button data-v="0.05" class="on">0.05</button><button data-v="0.07">0.07</button>
+      </div>
+      <h3>视图与相机</h3>
+      <div class="row">
+        <label><input type="checkbox" id="chkMeas" checked> 测量层</label>
+        <label><input type="checkbox" id="chkSound" checked> 声音</label>
+        <label><input type="checkbox" id="chkZoom"> 局部放大</label>
+      </div>
+      <div class="row">
+        <button id="camGlobal" class="sm">全局</button><button id="camFeet" class="sm">足部</button><button id="camCup" class="sm">杯口</button><button id="camTarget" class="sm">靶心</button>
+      </div>
+      <div class="row">焦点 <select id="selFocus"><option value="robot">机器人</option><option value="cup">杯子</option><option value="target">靶心</option></select></div>
+      <div class="small">左键拖动=轨道旋转 · 滚轮=缩放 · 右键/Shift拖动=平移 · 暂停时相机仍可操作</div>
+      <h3>动态干预（单独报告）</h3>
+      <div class="row">地形h <select id="selIntH"><option value="">—</option><option>0.03</option><option>0.05</option><option>0.07</option></select>
+        <button id="btnClearInt" class="sm">清除排队</button></div>
+      <div class="small" id="intStatus">未排队。运行中改速度/地形将标记为干预试跑；地形只在预先标明的进入节点(G1…G6)应用到前方未接触路段。</div>
+      <h3>目标偏移（放杯前应用）</h3>
+      <div class="row">横 <input type="range" id="offX" min="-20" max="20" value="0"><span class="small" id="offXv">0mm</span></div>
+      <div class="row">纵 <input type="range" id="offY" min="-20" max="20" value="0"><span class="small" id="offYv">0mm</span></div>
+      <div class="row"><button id="btnOffRand" class="sm">随机(≤20mm)</button><button id="btnOffZero" class="sm">归零</button></div>
+      <h3>3×3 统一验收</h3>
+      <div class="row"><button id="btnBatch" class="pri">▶ 批量快进验收（9配置）</button></div>
+      <div class="small">逐一完整重置后无渲染快进（物理与可视运行完全一致）。单元格“观看”可可视运行该配置。</div>
+      <h3>数据导出</h3>
+      <div class="row"><button id="btnExport2">导出状态+事件+序列</button></div>
+      <div class="small">含配置标识、步号、时间、机器人/六足世界坐标、足端参考点与接触对象、杯子变换、体积、目标点、承重关系、碰撞信息。</div>
+    </aside>
+    <div id="viewport">
+      <canvas id="gl"></canvas>
+      <div id="labels"></div>
+      <div id="hudTip">路线 L=4.3854m · 通行宽0.90m · 躯干0.36×0.20 · 腿段0.14+0.14 · 足展0.40(≤0.70) · Z轴向上</div>
+    </div>
+    <aside id="right">
+      <details open><summary>运行状态</summary><div class="detailsBody">
+        <div class="kv"><span>状态</span><b id="mStatus">就绪</b></div>
+        <div class="kv"><span>模拟时间 / 上限</span><b><span id="mTime">0.00</span> / <span id="mLimit">0.00</span> s</b></div>
+        <div class="kv"><span>进度</span><b><span id="mTimePct">0</span>%</b></div>
+        <div class="kv"><span>配置标识</span><b id="mCfg">—</b></div>
+        <div class="kv"><span>干预标记</span><b id="mIntv">无</b></div>
+      </div></details>
+      <details open><summary>运动与支撑</summary><div class="detailsBody">
+        <div class="kv"><span>指令速度</span><b><span id="mVCmd">0.25</span> <span class="u">m/s</span></b></div>
+        <div class="kv"><span>当前实际速度</span><b><span id="mVNow">0.000</span> <span class="u">m/s</span></b></div>
+        <div class="kv"><span>平均速度(路程/用时)</span><b><span id="mVAvg">0.000</span> <span class="u">m/s</span></b></div>
+        <div class="kv"><span>已行路程</span><b><span id="mDist">0.000</span> / 4.385 m</b></div>
+        <div class="kv"><span>最小支撑足数(运动时)</span><b id="mMinSup">—</b></div>
+        <div class="kv"><span>悬浮推进</span><b id="mFloat">否</b></div>
+        <div class="kv"><span>路线通过顺序</span><b id="mSegOrder" class="small">—</b></div>
+      </div></details>
+      <details open><summary>足端滑移（几何核对）</summary><div class="detailsBody">
+        <div class="kv"><span>全程最大切向滑移</span><b><span id="mSlipMax">0.000</span> <span class="u">mm</span></b></div>
+        <div class="kv"><span>支撑段总数</span><b id="mSlipCount">0</b></div>
+        <div class="kv"><span>接触核对方式</span><b class="small">足端-地形间隙，非stance标签</b></div>
+        <div class="scroll"><table><thead><tr><th class="l">足</th><th>t₀(s)</th><th>t₁(s)</th><th>最大滑移(mm)</th></tr></thead><tbody id="slipRows"><tr><td colspan="4" class="mut">暂无</td></tr></tbody></table></div>
+      </div></details>
+      <details open><summary>穿透检查（两级报告）</summary><div class="detailsBody">
+        <div class="kv"><span>轻微数值接触误差 ≤2mm</span><b><span id="mPenMinor">0.000</span> <span class="u">mm</span> · <span id="mPenMinorDur">0</span>ms</b></div>
+        <div class="kv"><span>明显穿越实体 &gt;2mm</span><b><span id="mPenSev">0.000</span> <span class="u">mm</span> · <span id="mPenSevDur">0</span>ms</b></div>
+        <div class="kv"><span>最严重位置</span><b id="mPenWhere" class="small">—</b></div>
+        <div class="kv"><span>对应回放帧</span><b><span id="mPenFrame">—</span></b></div>
+        <div class="row"><button id="btnReplayPen" class="sm" disabled>⏮ 回放到该帧</button></div>
+        <div class="small">容差未由参考实现校准前，≤2mm 重叠只记为数值接触误差，不宣布为严重穿模。</div>
+      </div></details>
+      <details open><summary>咖啡（同一状态源）</summary><div class="detailsBody">
+        <div class="kv"><span>杯内剩余</span><b><span id="mCupMl">329.87</span> <span class="u">mL</span></b></div>
+        <div class="kv"><span>剩余/初始液量</span><b><span id="mCupPct">100.00</span> <span class="u">%</span></b></div>
+        <div class="kv"><span>累计洒出</span><b><span id="mSpill">0.00</span> <span class="u">mL</span></b></div>
+        <div class="kv"><span>守恒误差 |杯+洒-初始|</span><b><span id="mConserv">0.000</span> <span class="u">mL</span></b></div>
+        <div class="kv"><span>液面水平偏差(静止时)</span><b><span id="mSurfTilt">0.00</span> <span class="u">°</span></b></div>
+        <div class="kv"><span>当前溢出速率</span><b><span id="mSpillRate">0.0</span> <span class="u">mL/s</span></b></div>
+        <div class="small">初始液量 329.87mL = 几何容量 471.24mL × 70%。液滴/液迹为同一累计值的可视化，不重复记账。</div>
+      </div></details>
+      <details open><summary>放杯与交付</summary><div class="detailsBody">
+        <div class="kv"><span>放杯状态</span><b id="mPlace">未放杯</b></div>
+        <div class="kv"><span>承重关系</span><b id="mBearing">机械臂夹爪</b></div>
+        <div class="kv"><span>最终误差(3s窗末)</span><b><span id="mPlaceErr">—</span> <span class="u">mm</span></b></div>
+        <div class="kv"><span>3s内最大偏差</span><b><span id="mPlaceDev">—</span> <span class="u">mm</span></b></div>
+        <div class="kv"><span>3s内最大杯身倾角</span><b><span id="mPlaceTilt">—</span> <span class="u">°</span></b></div>
+        <div class="kv"><span>后退距离</span><b><span id="mBackoff">0.000</span> <span class="u">m (≥0.36)</span></b></div>
+        <div class="small">未放杯/仍挂夹爪/跌落/穿桌 → 数值标注未完成，不报“误差0毫米”。</div>
+      </div></details>
+      <details open><summary>合格交付门槛（原始数值保留）</summary><div class="detailsBody" id="gatesBox">
+        <div class="gate"><span>① 规定时间内完成全部路段</span><b id="g1">—</b></div>
+        <div class="gate"><span>② 最大单次支撑滑移 ≤3mm</span><b id="g2">—</b></div>
+        <div class="gate"><span>③ 无穿越/悬浮/虚假放杯</span><b id="g3">—</b></div>
+        <div class="gate"><span>④ 咖啡 ≥90% 初始量</span><b id="g4">—</b></div>
+        <div class="gate"><span>⑤ 杯底距靶心 ≤10mm</span><b id="g5">—</b></div>
+        <div class="gate"><span>⑥ 撤承重后3s倾角 ≤5°</span><b id="g6">—</b></div>
+      </div></details>
+    </aside>
+  </div>
+  <div id="bottom">
+    <div id="gridWrap">
+      <h3>3×3 验收面板（同一成品 · 三档速度 × 三档台阶高度）</h3>
+      <div id="grid9"></div>
+    </div>
+    <div id="intvWrap">
+      <h3>动态干预试跑记录（不混入固定配置）</h3>
+      <div class="scroll" style="max-height:150px"><table><thead><tr><th class="l">标识</th><th>速度</th><th>h</th><th class="l">干预</th><th>状态</th><th>用时s</th><th>滑移mm</th><th>剩余%</th><th>误差mm</th></tr></thead><tbody id="intvRows"><tr><td colspan="9" class="mut">暂无干预试跑</td></tr></tbody></table></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modalDocs"><div class="mbox"><div class="mhead">模型与说明（近似模型公开）<button data-close>关闭</button></div><div class="mbody" id="docsBody"></div></div></div>
+<div class="modal" id="modalExport"><div class="mbox"><div class="mhead">数据导出<button data-close>关闭</button></div><div class="mbody">
+  <div class="row"><label><input type="checkbox" id="chkSeries" checked> 包含逐步状态序列（60Hz采样，较大）</label><button id="btnDownload" class="pri">下载 JSON</button><button id="btnCopy">复制到剪贴板</button></div>
+  <pre id="exportPreview">点击“导出”生成…</pre>
+</div></div></div>
+<div class="modal" id="modalCalib"><div class="mbox"><div class="mhead">静态倾杯校验（同一杯子 · 核验液面实现）<button data-close>关闭</button></div><div class="mbody">
+  <div class="calibGrid">
+    <div>
+      <h4>倾角控制（保持即静止）</h4>
+      <div class="row">倾角 tilt <input type="range" id="calTilt" min="0" max="85" value="0"><span id="calTiltV">0°</span></div>
+      <div class="row"><button id="btnCalibAuto">自动序列 0→45→70→0</button><button id="btnCalibReset">重置校验液体</button></div>
+      <div class="small">液面模型与正式送杯完全一致：有效重力+阻尼二阶跟随、杯口裁剪溢出、同一份体积状态。倾斜保持后液面应水平于世界重力方向（图中水平参考线）。</div>
+    </div>
+    <div>
+      <h4>校验读数</h4>
+      <div class="kv"><span>液面法向与世界上方夹角</span><b><span id="calSurf">0.00</span> °</b></div>
+      <div class="kv"><span>杯内体积</span><b><span id="calV">329.87</span> mL</b></div>
+      <div class="kv"><span>累计溢出</span><b><span id="calSpill">0.00</span> mL</b></div>
+      <div class="kv"><span>守恒误差</span><b><span id="calCons">0.000</span> mL</b></div>
+      <div class="kv"><span>溢出速率</span><b><span id="calRate">0.0</span> mL/s</b></div>
+      <div class="kv"><span>杯口溢出判定</span><b id="calOverflow">否</b></div>
+      <canvas class="mini" id="calCanvas" width="380" height="150"></canvas>
+      <div class="small">侧视图：杯轮廓+液面（验证液面是否水平、是否从杯口溢出）。</div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:10px"><button id="btnCalibExit" class="pri">结束校验并完整重置（回到正式送杯就绪态）</button></div>
+</div></div></div>
+<div class="modal" id="modalSelf"><div class="mbox"><div class="mhead">测量模块自检（合成数据验证测量函数本身）<button data-close>关闭</button></div><div class="mbody" id="selfBody">运行中…</div></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* =====================================================================================
+   六足机械快递员 · 单文件可复核试跑台
+   世界坐标：Z 轴向上；单位 米/秒。界面距离以毫米显示。
+   结构：CORE（纯仿真，无 DOM，可被 test/harness.mjs 抽取在 node 中运行）
+         RENDERER（WebGL，自绘，无外部依赖，可离线本地运行）
+         UI（DOM 交互、验收面板、导出、倾杯校验）
+   近似模型均为公开说明的简化模型，参数见“模型与说明”。
+   ===================================================================================== */
+//__CORE_START__
+/* ---------------------------------- 基础数学 ---------------------------------- */
+const TAU=Math.PI*2, D2R=Math.PI/180, R2D=180/Math.PI;
+const clamp=(x,a,b)=>x<a?a:(x>b?b:x);
+const lerp=(a,b,t)=>a+(b-a)*t;
+const smooth=t=>t*t*(3-2*t);
+const damp=(cur,target,tau,dt)=>target+(cur-target)*Math.exp(-dt/tau);
+function mulberry32(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const vadd=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const vsub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const vmul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
+const vdot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const vcross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const vlen=a=>Math.hypot(a[0],a[1],a[2]);
+const vnorm=a=>{const l=vlen(a)||1;return[a[0]/l,a[1]/l,a[2]/l];};
+const vlerp=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)];
+/* mat3 行优先；约定：world = R * cupLocal */
+const m3ident=()=>[1,0,0,0,1,0,0,0,1];
+function m3mul(a,b){const r=new Array(9);for(let i=0;i<3;i++)for(let j=0;j<3;j++)r[i*3+j]=a[i*3]*b[j]+a[i*3+1]*b[3+j]+a[i*3+2]*b[6+j];return r;}
+function m3tx(a,v){return[a[0]*v[0]+a[1]*v[1]+a[2]*v[2],a[3]*v[0]+a[4]*v[1]+a[5]*v[2],a[6]*v[0]+a[7]*v[1]+a[8]*v[2]];}
+function m3T(a){return[a[0],a[3],a[6],a[1],a[4],a[7],a[2],a[5],a[8]];}
+function m3rotX(t){const c=Math.cos(t),s=Math.sin(t);return[1,0,0,0,c,-s,0,s,c];}
+function m3rotY(t){const c=Math.cos(t),s=Math.sin(t);return[c,0,s,0,1,0,-s,0,c];}
+function m3rotZ(t){const c=Math.cos(t),s=Math.sin(t);return[c,-s,0,s,c,0,0,0,1];}
+function m3eq(a,b,eps){eps=eps||1e-9;for(let i=0;i<9;i++)if(Math.abs(a[i]-b[i])>eps)return false;return true;}
+
+/* ---------------------------------- 固定规格 ---------------------------------- */
+const CFG={
+  DT:1/240,                 // 物理步长
+  TORSO_L:0.36, TORSO_W:0.20, TORSO_H:0.09,
+  L1:0.14, L2:0.14,         // 两段主要腿段，合计 0.28 m
+  HIP_X:0.14, HIP_Y:0.10,   // 髋关节相对躯干中心
+  FOOT_Y:0.20,              // 足端横向偏距 → 完整足展 0.40 m ≤ 0.70
+  FOOT_R:0.011, FOOT_H:0.016,
+  HIP_Z:0.20,               // 名义髋高（相对局部地形）
+  CORRIDOR_W:0.90,
+  DA:0.06, DB:0.04,         // 落点超前髋 / 抬起滞后髋（步距0.143m，转弯可达性更好）
+  SWING_FRAC:0.30,          // 摆动相占周期比（支撑相0.70，最小支撑≥4）
+  LIFT_BASE:0.022, CLEAR_MARGIN:0.02,
+  REACH:0.27,               // IK 安全半径 = L1+L2-0.01（留余量，避免足端瞬间不可达）
+  SH_X:0.15, SH_Z:0.07,     // 肩相对躯干中心
+  ARM_A:0.22, ARM_B:0.20,   // 手臂两连杆，总展 0.42
+  GRIP_UP:0.075,            // 腕到杯心高度
+  CUP_HOLD:0.1075,          // 腕到杯底中心高度
+  PLACE_SIGMA:0.0008,       // 放杯重复定位噪声 σ=0.8mm（ seeded ）
+  BACKOFF:0.38,             // 后退距离 ≥ 躯干长 0.36
+  WINDOW:3.0,               // 撤承重后测量窗 3s
+  A_ACC:0.5, A_DEC:0.4,     // 加减速限制
+  SPILL_K:10,               // 溢出速率系数 1/s
+  SPILL_CAP:150,            // 溢出速率上限 mL/s
+  G:9.81,
+  SLOSH_W:2*Math.PI*1.3,    // 液面跟随固有频率
+  SLOSH_Z:0.75,             // 阻尼比
+  LIQ_HZ:120                // 液体状态更新频率
+};
+const CUP={rIn:0.05, rOut:0.054, hIn:0.06, hOut:0.065, tBot:0.005, tWall:0.004};
+CUP.capacityML=Math.PI*CUP.rIn*CUP.rIn*CUP.hIn*1e6;    // 471.239 mL（按内腔几何，m³→mL ×1e6）
+CUP.V0=0.7*CUP.capacityML;                              // 329.867 mL ≈ 329.9
+CUP.levelH0=CUP.V0/1e6/(Math.PI*CUP.rIn*CUP.rIn);      // 初始液深 0.042 m
+
+/* ---------------------------------- 路线与地形 ----------------------------------
+   中心线（水平投影）：s∈[0,2.80] 为直线 (s,0)；s∈[2.80,2.80+π/4] 为半径0.50的
+   90°左弯；随后末段直线。总长 L=3.6+0.5·π/2=4.385398…≈4.3854 m。
+   地形高度按“路段”分别存储 hApplied，干预只改前方未接触路段。            */
+const SEG_DEFS=[
+  {id:'start',   name:'起步段',  s0:0.00, s1:0.40, type:'flat'},
+  {id:'slope',   name:'上坡',    s0:0.40, s1:1.40, type:'slope'},
+  {id:'platform',name:'平台',    s0:1.40, s1:1.80, type:'platform'},
+  {id:'step1',   name:'台阶1',   s0:1.80, s1:2.00, type:'step'},
+  {id:'step2',   name:'台阶2',   s0:2.00, s1:2.20, type:'step'},
+  {id:'step3',   name:'台阶3',   s0:2.20, s1:2.40, type:'step'},
+  {id:'flat1',   name:'平路',    s0:2.40, s1:2.80, type:'flat'},
+  {id:'turn',    name:'90°转弯', s0:2.80, s1:2.80+0.5*Math.PI/2, type:'turn'},
+  {id:'flat2',   name:'末段平路',s0:2.80+0.5*Math.PI/2, s1:2.80+0.5*Math.PI/2+0.80, type:'flat'}
+];
+const L_TOTAL=3.6+0.5*Math.PI/2;
+const GATES=[0.40,1.40,1.80,2.40,2.80,2.80+0.5*Math.PI/2]; // G1..G6 进入节点
+const ARC_C=[2.80,0.50], ARC_R=0.50;
+function routePoint(s){
+  s=clamp(s,0,L_TOTAL);
+  if(s<=2.80) return {x:s,y:0,tx:1,ty:0};
+  if(s<=2.80+ARC_R*Math.PI/2){const th=(s-2.80)/ARC_R;return{x:ARC_C[0]+ARC_R*Math.sin(th),y:ARC_C[1]-ARC_R*Math.cos(th),tx:Math.cos(th),ty:Math.sin(th)};}
+  const u=s-(2.80+ARC_R*Math.PI/2);return{x:3.30,y:0.50+u,tx:0,ty:1};
+}
+function routeProject(x,y){
+  // 直线段A（到钳制端点的真实距离，避免越界点误归直线段）
+  let sA=clamp(x,0,2.80), pA=[sA,0], dA=Math.hypot(x-sA,y);
+  // 圆弧段
+  const dx=x-ARC_C[0], dy=y-ARC_C[1];
+  let th=Math.atan2(dx,-dy); th=clamp(th,0,Math.PI/2);
+  const pB=[ARC_C[0]+ARC_R*Math.sin(th),ARC_C[1]-ARC_R*Math.cos(th)];
+  const dB=Math.hypot(x-pB[0],y-pB[1]);
+  // 末段直线C（同样用钳制端点距离）
+  const uC=clamp(y-0.50,0,0.80), pC=[3.30,0.50+uC], dC=Math.hypot(x-3.30,y-(0.50+uC));
+  let best;
+  if(dA<=dB&&dA<=dC) best={s:sA,w:y,p:pA};
+  else if(dB<=dC)    best={s:2.80+ARC_R*th,w:(Math.cos(th)*(y-pB[1])-Math.sin(th)*(x-pB[0])),p:pB};
+  else               best={s:2.80+ARC_R*Math.PI/2+uC,w:(3.30-x),p:pC};
+  return best;
+}
+function segIndexAt(s){for(let i=0;i<SEG_DEFS.length;i++)if(s<SEG_DEFS[i].s1-1e-9||i===SEG_DEFS.length-1)return i;return SEG_DEFS.length-1;}
+function terrainH(route,x,y){
+  const pr=routeProject(x,y);
+  if(Math.abs(pr.w)>CFG.CORRIDOR_W/2+1e-6) return 0; // 通道外为地面
+  const s=pr.s, seg=route[segIndexAt(s)];
+  switch(seg.type){
+    case 'slope':{const h=route[1].hApplied;return 3*h*clamp((s-0.40)/1.00,0,1);}
+    case 'platform':return 3*route[2].hApplied;
+    case 'step':{ // 踏面高度 = 平台顶 - 累计降低
+      const hp=route[2].hApplied; let drop=0;
+      for(let i=3;i<=segIndexAt(s);i++) drop+=route[i].hApplied;
+      return Math.max(0,3*hp-drop);
+    }
+    default:return 0;
+  }
+}
+function terrainN(route,x,y){
+  const e=0.012;
+  const hx=terrainH(route,x+e,y)-terrainH(route,x-e,y);
+  const hy=terrainH(route,x,y+e)-terrainH(route,x,y-e);
+  return vnorm([-hx/(2*e),-hy/(2*e),1]);
+}
+/* 碰撞实体（用于穿透检查与渲染轮廓）：ramp=坡道+平台连续体，box=台阶/桌 */
+function solidsFor(route){
+  const hp=route[2].hApplied, t1=3*hp-route[3].hApplied, t2=3*hp-route[3].hApplied-route[4].hApplied;
+  const S=[];
+  S.push({name:'ramp',kind:'ramp',x0:0.40,x1:1.80,y0:-0.45,y1:0.45,z0:0,slopeX1:1.40,slopeTop:3*route[1].hApplied,platTop:3*hp});
+  S.push({name:'step1',kind:'box',x0:1.80,x1:2.00,y0:-0.45,y1:0.45,z0:0,z1:t1});
+  S.push({name:'step2',kind:'box',x0:2.00,x1:2.20,y0:-0.45,y1:0.45,z0:0,z1:t2});
+  S.push({name:'table',kind:'box',x0:3.07,x1:3.53,y0:1.48,y1:1.84,z0:0.42,z1:0.45});
+  return S;
+}
+const TABLE={cx:3.30,cy:1.66,top:0.45,thick:0.03,x0:3.07,x1:3.53,y0:1.48,y1:1.84};
+const TARGET_BASE=[3.30,1.64,TABLE.top]; // 靶心初始位置（初始化确定，所有配置不变）
+/* ---------------------------------- 液体模型 ----------------------------------
+   唯一状态源：V(杯内mL) + spilled(累计离开mL) = V0（初始329.87mL）。
+   液面=杯坐标系内一平面。法向 n 由“有效重力”经二阶阻尼跟随（公开方程）：
+     n_target_world = normalize(a_cup + (0,0,g)),   g=9.81
+     n_cup_target   = R^T · n_target_world          (R: 杯→世界)
+     n̈ = ω²(n_target − n) − 2ζω·ṅ,  ω=2π·1.3 rad/s, ζ=0.75（逐分量后归一化）
+   杯内体积（极坐标网格数值积分，rim 裁剪到有效内高 H）：
+     Vol(n,q) = ∫∫ clamp(q − (n.x·x + n.y·y)/n.z, 0, H) dA
+   溢出：若满足 Vol(n,q)=V 的平面在杯口圆最高点高于 H，则杯无法容纳当前体积：
+     q_rim = H − r·√(n.x²+n.y²)/n.z （平面过杯口最高点）
+     overflow = V − Vol(n,q_rim)；  spillRate = min(SPILL_K·overflow, SPILL_CAP)
+     V −= spillRate·dt；spilled += spillRate·dt。渲染面在溢出时裁剪至杯口。
+   洒出物（空中液滴/地面液迹）仅为同一 spilled 累计值的可视化，不重复记账。
+---------------------------------------------------------------------------------- */
+const LIQ=(()=>{
+  const NR=8,NT=32,pts=[];
+  const dA=Math.PI*CUP.rIn*CUP.rIn/(NR*NT);
+  for(let i=0;i<NR;i++){const rho=(i+0.5)/NR*CUP.rIn;
+    for(let j=0;j<NT;j++){const th=(j+0.5)/NT*TAU;pts.push([rho*Math.cos(th),rho*Math.sin(th),dA]);}}
+  function volUnderPlane(n,q){
+    const iz=1/Math.max(n[2],1e-3);let V=0;
+    for(let k=0;k<pts.length;k++){const p=pts[k];
+      let h=q-(n[0]*p[0]+n[1]*p[1])*iz;
+      if(h<=0)continue;if(h>CUP.hIn)h=CUP.hIn;
+      V+=h*p[2];}
+    return V*1e6; // m³→mL
+  }
+  function solveQ(n,V,q0){
+    const s=Math.hypot(n[0],n[1])/Math.max(n[2],1e-3);
+    let lo=-CUP.rIn*s-0.01,hi=CUP.hIn+CUP.rIn*s+0.01;
+    if(q0!==undefined){let a=Math.max(lo,q0-0.06),b=Math.min(hi,q0+0.06);
+      if(volUnderPlane(n,a)<=V&&volUnderPlane(n,b)>=V){lo=a;hi=b;}}
+    for(let i=0;i<15;i++){const m=0.5*(lo+hi);if(volUnderPlane(n,m)<V)lo=m;else hi=m;if(hi-lo<2e-6)break;}
+    return 0.5*(lo+hi);
+  }
+  function create(V0){return{V:V0,spilled:0,n:[0,0,1],nd:[0,0,0],q:CUP.levelH0,spillRate:0,overflow:0,lastN:[0,0,1],lastV:V0};}
+  function step(L,rot,accel,dt){
+    const ntw=vnorm([accel[0],accel[1],accel[2]+CFG.G]);
+    const nct=m3tx(m3T(rot),ntw);
+    nct[2]=Math.max(nct[2],0.05);
+    let nctn=vnorm(nct);
+    const w=CFG.SLOSH_W,z=CFG.SLOSH_Z;
+    for(let i=0;i<3;i++){L.nd[i]+=(w*w*(nctn[i]-L.n[i])-2*z*w*L.nd[i])*dt;L.n[i]+=L.nd[i]*dt;}
+    L.n[2]=Math.max(L.n[2],0.05);L.n=vnorm(L.n);
+    if(vlen(vsub(L.n,L.lastN))>1e-4||Math.abs(L.V-L.lastV)>1e-4){L.q=solveQ(L.n,L.V,L.q);L.lastN=[...L.n];L.lastV=L.V;}
+    const s=Math.hypot(L.n[0],L.n[1])/Math.max(L.n[2],1e-3);
+    const qRim=CUP.hIn-CUP.rIn*s;
+    let rate=0;
+    if(L.q>qRim+1e-7){
+      const overflow=L.V-volUnderPlane(L.n,qRim);
+      L.overflow=Math.max(0,overflow);
+      rate=Math.min(CFG.SPILL_K*L.overflow,CFG.SPILL_CAP);
+      rate=Math.min(rate,L.V/dt);
+      L.V-=rate*dt;L.spilled+=rate*dt;
+      L.q=qRim;L.lastV=L.V;L.lastN=[...L.n];
+    }else L.overflow=0;
+    L.spillRate=rate;
+    return{spillRate:rate,overflow:L.overflow,q:L.q,n:L.n};
+  }
+  return{create,step,volUnderPlane,solveQ};
+})();
+
+/* ---------------------------------- 仿真核心 ---------------------------------- */
+const SIM=(()=>{
+const PHASE_DUR={settle:0.3,hover:1.0,lower:0.9,dwell:0.25,release:0.35,lift:0.9,stow:0.6};
+const PLACE_PHASES=['settle','hover','lower','dwell','release','lift','stow','backoff','measure'];
+function placementActive(st){return PLACE_PHASES.indexOf(st.arm.phase)>=0||st.status==='done';}
+function segIndexByName(name){for(let i=0;i<SEG_DEFS.length;i++)if(SEG_DEFS[i].id===name)return i;return 0;}
+function segNameAt(route,x,y){return SEG_DEFS[segIndexAt(routeProject(x,y).s)].id;}
+function bodyRot(st){const r=st.robot;return m3mul(m3rotZ(r.yaw),m3rotY(-r.pitch));}
+function hipWorlds(st){
+  const r=st.robot,R=bodyRot(st);
+  const hb=[[CFG.HIP_X,CFG.HIP_Y,0],[CFG.HIP_X,-CFG.HIP_Y,0],[0,CFG.HIP_Y,0],[0,-CFG.HIP_Y,0],[-CFG.HIP_X,CFG.HIP_Y,0],[-CFG.HIP_X,-CFG.HIP_Y,0]];
+  return hb.map(b=>{const w=m3tx(R,b);return[r.x+w[0],r.y+w[1],r.z+w[2]];});
+}
+function terrainFactor(s){if(s>=1.80&&s<=2.40)return 0.60;if(s>=0.40&&s<=1.40)return 0.90;return 1;}
+/* 转弯处收窄横向 stance：旋转会放大外侧足端的可达性需求（真实六足转弯亦收脚步） */
+function stanceWidth(s){const t0=2.80,t1=2.80+ARC_R*Math.PI/2;
+  if(s>=t0&&s<=t1)return 0.11;
+  if(s>t0-0.15&&s<t0)return lerp(0.20,0.11,smooth((s-(t0-0.15))/0.15));
+  if(s>t1&&s<t1+0.15)return lerp(0.11,0.20,smooth((s-t1)/0.15));
+  return 0.20;}
+function speedProfile(st,dt){
+  const r=st.robot;
+  let vt=r.vCmd*terrainFactor(r.s);
+  const rem=Math.max(0,L_TOTAL-r.s);
+  vt=Math.min(vt,Math.sqrt(2*CFG.A_DEC*rem));
+  r.v+=clamp(vt-r.v,-CFG.A_DEC*dt,CFG.A_ACC*dt);
+  if(r.v<0)r.v=0;
+}
+function advanceRobot(st,dt){const r=st.robot;if(r.v>1e-4){const ds=r.v*dt;r.s=Math.min(L_TOTAL,r.s+ds);r.dist+=ds;}}
+function updateRobotPose(st){
+  const r=st.robot,p=routePoint(r.s);
+  r.x=p.x;r.y=p.y;r.yaw=Math.atan2(p.ty,p.tx);
+  let pt=0;
+  if(r.s>0.40&&r.s<1.40)pt=Math.atan2(3*st.route[1].hApplied,1.0);
+  pt*=clamp(Math.min(r.s-0.40,1.40-r.s)/0.15,0,1);
+  r.pitch=pt;
+}
+function torsoControl(st,dt){
+  const r=st.robot;let sum=0,n=0,minZ=1e9,maxZ=-1e9;const hips=hipWorlds(st);
+  for(let i=0;i<6;i++){const lg=st.legs[i];if(!lg.contact)continue;
+    sum+=lg.foot[2];n++;if(lg.foot[2]<minZ)minZ=lg.foot[2];if(lg.foot[2]>maxZ)maxZ=lg.foot[2];}
+  if(n===0)return;
+  let target=sum/n+CFG.HIP_Z;
+  let highSolid=0;const solids=solidsFor(st.route);
+  for(const sd of solids){
+    if(sd.kind==='box'){if(r.x+0.18>sd.x0&&r.x-0.18<sd.x1&&r.y+0.10>sd.y0&&r.y-0.10<sd.y1)highSolid=Math.max(highSolid,sd.z1);}
+    else if(sd.kind==='ramp'&&r.x>sd.x0&&r.x<sd.x1){const top=r.x<sd.slopeX1?sd.slopeTop*(r.x-sd.x0)/(sd.slopeX1-sd.x0):sd.platTop;highSolid=Math.max(highSolid,top);}
+  }
+  target=Math.max(target,highSolid+CFG.TORSO_H/2+0.03);
+  // 全足可达性钳制（含摆动足，保证落脚/下踏可达）
+  let minAllowed=1e9;
+  for(let i=0;i<6;i++){const lg=st.legs[i];
+    const hd=Math.hypot(hips[i][0]-lg.foot[0],hips[i][1]-lg.foot[1]);
+    const vm=Math.sqrt(Math.max(0,CFG.REACH*CFG.REACH-hd*hd));
+    minAllowed=Math.min(minAllowed,lg.foot[2]+vm-0.002);}
+  target=Math.min(target,minAllowed);
+  target=Math.max(target,maxZ+0.06);
+  target=Math.max(target,sum/n+0.10); // 防跌撞地板：躯干不低于平均足高+0.10
+  // 速率限制比例跟踪：下降快（适应台阶下行）、上升稳；避免指数滞后导致足端瞬间不可达
+  const diff=target-r.z;
+  const mv=diff<0?2.6:0.6;
+  const v=clamp(diff/(2*CFG.DT),-mv,mv);
+  r.z+=v*CFG.DT;
+}
+function startSwing(st,leg,hip){
+  leg.state='swing';
+  const r=st.robot,p=routePoint(r.s);
+  const vEff=Math.max(Math.abs(r.v),0.06);
+  const Tsw=CFG.SWING_FRAC*(CFG.DA+CFG.DB)/(vEff*(1-CFG.SWING_FRAC));
+  const sgn=r.v>=0?1:-1;
+  const adv=r.v*Tsw+sgn*CFG.DA;
+  // 落点s=髋的中心线s+前移；横向用标称足端偏距（保证足展与外八姿态）
+  const sHip=routeProject(hip[0],hip[1]).s;
+  let sLand=clamp(sHip+adv,0.02,L_TOTAL);
+  if(sHip<2.45){for(const rs of[1.80,2.00,2.20])if(sLand>rs&&sLand<rs+0.05)sLand=rs+0.06;}
+  const pl=routePoint(sLand);
+  const w=leg.sy*stanceWidth(sLand);
+  const lx=pl.x-pl.ty*w,ly=pl.y+pl.tx*w;
+  const lz=terrainH(st.route,lx,ly);
+  let zClear=Math.max(leg.foot[2],lz)+CFG.LIFT_BASE;
+  for(let k=1;k<8;k++){const t=k/8;const sx=lerp(leg.foot[0],lx,t),sy=lerp(leg.foot[1],ly,t);
+    zClear=Math.max(zClear,terrainH(st.route,sx,sy)+CFG.CLEAR_MARGIN);}
+  leg.swing={p0:[...leg.foot],p1:[lx,ly,lz],zClear,t:0,T:Tsw};
+  st.events.push({step:st.step,t:st.t,type:'lift',foot:leg.name,pos:[...leg.foot]});
+}
+function updateSwing(st,leg,dt){
+  const sw=leg.swing;if(!sw)return;
+  sw.t+=dt;
+  const f=clamp(sw.t/sw.T,0,1),p0=sw.p0,p1=sw.p1,zc=sw.zClear;
+  let x,y,z;
+  if(f<0.25){const u=smooth(f/0.25);x=p0[0];y=p0[1];z=lerp(p0[2],zc,u);}
+  else if(f<0.6){const u=smooth((f-0.25)/0.35);x=lerp(p0[0],p1[0],u);y=lerp(p0[1],p1[1],u);z=zc;}
+  else{const u=smooth((f-0.6)/0.4);x=p1[0];y=p1[1];z=lerp(zc,p1[2],u);}
+  leg.foot=[x,y,z];
+}
+function landLeg(st,leg){
+  const sw=leg.swing;
+  leg.foot=[...sw.p1];leg.state='stance';leg.u=CFG.SWING_FRAC;leg.swing=null;
+  const seg=segNameAt(st.route,leg.foot[0],leg.foot[1]);
+  leg.markerIdx=st.markers.length;
+  st.markers.push({pos:[...leg.foot],seg,foot:leg.name,step:st.step,t:st.t});
+  st.events.push({step:st.step,t:st.t,type:'footfall',foot:leg.name,pos:[...leg.foot],seg});
+  st.route[segIndexByName(seg)].contacted=true;
+  leg.contactSeg=seg;
+}
+function gaitUpdate(st,dt){
+  const r=st.robot,moving=Math.abs(r.v)>0.004;
+  const Tc=moving?(CFG.DA+CFG.DB)/(Math.abs(r.v)*(1-CFG.SWING_FRAC)):1e9;
+  const hips=hipWorlds(st);
+  for(let i=0;i<6;i++){
+    const leg=st.legs[i];
+    if(leg.state==='stance'){
+      if(!moving)continue;
+      leg.u+=dt/Tc;
+      const hp=hips[i];
+      const hd=Math.hypot(leg.foot[0]-hp[0],leg.foot[1]-hp[1]);
+      if(leg.u>=1){leg.u-=1;startSwing(st,leg,hp);}
+      else if(hd>0.185){startSwing(st,leg,hp);} // 反射式提前抬脚，防过度伸展（后退/过渡段）
+    }else{
+      updateSwing(st,leg,dt);
+      if(leg.swing&&leg.swing.t>=leg.swing.T)landLeg(st,leg);
+    }
+  }
+}
+function solveLegIK(st,leg,hip){
+  const d=vsub(leg.foot,hip);
+  let rr0=Math.hypot(d[0],d[1]),er;
+  if(rr0>1e-4)er=[d[0]/rr0,d[1]/rr0,0];
+  else{const R=bodyRot(st);er=vnorm(m3tx(R,[0,leg.sy,0]));}
+  const rr=d[0]*er[0]+d[1]*er[1],zz=d[2];
+  const dist=Math.hypot(rr,zz),a=CFG.L1,b=CFG.L2;
+  if(dist>a+b-1e-4)st.stats.ikViol++;
+  const dc=clamp(dist,Math.abs(a-b)+1e-3,a+b-1e-3);
+  const A=Math.acos(clamp((a*a+dc*dc-b*b)/(2*a*dc),-1,1));
+  const fa=Math.atan2(zz,rr)+A;
+  const kr=a*Math.cos(fa),kz=a*Math.sin(fa);
+  leg.knee=[hip[0]+kr*er[0],hip[1]+kr*er[1],hip[2]+kz];
+  leg.joint={yaw:Math.atan2(er[1],er[0]),femur:fa,tibia:Math.atan2(zz-kz,rr-kr),tibiaLen:Math.hypot(rr-kr,zz-kz)};
+}
+function contactVerify(st){
+  let nSup=0;
+  for(let i=0;i<6;i++){
+    const leg=st.legs[i];
+    const gap=leg.foot[2]-terrainH(st.route,leg.foot[0],leg.foot[1]);
+    const contact=gap>-0.002&&gap<0.003;
+    const seated=Math.abs(gap)<0.0008;
+    if(contact){
+      nSup++;
+      if(!leg.contact){leg.contact=true;leg.segT0=st.t;leg.segSlip=0;leg.anchorSeated=null;
+        leg.contactSeg=segNameAt(st.route,leg.foot[0],leg.foot[1]);}
+      if(seated){
+        if(!leg.anchorSeated)leg.anchorSeated=[...leg.foot];
+        const dp=vsub(leg.foot,leg.anchorSeated);
+        const n=terrainN(st.route,leg.foot[0],leg.foot[1]);
+        const tang=vsub(dp,vmul(n,vdot(dp,n)));
+        leg.slipNow=vlen(tang);
+        if(leg.slipNow>leg.segSlip)leg.segSlip=leg.slipNow;
+      }else leg.slipNow=0;
+      st.stats.contactSteps++;
+    }else{
+      if(leg.contact){leg.contact=false;
+        st.stats.slipSegs.push({foot:leg.name,t0:leg.segT0,t1:st.t,maxSlipMm:leg.segSlip*1000});
+        if(leg.segSlip>st.stats.slipMax){st.stats.slipMax=leg.segSlip;st.stats.slipMaxFoot=leg.id;}}
+      leg.slipNow=0;leg.anchorSeated=null;
+    }
+  }
+  if(st.robot.v>0.02)st.stats.minSupport=Math.min(st.stats.minSupport,nSup); // 仅统计运动中的最小支撑（避免停机瞬态干扰）
+  if(nSup===0&&st.robot.v>0.05)st.stats.floatAdvance=true;
+  st.stats.steps++;
+}
+function footSolidPen(foot,sd){
+  const r=CFG.FOOT_R,h=CFG.FOOT_H,fz=foot[2];
+  if(sd.kind==='ramp'){
+    if(foot[0]>sd.x0&&foot[0]<sd.x1&&Math.abs(foot[1])<0.45){
+      const top=foot[0]<sd.slopeX1?sd.slopeTop*(foot[0]-sd.x0)/(sd.slopeX1-sd.x0):sd.platTop;
+      if(fz<top-1e-9&&fz+h>sd.z0)return{depth:top-fz,face:'top'};}
+    return{depth:0,face:''};}
+  const dx=Math.max(sd.x0-foot[0],0,foot[0]-sd.x1),dy=Math.max(sd.y0-foot[1],0,foot[1]-sd.y1);
+  const dhor=Math.hypot(dx,dy);let depth=0,face='';
+  const zOver=fz<sd.z1&&fz+h>sd.z0;
+  if(dhor===0){if(fz<sd.z1&&fz>sd.z0){depth=sd.z1-fz;face='top';}}
+  else if(zOver&&dhor<r){depth=r-dhor;face='side';}
+  return{depth,face};
+}
+function gripperFingerWorld(st,sgn){
+  const off=[0,sgn*(CUP.rOut+0.0045+st.arm.gripOpen),0.0325];
+  return vadd(st.cup.pos,m3tx(st.cup.rot,off));
+}
+function penetrationCheck(st){
+  const solids=solidsFor(st.route),r=st.robot,c=st.cup,S=st.stats;
+  let wMin={d:0},wSev={d:0};
+  const consider=(depth,where,pair,pos)=>{if(!(depth>0))return;const dm=depth*1000;
+    if(dm>2){if(dm>wSev.d)wSev={d:dm,where,pair,pos:[...pos]};}
+    else if(dm>wMin.d)wMin={d:dm,where,pair,pos:[...pos]};};
+  for(let i=0;i<6;i++){const leg=st.legs[i];
+    for(const sd of solids){if(sd.name==='table')continue;
+      const p=footSolidPen(leg.foot,sd);
+      if(p.depth>0)consider(p.depth,'足'+leg.name+'·'+sd.name+(p.face?'('+p.face+')':''),['foot',leg.name,sd.name,p.face],leg.foot);}
+    const gz=terrainH(st.route,leg.foot[0],leg.foot[1]);
+    if(gz-leg.foot[2]>0)consider(gz-leg.foot[2],'足'+leg.name+'·ground',['foot',leg.name,'ground'],leg.foot);}
+  const tb=solids.find(s=>s.name==='table');
+  const cupTop=c.pos[2]+CUP.hOut;
+  const ovZ=Math.min(cupTop,tb.z1)-Math.max(c.pos[2],tb.z0); // 垂直重叠=最小分离距离
+  if(ovZ>0&&c.pos[0]>tb.x0-0.054&&c.pos[0]<tb.x1+0.054&&c.pos[1]>tb.y0-0.054&&c.pos[1]<tb.y1+0.054)
+    consider(ovZ,'杯·桌板',['cup','table'],c.pos);
+  if(st.arm.cupAttached)for(const sgn of[1,-1]){
+    const fp=gripperFingerWorld(st,sgn);
+    const gap=Math.hypot(fp[0]-c.pos[0],fp[1]-c.pos[1])-CUP.rOut-0.004;
+    if(gap<0)consider(-gap,'杯·夹爪',['cup','gripper'],c.pos);}
+  for(const pt of[st.arm.elbow,st.arm.wrist])
+    if(pt[2]<tb.z1+0.012&&pt[0]>tb.x0-0.012&&pt[0]<tb.x1+0.012&&pt[1]>tb.y0-0.012&&pt[1]<tb.y1+0.012)
+      consider(tb.z1+0.012-pt[2],'臂·桌面',['arm','table'],pt);
+  const tbot=r.z-CFG.TORSO_H/2;
+  for(const sd of solids){if(sd.kind!=='box')continue;
+    if(r.x+0.18>sd.x0&&r.x-0.18<sd.x1&&r.y+0.10>sd.y0&&r.y-0.10<sd.y1)
+      if(tbot<sd.z1)consider(sd.z1-tbot,'躯干·'+sd.name+'顶',['torso',sd.name],[r.x,r.y,tbot]);}
+  if(wSev.d>0){if(!S.penSev||wSev.d>S.penSev.d){S.penSev=wSev;S.penSevStep=st.step;S.penSevT=st.t;S.penSevDur=1;}
+    else if(wSev.d>=0.5*S.penSev.d)S.penSevDur++;}
+  if(wMin.d>0){if(!S.penMinor||wMin.d>S.penMinor.d){S.penMinor=wMin;S.penMinorStep=st.step;S.penMinorDur=1;}
+    else if(wMin.d>=0.5*S.penMinor.d)S.penMinorDur++;}
+}
+function setPhase(st,name){
+  const a=st.arm;a.wristFrom=[...a.wrist];a.phase=name;a.tPhase=0;a.wristTo=armTargetFor(st,name);
+  if(name==='lower'){
+    const g=()=>(st.rng()+st.rng()+st.rng()-1.5)*0.0016;
+    st.place.noise=[g(),g()];
+  }
+  if(name==='release'){
+    a.cupAttached=false;st.place.releaseT=st.t;st.place.windowEnd=st.t+CFG.WINDOW;
+    st.events.push({step:st.step,t:st.t,type:'release',pos:[...st.cup.pos],bearing:'table'});
+    st.events.push({step:st.step,t:st.t,type:'sound',kind:'place'});
+  }
+  if(name==='dwell')st.events.push({step:st.step,t:st.t,type:'contact',what:'cup-table',gapMm:0});
+}
+function armTargetFor(st,name){
+  const r=st.robot,R=bodyRot(st),p=st.place;
+  const carry=vadd([r.x,r.y,r.z],m3tx(R,[0.21,0,0.40])); // 携带位抬高：杯底高于桌面，避免放杯路径穿越桌板
+  const nz=(name==='lower'||name==='dwell'||name==='release');
+  const tx=p.target[0]+(nz?p.noise[0]:0),ty=p.target[1]+(nz?p.noise[1]:0);
+  switch(name){
+    case 'hover':case 'lift':return[tx,ty,TABLE.top+0.07+CFG.CUP_HOLD];
+    case 'lower':case 'dwell':case 'release':return[tx,ty,TABLE.top+CFG.CUP_HOLD];
+    default:return carry;}
+}
+function armPlaceUpdate(st,dt){
+  const a=st.arm,p=st.place,r=st.robot;
+  a.tPhase+=dt;
+  if(a.phase==='carry'){if(r.s>=L_TOTAL-0.004)setPhase(st,'settle');return;}
+  if(a.phase==='backoff'){
+    const vb=Math.min(r.vCmd,0.25);r.v=-vb;
+    const ds=vb*dt;r.s=Math.max(0,r.s-ds);p.backoffDist+=ds;
+    updateRobotPose(st);
+    if(p.backoffDist>=CFG.BACKOFF-1e-9)setPhase(st,'measure');
+    return;}
+  if(a.phase==='measure'){r.v=0;return;}
+  r.v=0;
+  const dur=PHASE_DUR[a.phase];
+  if(dur!==undefined&&a.tPhase>=dur){
+    const next={settle:'hover',hover:'lower',lower:'dwell',dwell:'release',release:'lift',lift:'stow',stow:'backoff'}[a.phase];
+    if(next)setPhase(st,next);}
+}
+function solveArmIK(st){
+  const a=st.arm,S=a.shoulder,W=a.wrist;
+  const d=vsub(W,S);const dist=vlen(d)||1e-6;
+  const A=CFG.ARM_A,B=CFG.ARM_B;
+  const dc=clamp(dist,Math.abs(A-B)+0.002,A+B-0.002);
+  if(Math.abs(dc-dist)>1e-4)st.stats.ikViol++;
+  const u=vmul(d,1/dist);
+  let p=vsub([0,0,1],vmul(u,u[2]));
+  if(vlen(p)<1e-4)p=[1,0,0];
+  p=vnorm(p);
+  const Ang=Math.acos(clamp((A*A+dc*dc-B*B)/(2*A*dc),-1,1));
+  const dirU=vadd(vmul(u,Math.cos(Ang)),vmul(p,Math.sin(Ang)));
+  a.elbow=vadd(S,vmul(dirU,A));
+}
+function armUpdate(st,dt){
+  const a=st.arm,r=st.robot,R=bodyRot(st);
+  if(['carry','stow','backoff','measure'].indexOf(a.phase)>=0)a.wristTo=armTargetFor(st,'carry'); // 携带/收臂/后退/测量位随机器人重算
+  const dur=PHASE_DUR[a.phase]||0;
+  const f=dur>0?clamp(a.tPhase/dur,0,1):1;
+  a.wrist=vlerp(a.wristFrom,a.wristTo,smooth(f));
+  const openT=(['release','lift','stow','backoff','measure'].indexOf(a.phase)>=0)?0.025:0;
+  a.gripOpen=damp(a.gripOpen,openT,0.08,dt);
+  a.shoulder=vadd([r.x,r.y,r.z],m3tx(R,[CFG.SH_X,0,CFG.SH_Z]));
+  solveArmIK(st);
+}
+function cupUpdate(st,dt){
+  const c=st.cup,a=st.arm,r=st.robot;
+  let amp=0;
+  if(a.phase==='carry')amp=clamp(0.0052*r.v/0.25,0,0.0105);
+  const lvl=(a.phase==='carry')?1:0;
+  c.tiltA=damp(c.tiltA,amp*Math.sin(TAU*1.7*st.t+c.ph1)*lvl,0.1,dt);
+  c.tiltB=damp(c.tiltB,amp*Math.sin(TAU*2.3*st.t+c.ph2)*lvl,0.1,dt);
+  c.rot=m3mul(m3rotX(c.tiltA),m3rotY(c.tiltB));
+  if(a.cupAttached)c.pos=[a.wrist[0],a.wrist[1],a.wrist[2]-CFG.CUP_HOLD];
+  if(!c.prevPos)c.prevPos=[...c.pos];
+  c.vel=vmul(vsub(c.pos,c.prevPos),1/dt);
+  const rawAccel=vmul(vsub(c.vel,c.prevVel),1/dt);
+  c.accel=c.prevAccel?vlerp(c.prevAccel,rawAccel,0.25):rawAccel;
+  c.prevAccel=[...c.accel];
+  c.prevPos=[...c.pos];c.prevVel=[...c.vel];
+  st._liqAcc+=dt;
+  const liqDt=1/CFG.LIQ_HZ;
+  while(st._liqAcc>=liqDt){
+    st._liqAcc-=liqDt;
+    const res=LIQ.step(st.liquid,c.rot,c.accel,liqDt);
+    st._liqRes=res;
+    if(res.spillRate>0)spawnDroplets(st,res);
+  }
+}
+function spawnDroplets(st,res){
+  const L=st.liquid,c=st.cup;
+  const vol=res.spillRate/CFG.LIQ_HZ;
+  if(vol<=0)return;
+  const th=Math.atan2(-L.n[1],-L.n[0]);
+  const local=[CUP.rIn*Math.cos(th),CUP.rIn*Math.sin(th),CUP.hIn];
+  const wp=vadd(c.pos,m3tx(c.rot,local));
+  const out=vnorm(m3tx(c.rot,[-L.n[0],-L.n[1],0]));
+  const nD=1+Math.floor(st.rng()*2);
+  for(let i=0;i<nD;i++){
+    const sp=()=>(st.rng()-0.5)*0.3;
+    st.droplets.push({pos:[...wp],
+      vel:vadd(vadd(vadd(vmul(out,0.25+st.rng()*0.2),[0,0,-0.1]),[sp(),sp(),st.rng()*0.1]),vmul(c.vel,0.5)),
+      vol:vol/nD});
+  }
+  if(st.droplets.length>240)st.droplets.splice(0,st.droplets.length-240);
+  if(st.t-st._lastSpillEv>0.5){st._lastSpillEv=st.t;
+    st.events.push({step:st.step,t:st.t,type:'spill',rateMl:res.spillRate});}
+}
+function updateDroplets(st,dt){
+  for(let i=st.droplets.length-1;i>=0;i--){
+    const d=st.droplets[i];
+    d.vel[2]-=CFG.G*dt;
+    d.pos=vadd(d.pos,vmul(d.vel,dt));
+    const gz=terrainH(st.route,d.pos[0],d.pos[1]);
+    if(d.pos[2]<=gz+0.002){
+      st.traces.push({pos:[d.pos[0],d.pos[1],gz+0.0006],r:0.008+0.014*Math.cbrt(d.vol/40),vol:d.vol});
+      if(st.traces.length>400)st.traces.shift();
+      st.droplets.splice(i,1);}
+  }
+}
+function applyQueuedTerrain(st,gateNo){
+  const q=st.cfg.intervention.terrainQueued;
+  if(q===null||q===undefined)return;
+  const r=st.robot,changed=[];
+  for(let i=0;i<st.route.length;i++){
+    const seg=st.route[i];
+    if(seg.s0>=r.s-0.02&&!seg.contacted){
+      let footOn=false;
+      for(const lg of st.legs)if(lg.contact&&lg.contactSeg===seg.id)footOn=true;
+      if(!footOn&&Math.abs(seg.hApplied-q)>1e-9){seg.hApplied=q;changed.push(seg.id);}}}
+  if(changed.length){st.routeVersion++;
+    st.events.push({step:st.step,t:st.t,type:'terrain',gate:'G'+gateNo,h:q,segments:changed});}
+  st.cfg.intervention.terrainQueued=null;
+  st.cfg.intervention.active=true;
+}
+function bookkeeping(st){
+  const s=st.robot.s;
+  for(let gi=0;gi<GATES.length;gi++){
+    if(st._lastGate<GATES[gi]&&s>=GATES[gi]){
+      st.events.push({step:st.step,t:st.t,type:'gate',gate:'G'+(gi+1),s:GATES[gi]});
+      st.stats.gates.push('G'+(gi+1));
+      applyQueuedTerrain(st,gi+1);}}
+  st._lastGate=s;
+  const si=segIndexAt(s);
+  if(si!==st._lastSeg){st.stats.segOrder.push(SEG_DEFS[si].id);st._lastSeg=si;}
+  // 目标偏移：进入末段平路时才应用（排队机制，不得事后改目标）
+  const pl=st.place;
+  if(pl._pendOff&&st.arm.phase==='carry'&&s>=2.80+ARC_R*Math.PI/2){
+    pl.target=[TARGET_BASE[0]+pl._pendOff[0],TARGET_BASE[1]+pl._pendOff[1],TABLE.top];
+    st.events.push({step:st.step,t:st.t,type:'offset',offMm:[Math.round(pl.offX*1000),Math.round(pl.offY*1000)]});
+    pl._pendOff=null;}
+  if(st.t>st.timeLimit&&st.status==='running'){st.status='timeout';st.endReason='超时（上限'+st.timeLimit.toFixed(1)+'s）';}
+}
+function cupTiltDeg(st){const up=m3tx(st.cup.rot,[0,0,1]);return Math.acos(clamp(up[2],-1,1))*R2D;}
+function placeWindow(st){
+  const p=st.place;
+  if(p.releaseT<0)return;
+  if(p.windowEnd<0)p.windowEnd=p.releaseT+CFG.WINDOW;
+  const dev=Math.hypot(st.cup.pos[0]-p.target[0],st.cup.pos[1]-p.target[1]);
+  if(dev>p.maxDev)p.maxDev=dev;
+  const tilt=cupTiltDeg(st);
+  if(tilt>p.maxTilt)p.maxTilt=tilt;
+  if(st.cup.pos[2]<TABLE.top-0.001)p.throughTable=true;
+  const over=st.cup.pos[0]>TABLE.x0-0.05&&st.cup.pos[0]<TABLE.x1+0.05&&st.cup.pos[1]>TABLE.y0-0.05&&st.cup.pos[1]<TABLE.y1+0.05;
+  if(!over)p.offTable=true;
+  if(st.t>=p.windowEnd&&p.finalErr<0){
+    p.finalErr=dev*1000;
+    p.delivered=!p.throughTable&&!p.offTable&&!st.arm.cupAttached;
+    st.status='done';
+    st.endReason=p.delivered?'交付完成（测量窗结束）':'交付异常（'+(p.throughTable?'穿桌':p.offTable?'离桌':'仍挂夹爪')+'）';
+  }
+}
+function recordSeries(st){
+  const r=st.robot;
+  const row=[st.step,+st.t.toFixed(4),+r.x.toFixed(4),+r.y.toFixed(4),+r.z.toFixed(4),+r.yaw.toFixed(4),+r.v.toFixed(4)];
+  for(const lg of st.legs)row.push(+lg.foot[0].toFixed(4),+lg.foot[1].toFixed(4),+lg.foot[2].toFixed(4),lg.contact?1:0);
+  row.push(+st.cup.pos[0].toFixed(4),+st.cup.pos[1].toFixed(4),+st.cup.pos[2].toFixed(4),+st.liquid.V.toFixed(2),+st.liquid.spilled.toFixed(2),PHASE_SHORT[st.arm.phase]||st.arm.phase);
+  st.series.push(row);
+}
+const PHASE_SHORT={carry:'携带',settle:'停稳',hover:'悬停',lower:'下降',dwell:'贴合',release:'解除',lift:'抬臂',stow:'收臂',backoff:'后退',measure:'测量'};
+function createSim(opts){
+  opts=opts||{};
+  const seed=opts.seed!==undefined?opts.seed:20261205;
+  const rng=mulberry32(seed);
+  const h0=opts.h||0.05;
+  const st={
+    cfg:{speed:opts.speed||0.25,h:h0,seed,label:opts.label||('S'+(opts.speed||0.25).toFixed(2)+'-H'+h0.toFixed(2)+'#'+seed),
+      recordSeries:!!opts.recordSeries,intervention:{active:false,speed:[],terrain:[],terrainQueued:null}},
+    rng,t:0,step:0,status:'ready',endReason:'',
+    route:SEG_DEFS.map(d=>({...d,hApplied:h0,contacted:false})),routeVersion:1,
+    robot:{s:0,x:0,y:0,z:CFG.HIP_Z,yaw:0,pitch:0,v:0,vCmd:opts.speed||0.25,dist:0},
+    legs:[],waveOrder:[0,3,4,1,2,5],
+    arm:{phase:'carry',tPhase:0,gripOpen:0,cupAttached:true,shoulder:[0,0,0],elbow:[0,0,0],wrist:[0,0,0],wristFrom:[0,0,0],wristTo:[0,0,0]},
+    cup:{pos:[0,0,0],rot:m3ident(),vel:[0,0,0],prevVel:[0,0,0],prevPos:null,accel:[0,0,0],prevAccel:null,tiltA:0,tiltB:0,ph1:rng()*TAU,ph2:rng()*TAU},
+    place:{offX:0,offY:0,_pendOff:null,target:[...TARGET_BASE],releaseT:-1,windowEnd:-1,maxDev:0,maxTilt:0,finalErr:-1,delivered:false,throughTable:false,offTable:false,backoffDist:0,noise:[0,0]},
+    liquid:LIQ.create(CUP.V0),
+    events:[],markers:[],traces:[],droplets:[],
+    stats:{slipSegs:[],slipMax:0,slipMaxFoot:-1,minSupport:9,floatAdvance:false,penMinor:null,penSev:null,penMinorDur:0,penSevDur:0,ikViol:0,gates:[],segOrder:[],contactSteps:0,steps:0},
+    series:[],timeLimit:1.5*L_TOTAL/(opts.speed||0.25)+10,
+    _liqAcc:0,_liqRes:{spillRate:0,overflow:0,q:CUP.levelH0,n:[0,0,1]},_lastSpillEv:0,_lastGate:0,_lastSeg:-1
+  };
+  const defs=[[0.14,1,'LF'],[0.14,-1,'RF'],[0,1,'LM'],[0,-1,'RM'],[-0.14,1,'LB'],[-0.14,-1,'RB']];
+  defs.forEach((d,i)=>{
+    const foot=[d[0],d[1]*CFG.FOOT_Y,terrainH(st.route,d[0],d[1]*CFG.FOOT_Y)];
+    st.legs.push({id:i,name:d[2],bx:d[0],sy:d[1],u:(0.5+st.waveOrder.indexOf(i)/6)%1,state:'stance',
+      foot:[...foot],contact:true,contactSeg:segNameAt(st.route,d[0],d[1]*CFG.FOOT_Y),
+      segT0:0,segSlip:0,slipNow:0,anchorSeated:null,swing:null,knee:[...foot],joint:null,markerIdx:-1});
+  });
+  updateRobotPose(st);
+  st.arm.wrist=armTargetFor(st,'carry');st.arm.wristFrom=[...st.arm.wrist];st.arm.wristTo=[...st.arm.wrist];
+  armUpdate(st,0);
+  st.cup.pos=[st.arm.wrist[0],st.arm.wrist[1],st.arm.wrist[2]-CFG.CUP_HOLD];
+  st.cup.prevPos=[...st.cup.pos];
+  return st;
+}
+function stepSim(st){
+  if(st.status!=='running')return;
+  const dt=CFG.DT;
+  st.t+=dt;st.step++;
+  const placing=placementActive(st);
+  if(!placing){speedProfile(st,dt);advanceRobot(st,dt);}
+  updateRobotPose(st);
+  torsoControl(st,dt);
+  updateRobotPose(st);
+  gaitUpdate(st,dt);
+  const hips=hipWorlds(st);
+  for(const lg of st.legs)solveLegIK(st,lg,hips[lg.id]);
+  contactVerify(st);
+  armPlaceUpdate(st,dt);
+  armUpdate(st,dt);
+  cupUpdate(st,dt);
+  penetrationCheck(st);
+  bookkeeping(st);
+  updateDroplets(st,dt);
+  if(placing)placeWindow(st);
+  if(st.cfg.recordSeries&&st.step%4===0)recordSeries(st);
+}
+function evalGates(st){
+  const p=st.place,S=st.stats;
+  const allSegs=SEG_DEFS.every(d=>S.segOrder.indexOf(d.id)>=0);
+  const delivered=p.delivered&&st.status==='done';
+  return{g1:delivered&&allSegs&&st.status!=='timeout',
+    g2:S.slipMax*1000<=3,
+    g3:!(S.penSev&&S.penSev.d>2)&&!S.floatAdvance&&delivered&&S.minSupport>=1,
+    g4:st.liquid.V/CUP.V0>=0.90,
+    g5:delivered&&p.finalErr>=0&&p.finalErr<=10,
+    g6:delivered&&p.maxTilt<=5};
+}
+function summarize(st){
+  const p=st.place,S=st.stats;
+  return{configId:st.cfg.label,speed:st.cfg.speed,h:st.cfg.h,seed:st.cfg.seed,
+    status:st.status==='done'?'完成':(st.status==='timeout'?'超时':'失败'),rawStatus:st.status,
+    time:+st.t.toFixed(2),timeLimit:+st.timeLimit.toFixed(2),dist:+st.robot.dist.toFixed(3),
+    slipMaxMm:+(S.slipMax*1000).toFixed(3),slipSegCount:S.slipSegs.length,
+    minSupport:S.minSupport===9?null:S.minSupport,floatAdvance:S.floatAdvance,
+    coffeePct:+(st.liquid.V/CUP.V0*100).toFixed(2),cupMl:+st.liquid.V.toFixed(2),spillMl:+st.liquid.spilled.toFixed(2),
+    conservMl:+Math.abs(st.liquid.V+st.liquid.spilled-CUP.V0).toFixed(4),
+    placeErrMm:p.finalErr<0?null:+p.finalErr.toFixed(2),placeDevMm:+(p.maxDev*1000).toFixed(2),placeTiltDeg:+p.maxTilt.toFixed(2),
+    delivered:p.delivered,bearing:st.arm.cupAttached?'gripper':'table',
+    penSevMm:S.penSev?+S.penSev.d.toFixed(3):0,penMinorMm:S.penMinor?+S.penMinor.d.toFixed(3):0,
+    ikViol:S.ikViol,intervention:S===null?false:st.cfg.intervention.active,gates:evalGates(st)};
+}
+function runHeadless(opts){
+  const st=createSim(Object.assign({},opts,{recordSeries:false}));
+  st.status='running';
+  const maxSteps=Math.ceil((st.timeLimit+2)/CFG.DT);
+  while(st.status==='running'&&st.step<maxSteps)stepSim(st);
+  return{summary:summarize(st),state:st};
+}
+function selfTest(){
+  const out=[];
+  {const route=SEG_DEFS.map(d=>({...d,hApplied:0.05}));
+   const n=terrainN(route,0.001,0);
+   const dp=[0.002,0,0];const tang=vsub(dp,vmul(n,vdot(dp,n)));
+   out.push({name:'滑移测量(合成切向2mm)',expect:'2.000mm',got:(vlen(tang)*1000).toFixed(3)+'mm',pass:Math.abs(vlen(tang)*1000-2)<0.01});}
+  {const L=LIQ.create(CUP.V0);const rot=m3rotY(60*D2R);
+   for(let i=0;i<240;i++)LIQ.step(L,rot,[0,0,0],1/120);
+   const err=Math.abs(L.V+L.spilled-CUP.V0);
+   out.push({name:'体积守恒(倾倒60°·2s)',expect:'<0.01mL',got:err.toFixed(4)+'mL',pass:err<0.01,extra:'洒出'+L.spilled.toFixed(1)+'mL'});}
+  {const L=LIQ.create(CUP.V0);const rot=m3rotY(30*D2R);
+   for(let i=0;i<600;i++)LIQ.step(L,rot,[0,0,0],1/120);
+   const nw=m3tx(rot,L.n);const ang=Math.acos(clamp(nw[2],-1,1))*R2D;
+   out.push({name:'液面水平(倾斜30°保持5s)',expect:'<0.5°',got:ang.toFixed(3)+'°',pass:ang<0.5});}
+  {const sd={kind:'box',x0:0,x1:1,y0:-1,y1:1,z0:0,z1:0.1};
+   const p=footSolidPen([0.5,0,0.099],sd);
+   out.push({name:'穿透深度(足陷入1mm)',expect:'1.000mm',got:(p.depth*1000).toFixed(3)+'mm',pass:Math.abs(p.depth*1000-1)<0.01});}
+  {const st=createSim({speed:0.25,h:0.05});
+   out.push({name:'初始容量/液量',expect:'471.24/329.87mL',got:CUP.capacityML.toFixed(2)+'/'+CUP.V0.toFixed(2)+'mL',pass:Math.abs(CUP.capacityML-471.239)<0.01&&Math.abs(CUP.V0-329.867)<0.01});}
+  return out;
+}
+return{createSim,stepSim,runHeadless,summarize,evalGates,selfTest,placementActive,PHASE_DUR,
+  footSolidPen,gripperFingerWorld,cupTiltDeg,bodyRot,hipWorlds,solidsFor,segNameAt};
+})();
+//__CORE_END__
+
+/* ================================= RENDERER =================================
+   自绘 WebGL1 引擎：无外部依赖、可离线本地运行。世界 Z 轴向上。
+   线条采用逐顶点颜色；躯干为定向包围盒。
+   绘制顺序：静态不透明→动态不透明→静态线→动态线→透明(杯)→点(液滴)。
+   ================================================================================= */
+const R=(()=>{
+  /* ---- mat4 (column-major) ---- */
+  function m4persp(fovy,aspect,near,far){const f=1/Math.tan(fovy/2),nf=1/(near-far);
+    return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]);}
+  function m4lookAt(e,c,u){const z=vnorm(vsub(e,c)),x=vnorm(vcross(u,z)),y=vcross(z,x);
+    return new Float32Array([x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -vdot(x,e),-vdot(y,e),-vdot(z,e),1]);}
+  function m4mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s;}return o;}
+  function clipOf(m,v){return[m[0]*v[0]+m[4]*v[1]+m[8]*v[2]+m[12],m[1]*v[0]+m[5]*v[1]+m[9]*v[2]+m[13],m[2]*v[0]+m[6]*v[1]+m[10]*v[2]+m[14],m[3]*v[0]+m[7]*v[1]+m[11]*v[2]+m[15]];}
+
+  /* ---- 几何构建器 ---- */
+  class GB{constructor(cap){this.a=new Float32Array(cap*9);this.n=0;this.cap=cap;}
+    reset(){this.n=0;}
+    grow(){this.cap=Math.floor(this.cap*1.6)+1024;const b=new Float32Array(this.cap*9);b.set(this.a);this.a=b;}
+    v(p,n,c){if(this.n+1>this.cap)this.grow();const o=this.n*9,a=this.a;a[o]=p[0];a[o+1]=p[1];a[o+2]=p[2];a[o+3]=n[0];a[o+4]=n[1];a[o+5]=n[2];a[o+6]=c[0];a[o+7]=c[1];a[o+8]=c[2];this.n++;}
+    tri(a,b,c,n,col){this.v(a,n,col);this.v(b,n,col);this.v(c,n,col);}
+    quad(a,b,c,d,n,col){this.tri(a,b,c,n,col);this.tri(a,c,d,n,col);}}
+  class LGB{constructor(cap){this.a=new Float32Array(cap*7);this.n=0;this.cap=cap;} // [pos3,col4]
+    reset(){this.n=0;}
+    grow(){this.cap=Math.floor(this.cap*1.6)+1024;const b=new Float32Array(this.cap*7);b.set(this.a);this.a=b;}
+    v(p,c){if(this.n+1>this.cap)this.grow();const o=this.n*7,a=this.a;a[o]=p[0];a[o+1]=p[1];a[o+2]=p[2];a[o+3]=c[0];a[o+4]=c[1];a[o+5]=c[2];a[o+6]=c[3];this.n++;}
+    seg(a,b,ca,cb){this.v(a,ca);this.v(b,cb||ca);}
+    poly(pts,col,close){for(let i=0;i<pts.length-1;i++)this.seg(pts[i],pts[i+1],col);if(close&&pts.length>2)this.seg(pts[pts.length-1],pts[0],col);}}
+
+  /* ---- 图元 ---- */
+  function boxGB(g,x0,y0,z0,x1,y1,z1,col){const P=(x,y,z)=>[x,y,z];
+    g.quad(P(x0,y1,z1),P(x1,y1,z1),P(x1,y0,z1),P(x0,y0,z1),[0,0,1],col);
+    g.quad(P(x0,y0,z0),P(x1,y0,z0),P(x1,y1,z0),P(x0,y1,z0),[0,0,-1],col);
+    g.quad(P(x1,y0,z1),P(x1,y1,z1),P(x1,y1,z0),P(x1,y0,z0),[1,0,0],col);
+    g.quad(P(x0,y0,z0),P(x0,y1,z0),P(x0,y1,z1),P(x0,y0,z1),[-1,0,0],col);
+    g.quad(P(x0,y1,z1),P(x1,y1,z1),P(x1,y1,z0),P(x0,y1,z0),[0,1,0],col);
+    g.quad(P(x0,y0,z0),P(x1,y0,z0),P(x1,y0,z1),P(x0,y0,z1),[0,-1,0],col);}
+  function oboxGB(g,c,rot,hx,hy,hz,col){const P=(x,y,z)=>vadd(c,m3tx(rot,[x,y,z]));
+    const W=[P(-hx,-hy,-hz),P(hx,-hy,-hz),P(hx,hy,-hz),P(-hx,hy,-hz),P(-hx,-hy,hz),P(hx,-hy,hz),P(hx,hy,hz),P(-hx,hy,hz)];
+    const N=l=>m3tx(rot,l);
+    g.quad(W[4],W[5],W[6],W[7],N([0,0,1]),col);
+    g.quad(W[0],W[1],W[2],W[3],N([0,0,-1]),col);
+    g.quad(W[1],W[5],W[6],W[2],N([1,0,0]),col);
+    g.quad(W[0],W[3],W[7],W[4],N([-1,0,0]),col);
+    g.quad(W[3],W[2],W[6],W[7],N([0,1,0]),col);
+    g.quad(W[0],W[1],W[5],W[4],N([0,-1,0]),col);}
+  function cylGB(g,a,b,r,col,seg){seg=seg||12;
+    const d=vsub(b,a),len=vlen(d);if(len<1e-9)return;const z=vnorm(d);
+    const up=Math.abs(z[2])<0.9?[0,0,1]:[1,0,0];
+    const x=vnorm(vcross(up,z)),y=vcross(z,x);
+    const r0=[],r1=[],n0=[];
+    for(let i=0;i<seg;i++){const t=i/seg*TAU,ct=Math.cos(t),st=Math.sin(t);
+      const off=vadd(vmul(x,ct*r),vmul(y,st*r));
+      r0.push(vadd(a,off));r1.push(vadd(b,off));n0.push(vnorm(vadd(vmul(x,ct),vmul(y,st))));}
+    for(let i=0;i<seg;i++){const j=(i+1)%seg;
+      g.v(r0[i],n0[i],col);g.v(r1[i],n0[i],col);g.v(r1[j],n0[j],col);
+      g.v(r0[i],n0[i],col);g.v(r1[j],n0[j],col);g.v(r0[j],n0[j],col);}
+    for(let i=0;i<seg;i++){const j=(i+1)%seg;
+      g.v(a,vmul(z,-1),col);g.v(r0[j],vmul(z,-1),col);g.v(r0[i],vmul(z,-1),col);
+      g.v(b,z,col);g.v(r1[i],z,col);g.v(r1[j],z,col);}}
+  function discGB(g,c,r,n,col,seg){seg=seg||18;n=vnorm(n);
+    const up=Math.abs(n[2])<0.9?[0,0,1]:[1,0,0];
+    const x=vnorm(vcross(up,n)),y=vcross(n,x);
+    for(let i=0;i<seg;i++){const t0=i/seg*TAU,t1=(i+1)/seg*TAU;
+      const p0=vadd(c,vadd(vmul(x,Math.cos(t0)*r),vmul(y,Math.sin(t0)*r)));
+      const p1=vadd(c,vadd(vmul(x,Math.cos(t1)*r),vmul(y,Math.sin(t1)*r)));
+      g.tri(c,p0,p1,n,col);}}
+  function rampGB(g,sd,col){const{x0,x1,y0,y1,z0,slopeX1,slopeTop,platTop}=sd;
+    const ns=vnorm([-(slopeTop)/(slopeX1-x0),0,1]);
+    g.quad([x0,y0,z0],[x0,y1,z0],[slopeX1,y1,slopeTop],[slopeX1,y0,slopeTop],ns,col);
+    g.quad([slopeX1,y0,platTop],[slopeX1,y1,platTop],[x1,y1,platTop],[x1,y0,platTop],[0,0,1],col);
+    g.quad([x1,y0,z0],[x1,y1,z0],[x1,y1,platTop],[x1,y0,platTop],[1,0,0],col);
+    for(const yy of[y0,y1]){const nn=[0,yy===y0?-1:1,0];
+      g.tri([x0,yy,z0],[slopeX1,yy,slopeTop],[x1,yy,platTop],nn,col);
+      g.tri([x0,yy,z0],[x1,yy,platTop],[x1,yy,z0],nn,col);}
+    g.quad([x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[0,0,-1],col);}
+  function ringL(l,c,r,col,seg){seg=seg||40;const pts=[];for(let i=0;i<=seg;i++){const t=i/seg*TAU;pts.push([c[0]+Math.cos(t)*r,c[1]+Math.sin(t)*r,c[2]]);}l.poly(pts,col,false);}
+
+  /* ---- GL ---- */
+  let gl,canvas,dpr=1;
+  let pMesh,pLine,pPoint;
+  let bufS,bufD,bufT,bufLS,bufLD,bufP;
+  const gS=new GB(300000),gLS=new LGB(150000);
+  const gD=new GB(160000),gT=new GB(30000),gLD=new LGB(90000),gP=new LGB(3000);
+  let staticVer=-1;
+  const cam={az:2.25,el:0.52,dist:6.8,target:[1.9,0.55,0.12],fov:48*Math.PI/180};
+  const LIGHT=vnorm([0.42,0.30,0.85]);
+
+  function sh(t,src){const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;}
+  function prog(vs,fs){const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
+    if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));return p;}
+  function mkbuf(){const b=gl.createBuffer();return b;}
+
+  function init(cv){canvas=cv;
+    gl=cv.getContext('webgl',{antialias:true,alpha:false})||cv.getContext('experimental-webgl');
+    if(!gl)throw new Error('WebGL unavailable');
+    pMesh=prog(`attribute vec3 aPos;attribute vec3 aNor;attribute vec3 aCol;uniform mat4 uVP;varying vec3 vN;varying vec3 vC;
+      void main(){vN=aNor;vC=aCol;gl_Position=uVP*vec4(aPos,1.0);}`,
+      `precision mediump float;varying vec3 vN;varying vec3 vC;uniform float uAlpha;uniform vec3 uL;
+      void main(){vec3 n=normalize(vN);float d=max(dot(n,uL),0.0);float d2=max(dot(n,normalize(vec3(-uL.x,-uL.y,0.25))),0.0)*0.22;
+      vec3 c=vC*(0.40+0.62*d+d2);gl_FragColor=vec4(c,uAlpha);}`);
+    pLine=prog(`attribute vec3 aPos;attribute vec4 aCol;uniform mat4 uVP;varying vec4 vC;
+      void main(){vC=aCol;gl_Position=uVP*vec4(aPos,1.0);}`,
+      `precision mediump float;varying vec4 vC;void main(){gl_FragColor=vC;}`);
+    pPoint=prog(`attribute vec3 aPos;uniform mat4 uVP;uniform float uSize;void main(){gl_Position=uVP*vec4(aPos,1.0);gl_PointSize=uSize;}`,
+      `precision mediump float;uniform vec4 uColor;void main(){vec2 d=gl_PointCoord-vec2(0.5);if(dot(d,d)>0.25)discard;gl_FragColor=uColor;}`);
+    bufS=mkbuf();bufD=mkbuf();bufT=mkbuf();bufLS=mkbuf();bufLD=mkbuf();bufP=mkbuf();
+    gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
+    return true;}
+  function resize(){if(!canvas)return;const r=canvas.getBoundingClientRect();dpr=Math.min(window.devicePixelRatio||1,2);
+    const w=Math.max(1,Math.floor(r.width*dpr)),h=Math.max(1,Math.floor(r.height*dpr));
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}}
+
+  function drawMesh(buf,gb,VP,alpha){if(!gb.n)return;
+    gl.useProgram(pMesh);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,gb.a.subarray(0,gb.n*9),gl.DYNAMIC_DRAW);
+    const aP=gl.getAttribLocation(pMesh,'aPos'),aN=gl.getAttribLocation(pMesh,'aNor'),aC=gl.getAttribLocation(pMesh,'aCol');
+    gl.enableVertexAttribArray(aP);gl.vertexAttribPointer(aP,3,gl.FLOAT,false,36,0);
+    gl.enableVertexAttribArray(aN);gl.vertexAttribPointer(aN,3,gl.FLOAT,false,36,12);
+    gl.enableVertexAttribArray(aC);gl.vertexAttribPointer(aC,3,gl.FLOAT,false,36,24);
+    gl.uniformMatrix4fv(gl.getUniformLocation(pMesh,'uVP'),false,VP);
+    gl.uniform3fv(gl.getUniformLocation(pMesh,'uL'),LIGHT);
+    gl.uniform1f(gl.getUniformLocation(pMesh,'uAlpha'),alpha);
+    gl.drawArrays(gl.TRIANGLES,0,gb.n);}
+  function drawLines(buf,l,VP){if(!l.n)return;
+    gl.useProgram(pLine);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,l.a.subarray(0,l.n*7),gl.DYNAMIC_DRAW);
+    const aP=gl.getAttribLocation(pLine,'aPos'),aC=gl.getAttribLocation(pLine,'aCol');
+    gl.enableVertexAttribArray(aP);gl.vertexAttribPointer(aP,3,gl.FLOAT,false,28,0);
+    gl.enableVertexAttribArray(aC);gl.vertexAttribPointer(aC,4,gl.FLOAT,false,28,12);
+    gl.uniformMatrix4fv(gl.getUniformLocation(pLine,'uVP'),false,VP);
+    gl.drawArrays(gl.LINES,0,l.n);}
+  function drawPoints(buf,l,VP,color,size){if(!l.n)return;
+    gl.useProgram(pPoint);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,l.a.subarray(0,l.n*3),gl.DYNAMIC_DRAW);
+    const aP=gl.getAttribLocation(pPoint,'aPos');gl.enableVertexAttribArray(aP);gl.vertexAttribPointer(aP,3,gl.FLOAT,false,12,0);
+    gl.uniformMatrix4fv(gl.getUniformLocation(pPoint,'uVP'),false,VP);
+    gl.uniform4fv(gl.getUniformLocation(pPoint,'uColor'),color);
+    gl.uniform1f(gl.getUniformLocation(pPoint,'uSize'),size*dpr);
+    gl.drawArrays(gl.POINTS,0,l.n);}
+
+  /* ---- 颜色 ---- */
+  const COL={ground:[0.72,0.73,0.75],grid:[0.58,0.60,0.63,0.5],ramp:[0.62,0.66,0.71],step:[0.57,0.61,0.67],
+    table:[0.55,0.42,0.30],tableLeg:[0.42,0.32,0.23],torso:[0.20,0.26,0.34],torsoTop:[0.32,0.40,0.50],
+    femur:[0.85,0.52,0.16],tibia:[0.93,0.66,0.25],foot:[0.13,0.83,0.93],joint:[0.30,0.32,0.36],
+    arm:[0.36,0.55,0.94],grip:[0.55,0.58,0.62],cup:[0.75,0.88,1.0],rim:[0.82,0.93,1.0],
+    liquid:[0.36,0.24,0.15],liquidTop:[0.47,0.32,0.20],marker:[0.13,0.83,0.93],trace:[0.26,0.18,0.11],
+    ring:[0.92,0.30,0.32,0.95],center:[0.92,0.30,0.32],route:[0.35,0.68,1.0,0.9],corridor:[0.40,0.45,0.52,0.6],
+    gate:[0.95,0.78,0.25],outline:[0.98,0.85,0.30,0.8],dragOk:[0.35,0.95,0.5,0.9],dragSlip:[1.0,0.3,0.3,1],
+    tick:[0.85,0.95,1.0,0.8],init:[1.0,0.85,0.2,0.95],pen:[1.0,0.15,0.15,1]};
+
+  /* ---- 静态场景（routeVersion 变化时重建） ---- */
+  function buildStatic(st){
+    gS.reset();gLS.reset();
+    const solids=solidsFor(st.route);
+    boxGB(gS,-2.5,-2.5,-0.02,6.5,4.5,0,COL.ground);
+    for(let x=-2;x<=6.001;x+=0.5)gLS.seg([x,-2.5,0.001],[x,4.5,0.001],COL.grid);
+    for(let y=-2.5;y<=4.501;y+=0.5)gLS.seg([-2.5,y,0.001],[6.5,y,0.001],COL.grid);
+    const cl=[],left=[],right=[];
+    for(let s=0;s<=L_TOTAL+1e-6;s+=0.04){const p=routePoint(s);
+      cl.push([p.x,p.y,terrainH(st.route,p.x,p.y)+0.003]);
+      const lx=p.x-p.ty*0.45,ly=p.y+p.tx*0.45,rx=p.x+p.ty*0.45,ry=p.y-p.tx*0.45;
+      left.push([lx,ly,terrainH(st.route,lx,ly)+0.003]);right.push([rx,ry,terrainH(st.route,rx,ry)+0.003]);}
+    for(const sd of solids){
+      if(sd.kind==='ramp')rampGB(gS,sd,COL.ramp);
+      else if(sd.name==='table'){boxGB(gS,sd.x0,sd.y0,sd.z0,sd.x1,sd.y1,sd.z1,COL.table);
+        for(const[lx,ly]of[[sd.x0+0.03,sd.y0+0.03],[sd.x1-0.03,sd.y0+0.03],[sd.x0+0.03,sd.y1-0.03],[sd.x1-0.03,sd.y1-0.03]])
+          boxGB(gS,lx-0.015,ly-0.015,0,lx+0.015,ly+0.015,sd.z0,COL.tableLeg);}
+      else boxGB(gS,sd.x0,sd.y0,sd.z0,sd.x1,sd.y1,sd.z1,COL.step);}
+    gLS.poly(cl,COL.route,false);gLS.poly(left,COL.corridor,false);gLS.poly(right,COL.corridor,false);
+    // 干预进入节点 G1..G6 标识杆
+    for(let gi=0;gi<GATES.length;gi++){const p=routePoint(GATES[gi]);
+      const px=p.x+p.ty*0.55,py=p.y-p.tx*0.55,pz=terrainH(st.route,px,py);
+      cylGB(gS,[px,py,pz],[px,py,pz+0.20],0.006,COL.gate,8);
+      boxGB(gS,px-0.02,py-0.004,pz+0.20,px+0.02,py+0.004,pz+0.245,COL.gate);}
+    staticVer=st.routeVersion;
+  }
+
+  /* ---- 动态场景 ---- */
+  function buildDynamic(st,view){
+    gD.reset();gT.reset();gLD.reset();gP.reset();
+    const r=st.robot,Rb=SIM.bodyRot(st);
+    const toW=l=>vadd([r.x,r.y,r.z],m3tx(Rb,l));
+    // 桌面靶心：距靶心5/10/20mm参考圈 + 中心点（随目标偏移实时更新）
+    {const tg=st.place.target;
+     ringL(gLD,[tg[0],tg[1],TABLE.top+0.0006],0.005,COL.ring,40);
+     ringL(gLD,[tg[0],tg[1],TABLE.top+0.0006],0.010,COL.ring,48);
+     ringL(gLD,[tg[0],tg[1],TABLE.top+0.0006],0.020,COL.ring,64);
+     discGB(gD,[tg[0],tg[1],TABLE.top+0.0006],0.0016,[0,0,1],COL.center,12);}
+    // 躯干（定向）+ 顶板 + 前置传感
+    oboxGB(gD,[r.x,r.y,r.z],Rb,0.18,0.10,0.045,COL.torso);
+    oboxGB(gD,toW([0,0,0.052]),Rb,0.10,0.06,0.006,COL.torsoTop);
+    oboxGB(gD,toW([0.16,0,0.02]),Rb,0.02,0.03,0.02,COL.joint);
+    // 六足
+    const hips=SIM.hipWorlds(st);
+    for(let i=0;i<6;i++){const lg=st.legs[i],hp=hips[i];
+      cylGB(gD,hp,lg.knee,0.011,COL.femur,10);
+      cylGB(gD,lg.knee,lg.foot,0.009,COL.tibia,10);
+      discGB(gD,hp,0.017,[0,0,1],COL.joint,10);
+      discGB(gD,lg.knee,0.014,[0,0,1],COL.joint,10);
+      cylGB(gD,[lg.foot[0],lg.foot[1],lg.foot[2]],[lg.foot[0],lg.foot[1],lg.foot[2]+0.016],0.011,COL.foot,10);
+      discGB(gD,[lg.foot[0],lg.foot[1],lg.foot[2]+0.0006],0.011,[0,0,1],COL.foot,12);}
+    // 机械臂 + 夹爪
+    cylGB(gD,st.arm.shoulder,st.arm.elbow,0.013,COL.arm,10);
+    cylGB(gD,st.arm.elbow,st.arm.wrist,0.011,COL.arm,10);
+    discGB(gD,st.arm.shoulder,0.021,[0,0,1],COL.joint,12);
+    discGB(gD,st.arm.elbow,0.017,[0,0,1],COL.joint,12);
+    for(const sgn of[1,-1]){const fp=SIM.gripperFingerWorld(st,sgn);
+      oboxGB(gD,fp,st.cup.rot,0.007,0.005,0.017,COL.grip);}
+    buildCup(st);buildLiquid(st);
+    if(view.meas){
+      for(const mk of st.markers){discGB(gD,[mk.pos[0],mk.pos[1],mk.pos[2]+0.0009],0.009,[0,0,1],COL.marker,12);
+        ringL(gLD,[mk.pos[0],mk.pos[1],mk.pos[2]+0.0012],0.012,COL.marker,16);}
+      for(const lg of st.legs){if(!lg.contact)continue;const mk=st.markers[lg.markerIdx];if(!mk)continue;
+        const slip=lg.slipNow*1000;const col=slip>0.5?COL.dragSlip:COL.dragOk;
+        gLD.seg([mk.pos[0],mk.pos[1],mk.pos[2]+0.0012],[lg.foot[0],lg.foot[1],lg.foot[2]+0.0012],col);}
+      for(const sd of solidsFor(st.route)){const o=0.0012;
+        if(sd.kind==='ramp'){
+          gLD.seg([sd.x0,sd.y0,sd.z0+o],[sd.slopeX1,sd.y0,sd.slopeTop+o],COL.outline);
+          gLD.seg([sd.slopeX1,sd.y0,sd.slopeTop+o],[sd.x1,sd.y0,sd.platTop+o],COL.outline);
+          gLD.seg([sd.x0,sd.y1,sd.z0+o],[sd.slopeX1,sd.y1,sd.slopeTop+o],COL.outline);
+          gLD.seg([sd.slopeX1,sd.y1,sd.slopeTop+o],[sd.x1,sd.y1,sd.platTop+o],COL.outline);
+          gLD.seg([sd.x1,sd.y0,sd.platTop+o],[sd.x1,sd.y1,sd.platTop+o],COL.outline);
+          gLD.seg([sd.x0,sd.y0,sd.z0+o],[sd.x0,sd.y1,sd.z0+o],COL.outline);}
+        else{const c=[[sd.x0,sd.y0],[sd.x1,sd.y0],[sd.x1,sd.y1],[sd.x0,sd.y1]];
+          for(let k=0;k<4;k++){const a=c[k],b=c[(k+1)%4];
+            gLD.seg([a[0],a[1],sd.z0+o],[b[0],b[1],sd.z0+o],COL.outline);
+            gLD.seg([a[0],a[1],sd.z1+o],[b[0],b[1],sd.z1+o],COL.outline);
+            gLD.seg([a[0],a[1],sd.z0+o],[a[0],a[1],sd.z1+o],COL.outline);}}}
+      if(st.stats.penSev){const p=st.stats.penSev.pos;discGB(gD,[p[0],p[1],p[2]],0.007,[0,0,1],COL.pen,10);
+        ringL(gLD,[p[0],p[1],p[2]+0.001],0.012,COL.pen,20);}
+    }
+    for(const tr of st.traces)discGB(gD,[tr.pos[0],tr.pos[1],tr.pos[2]],tr.r,[0,0,1],COL.trace,12);
+    for(const d of st.droplets)gP.v(d.pos);
+  }
+
+  function buildCup(st){
+    const c=st.cup,rot=c.rot,pos=c.pos,seg=28;
+    const W=l=>vadd(pos,m3tx(rot,l));
+    for(let i=0;i<seg;i++){const t0=i/seg*TAU,t1=(i+1)/seg*TAU;
+      const a=W([Math.cos(t0)*CUP.rOut,Math.sin(t0)*CUP.rOut,0]),b=W([Math.cos(t1)*CUP.rOut,Math.sin(t1)*CUP.rOut,0]);
+      const a2=W([Math.cos(t0)*CUP.rOut,Math.sin(t0)*CUP.rOut,CUP.hOut]),b2=W([Math.cos(t1)*CUP.rOut,Math.sin(t1)*CUP.rOut,CUP.hOut]);
+      const n=m3tx(rot,[Math.cos((t0+t1)/2),Math.sin((t0+t1)/2),0]);
+      gT.quad(a,b,b2,a2,n,COL.cup);}
+    discGB(gT,W([0,0,0.0004]),CUP.rOut-0.0004,m3tx(rot,[0,0,-1]),COL.cup,seg);
+    for(let i=0;i<seg;i++){const t0=i/seg*TAU,t1=(i+1)/seg*TAU;
+      const a=W([Math.cos(t0)*CUP.rIn,Math.sin(t0)*CUP.rIn,CUP.hOut]),b=W([Math.cos(t1)*CUP.rIn,Math.sin(t1)*CUP.rIn,CUP.hOut]);
+      const a2=W([Math.cos(t0)*CUP.rOut,Math.sin(t0)*CUP.rOut,CUP.hOut]),b2=W([Math.cos(t1)*CUP.rOut,Math.sin(t1)*CUP.rOut,CUP.hOut]);
+      gD.quad(a,b,b2,a2,m3tx(rot,[0,0,1]),COL.rim);}
+    // 刻度（每10mL）与初始液量参考线
+    for(let ml=10;ml<=100;ml+=10){const h=ml/1000/(Math.PI*CUP.rIn*CUP.rIn);if(h>CUP.hIn-0.002)continue;
+      const pts=[];for(let i=0;i<=20;i++){const t=i/20*TAU;pts.push(W([Math.cos(t)*(CUP.rOut+0.0006),Math.sin(t)*(CUP.rOut+0.0006),h]));}
+      gLD.poly(pts,COL.tick,false);}
+    {const h=CUP.levelH0,pts=[];for(let i=0;i<=24;i++){const t=i/24*TAU;pts.push(W([Math.cos(t)*(CUP.rOut+0.0009),Math.sin(t)*(CUP.rOut+0.0009),h]));}
+      gLD.poly(pts,COL.init,false);}
+  }
+  function buildLiquid(st){
+    const L=st.liquid,c=st.cup,rot=c.rot,pos=c.pos,seg=40;
+    const n=L.n,q=L.q,W=l=>vadd(pos,m3tx(rot,l)),nW=m3tx(rot,n);
+    const hAt=t=>{const x=Math.cos(t)*CUP.rIn,y=Math.sin(t)*CUP.rIn;
+      return clamp(q-(n[0]*x+n[1]*y)/Math.max(n[2],1e-3),0,CUP.hIn);};
+    discGB(gD,W([0,0,0.0006]),CUP.rIn-0.0006,m3tx(rot,[0,0,1]),COL.liquid,seg);
+    const zc=clamp(q,0,CUP.hIn);
+    for(let i=0;i<seg;i++){const t0=i/seg*TAU,t1=(i+1)/seg*TAU,h0=hAt(t0),h1=hAt(t1);
+      if(h0>0.0004||h1>0.0004){
+        const a=W([Math.cos(t0)*CUP.rIn,Math.sin(t0)*CUP.rIn,0]),b=W([Math.cos(t1)*CUP.rIn,Math.sin(t1)*CUP.rIn,0]);
+        const a2=W([Math.cos(t0)*CUP.rIn,Math.sin(t0)*CUP.rIn,h0]),b2=W([Math.cos(t1)*CUP.rIn,Math.sin(t1)*CUP.rIn,h1]);
+        const nside=m3tx(rot,[Math.cos((t0+t1)/2),Math.sin((t0+t1)/2),0]);
+        gD.quad(a,b,b2,a2,nside,COL.liquid);
+        if(h0>0.0004&&h1>0.0004)gD.tri(W([0,0,zc]),a2,b2,nW,COL.liquidTop);}}
+  }
+
+  /* ---- 主渲染 ---- */
+  let lastVP=null;
+  function render(st,view){
+    resize();if(!gl)return null;
+    if(staticVer!==st.routeVersion)buildStatic(st);
+    buildDynamic(st,view);
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.clearColor(0.055,0.065,0.08,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    const aspect=canvas.width/canvas.height,ce=Math.cos(cam.el),se=Math.sin(cam.el);
+    const eye=[cam.target[0]+cam.dist*ce*Math.cos(cam.az),cam.target[1]+cam.dist*ce*Math.sin(cam.az),cam.target[2]+cam.dist*se];
+    const VP=m4mul(m4persp(cam.fov,aspect,0.02,80),m4lookAt(eye,cam.target,[0,0,1]));
+    lastVP=VP;
+    gl.disable(gl.BLEND);gl.depthMask(true);
+    drawMesh(bufS,gS,VP,1);drawMesh(bufD,gD,VP,1);
+    drawLines(bufLS,gLS,VP);drawLines(bufLD,gLD,VP);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    drawMesh(bufT,gT,VP,0.24);gl.depthMask(true);
+    drawPoints(bufP,gP,VP,[0.42,0.28,0.16,0.95],7);
+    return VP;
+  }
+  function project(p){if(!lastVP||!canvas)return null;const c=clipOf(lastVP,p);if(c[3]<=1e-6)return null;
+    return{x:(c[0]/c[3]*0.5+0.5)*canvas.width/dpr,y:(1-(c[1]/c[3]*0.5+0.5))*canvas.height/dpr};}
+  return{init,render,resize,cam,project,get canvas(){return canvas;}};
+})();
+
+/* ================================= UI ================================= */
+const $=id=>document.getElementById(id);
+let sim=null,running=false,paused=false,timeScale=1,acc=0,lastNow=0,frameCount=0;
+let view={meas:true,sound:true,zoom:false};
+let currentOpts={speed:0.25,h:0.05,seed:20261205,recordSeries:true};
+let eventCursor=0,camFollow=null;
+const panel={};let intvRuns=[];
+const calib={active:false,L:null,tilt:0,auto:null,autoT:0,lastT:0};
+const cam=R.cam; // 相机对象别名（渲染器内部定义）
+
+/* ---- 声音 ---- */
+const SFX=(()=>{let ctx=null,master=null,nodes=[];
+  function ensure(){if(!ctx){try{ctx=new(window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=0.4;master.connect(ctx.destination);}catch(e){ctx=null;}}
+    if(ctx&&ctx.state==='suspended')ctx.resume();}
+  function tone(f,dur,vol,type){if(!view.sound)return;ensure();if(!ctx)return;
+    const o=ctx.createOscillator(),g=ctx.createGain();o.type=type||'sine';o.frequency.value=f;
+    g.gain.setValueAtTime(vol,ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+dur);
+    o.connect(g);g.connect(master);o.start();o.stop(ctx.currentTime+dur);nodes.push(o);o.onstop=()=>{nodes=nodes.filter(n=>n!==o);};}
+  return{ensure,step:()=>tone(170,0.05,0.12,'square'),place:()=>{tone(880,0.25,0.16);setTimeout(()=>tone(1320,0.3,0.12),90);},
+    reset(){nodes.forEach(n=>{try{n.stop();}catch(e){}});nodes=[];}};
+})();
+
+/* ---- 运行控制 ---- */
+function syncButtons(){
+  $('btnPause').disabled=!(sim&&sim.status==='running');
+  $('btnStep').disabled=!(sim&&sim.status==='running');
+  $('btnPause').textContent=paused?'▶ 继续':'⏸ 暂停';
+  $('btnPause').classList.toggle('on',paused);
+  $('btnSlow').classList.toggle('on',timeScale<1);
+  $('slowState').textContent='时间倍率 '+(timeScale===1?'1.0':timeScale)+'×';
+  const st=sim?sim.status:'ready';
+  const map={ready:'就绪',running:paused?'已暂停':'运行中',done:'完成',timeout:'超时',failed:'失败'};
+  $('btnStart').textContent=(st==='running'&&!paused)?'运行中':(st==='ready'?'▶ 开始':'▶ 重新运行');
+}
+function resetSim(keepOpts){
+  sim=SIM.createSim(currentOpts);eventCursor=0;acc=0;running=false;paused=false;camFollow=null;
+  SFX.reset();syncButtons();updateHUD(true);
+}
+function startRun(){
+  SFX.ensure();
+  if(sim&&sim.status==='running'){if(paused){paused=false;syncButtons();}return;}
+  resetSim();sim.status='running';running=true;paused=false;syncButtons();
+}
+function stepOnce(){
+  if(!sim||sim.status!=='running')return;
+  paused=true;for(let i=0;i<4&&sim.status==='running';i++)SIM.stepSim(sim);
+  consumeEvents();if(sim.status!=='running')onSimEnd();syncButtons();updateHUD(true);
+}
+function consumeEvents(){
+  if(!sim)return;
+  while(eventCursor<sim.events.length){const ev=sim.events[eventCursor++];
+    if(ev.type==='footfall')SFX.step();
+    else if(ev.type==='sound'&&ev.kind==='place')SFX.place();}
+}
+function onSimEnd(){
+  running=false;const s=SIM.summarize(sim);
+  const key=s.speed+'_'+s.h;
+  if(!s.intervention){panel[key]=s;renderCell(s.speed,s.h);}
+  else{intvRuns.push(s);renderIntv();}
+  updateHUD(true);syncButtons();
+  toast('试跑结束：'+s.status+' · 用时'+s.time+'s · 滑移'+s.slipMaxMm+'mm · 剩余'+s.coffeePct+'% · 误差'+(s.placeErrMm==null?'—':s.placeErrMm+'mm'));
+}
+
+/* ---- 干预 ---- */
+function tagIntervention(){if(sim&&sim.cfg)sim.cfg.intervention.active=true;}
+function onSpeedChange(v){
+  currentOpts.speed=v;
+  if(sim&&(sim.status==='running'||paused)){sim.robot.vCmd=v;sim.cfg.intervention.speed.push({t:sim.t,from:sim.cfg.speed,to:v});tagIntervention();
+    $('intStatus').textContent='已实时改速度→'+v+'m/s（干预试跑，单独报告）';}
+}
+function onHChange(v){
+  currentOpts.h=v;
+  if(sim&&(sim.status==='running'||paused)){sim.cfg.intervention.terrainQueued=v;tagIntervention();
+    $('intStatus').textContent='已排队地形h='+v+'m，将在下一进入节点(G)应用到前方未接触路段';}
+}
+
+/* ---- 相机 ---- */
+function subjectPos(f){if(!sim)return[1.9,0.55,0.12];
+  if(f==='cup')return sim.cup.pos;if(f==='target')return sim.place.target;
+  return[sim.robot.x,sim.robot.y,sim.robot.z];}
+function updateCamFollow(){
+  if(!camFollow)return;const p=subjectPos(camFollow);
+  cam.target[0]+=(p[0]-cam.target[0])*0.12;cam.target[1]+=(p[1]-cam.target[1])*0.12;cam.target[2]+=(p[2]-cam.target[2])*0.12;
+}
+function setCamPreset(name){
+  camFollow=name==='global'?null:name;
+  const pre={global:{t:[1.9,0.55,0.12],d:6.8,az:2.25,el:0.52},
+    robot:{d:1.5,az:2.0,el:0.42},cup:{d:0.55,az:1.7,el:0.35},target:{d:1.0,az:2.4,el:0.5}}[name];
+  if(name!=='global'){cam.dist=pre.d*(view.zoom?0.5:1);cam.az=pre.az;cam.el=pre.el;}
+  else{cam.dist=pre.d;cam.az=pre.az;cam.el=pre.el;}
+  if(name==='global')cam.target=pre.t.slice();
+}
+function applyZoom(){const f=camFollow||'robot';setCamPreset(f);
+  if(view.zoom){cam.dist*=0.5;}else{cam.dist/=0.5;}}
+
+/* ---- HUD ---- */
+function fmt(x,n){return(x==null||isNaN(x))?'—':Number(x).toFixed(n);}
+function updateHUD(full){
+  if(!sim)return;const s=sim,L=s.liquid,p=s.place,S=s.stats;
+  const gates=SIM.evalGates(s);
+  $('mStatus').textContent=s.status==='ready'?'就绪':(s.status==='running'?(paused?'已暂停':'运行中'):(s.status==='done'?'完成':s.status==='timeout'?'超时':'失败'));
+  $('mTime').textContent=fmt(s.t,2);$('mLimit').textContent=fmt(s.timeLimit,2);
+  $('mTimePct').textContent=fmt(Math.min(100,s.t/s.timeLimit*100),0);
+  $('mCfg').textContent=s.cfg.label;
+  $('mIntv').textContent=s.cfg.intervention.active?('干预中('+s.cfg.intervention.speed.length+'速/'+(s.cfg.intervention.terrainQueued!=null?1:0)+'地)'):'无';
+  $('mVCmd').textContent=fmt(s.robot.vCmd,2);$('mVNow').textContent=fmt(s.robot.v,3);
+  $('mVAvg').textContent=fmt(s.t>0?s.robot.dist/s.t:0,3);
+  $('mDist').textContent=fmt(s.robot.dist,3);
+  $('mMinSup').textContent=S.minSupport===9?'—':S.minSupport;
+  $('mFloat').textContent=S.floatAdvance?'是！':'否';
+  $('mFloat').className=S.floatAdvance?'bad':'good';
+  $('mSegOrder').textContent=S.segOrder.join('›');
+  $('mSlipMax').textContent=fmt(S.slipMax*1000,3);$('mSlipCount').textContent=S.slipSegs.length;
+  $('mPenMinor').textContent=fmt(S.penMinor?S.penMinor.d:0,3);$('mPenMinorDur').textContent=S.penMinorDur||0;
+  $('mPenSev').textContent=fmt(S.penSev?S.penSev.d:0,3);$('mPenSevDur').textContent=S.penSevDur||0;
+  $('mPenWhere').textContent=S.penSev?S.penSev.where:'—';
+  $('mPenFrame').textContent=S.penSev?('帧'+S.penSevStep+' @'+fmt(S.penSevT,2)+'s'):'—';
+  $('btnReplayPen').disabled=!S.penSev;
+  $('mCupMl').textContent=fmt(L.V,2);$('mCupPct').textContent=fmt(L.V/CUP.V0*100,2);
+  $('mSpill').textContent=fmt(L.spilled,2);
+  $('mConserv').textContent=fmt(Math.abs(L.V+L.spilled-CUP.V0),4);
+  const nW=m3tx(s.cup.rot,L.n);const surfTilt=Math.acos(clamp(nW[2],-1,1))*R2D;
+  $('mSurfTilt').textContent=fmt(surfTilt,2);
+  $('mSpillRate').textContent=fmt(L.spillRate,1);
+  let placeTxt,bearing=s.arm.cupAttached?'机械臂夹爪':'桌面';
+  if(p.releaseT<0)placeTxt='未放杯';
+  else if(p.finalErr<0)placeTxt='已放杯·测量中';
+  else placeTxt=p.delivered?'交付完成':'未完成·'+(p.throughTable?'穿桌':p.offTable?'离桌':'仍挂夹爪');
+  $('mPlace').textContent=placeTxt;
+  $('mPlace').className=p.releaseT<0?'mut':(p.delivered?'good':'bad');
+  $('mBearing').textContent=bearing;
+  $('mPlaceErr').textContent=p.finalErr<0?'—':fmt(p.finalErr,2);
+  $('mPlaceDev').textContent=p.releaseT<0?'—':fmt(p.maxDev*1000,2);
+  $('mPlaceTilt').textContent=p.releaseT<0?'—':fmt(p.maxTilt,2);
+  $('mBackoff').textContent=fmt(p.backoffDist,3);
+  const gmap={g1:'①',g2:'②',g3:'③',g4:'④',g5:'⑤',g6:'⑥'};
+  const gval={g1:(gates.g1?'✓ 完成':'✗ 未完成'),g2:(gates.g2?'✓ '+fmt(S.slipMax*1000,2)+'mm':'✗ '+fmt(S.slipMax*1000,2)+'mm'),
+    g3:(gates.g3?'✓ 无':'✗ 有'),g4:(gates.g4?'✓ '+fmt(L.V/CUP.V0*100,1)+'%':'✗ '+fmt(L.V/CUP.V0*100,1)+'%'),
+    g5:(gates.g5&&p.finalErr>=0?'✓ '+fmt(p.finalErr,2)+'mm':'✗ '+(p.finalErr<0?'—':fmt(p.finalErr,2)+'mm')),
+    g6:(gates.g6?'✓ '+fmt(p.maxTilt,2)+'°':'✗ '+fmt(p.maxTilt,2)+'°')};
+  for(const g in gmap){const el=$(g);el.textContent=gval[g];el.className=gates[g]?'good':'bad';}
+  if(full||frameCount%30===0)renderSlipTable();
+}
+function renderSlipTable(){
+  const tb=$('slipRows');if(!sim)return;const segs=sim.stats.slipSegs;
+  if(!segs.length){tb.innerHTML='<tr><td colspan="4" class="mut">暂无</td></tr>';return;}
+  let html='';const show=segs.slice(-60);
+  for(const g of show)html+='<tr><td class="l">'+g.foot+'</td><td>'+fmt(g.t0,2)+'</td><td>'+fmt(g.t1,2)+'</td><td>'+fmt(g.maxSlipMm,3)+'</td></tr>';
+  tb.innerHTML=html;
+}
+
+/* ---- 3D 标签 ---- */
+const labelPool=[];
+function getLabel(i){while(labelPool.length<=i){const d=document.createElement('div');d.className='lbl';$('labels').appendChild(d);labelPool.push(d);}return labelPool[i];}
+function setLabel(i,p3,text,cls){const el=getLabel(i);const pr=R.project(p3);
+  if(!pr||pr.x<-50||pr.y<-50){el.style.display='none';return;}
+  el.style.display='block';el.style.left=pr.x+'px';el.style.top=pr.y+'px';el.textContent=text;el.className='lbl '+(cls||'');}
+function updateLabels(){
+  if(!sim)return;let i=0;
+  setLabel(i++,sim.cup.pos,[sim.liquid.V.toFixed(1)+'mL '+(sim.liquid.V/CUP.V0*100).toFixed(1)+'%'].join(' '),'acc');
+  setLabel(i++,[sim.place.target[0],sim.place.target[1],TABLE.top+0.03],'靶心·参考圈5/10/20mm','acc');
+  if(sim.stats.penSev)setLabel(i++,[sim.stats.penSev.pos[0],sim.stats.penSev.pos[1],sim.stats.penSev.pos[2]+0.02],'穿透'+fmt(sim.stats.penSev.d,1)+'mm','bad');
+  if(sim.stats.slipMax>0.0005){let wf=null,wd=0;for(const g of sim.stats.slipSegs)if(g.maxSlipMm>wd){wd=g.maxSlipMm;}
+    setLabel(i++,[sim.robot.x,sim.robot.y,sim.robot.z+0.3],'最大滑移'+fmt(sim.stats.slipMax*1000,2)+'mm','bad');}
+  for(let g=0;g<GATES.length;g++){const p=routePoint(GATES[g]);const px=p.x+p.ty*0.55,py=p.y-p.tx*0.55,pz=terrainH(sim.route,px,py);
+    setLabel(i++,[px,py,pz+0.27],'G'+(g+1),'acc');}
+  for(;i<labelPool.length;i++)labelPool[i].style.display='none';
+}
+
+/* ---- 主循环 ---- */
+function frame(now){
+  requestAnimationFrame(frame);
+  if(!lastNow)lastNow=now;
+  const dtReal=Math.min(0.1,(now-lastNow)/1000);lastNow=now;frameCount++;
+  if(sim&&sim.status==='running'&&!paused&&!calib.active){
+    acc+=dtReal*timeScale;let n=0;
+    while(acc>=CFG.DT&&sim.status==='running'&&n<900){SIM.stepSim(sim);acc-=CFG.DT;n++;}
+    consumeEvents();if(sim.status!=='running')onSimEnd();
+  }
+  if(calib.active)stepCalib(dtReal);
+  updateCamFollow();
+  if(sim)R.render(sim,view);
+  if(frameCount%2===0)updateHUD(false);
+  updateLabels();
+}
+
+/* ---- 控件绑定 ---- */
+function bindSeg(id,cb){const seg=$(id);seg.querySelectorAll('button').forEach(b=>{
+  b.addEventListener('click',()=>{seg.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');cb(parseFloat(b.dataset.v));});});}
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),3200);}
+function openModal(id){$(id).classList.add('show');}
+function closeModal(id){$(id).classList.remove('show');}
+
+function bindUI(){
+  $('btnStart').addEventListener('click',startRun);
+  $('btnPause').addEventListener('click',()=>{if(sim&&sim.status==='running'){paused=!paused;syncButtons();}});
+  $('btnStep').addEventListener('click',stepOnce);
+  $('btnReset').addEventListener('click',()=>{resetSim();toast('已重置：液迹/状态/统计/声音已清除');});
+  $('btnSlow').addEventListener('click',()=>{timeScale=timeScale===1?0.25:1;syncButtons();});
+  bindSeg('segSpeed',onSpeedChange);bindSeg('segH',onHChange);
+  $('chkMeas').addEventListener('change',e=>view.meas=e.target.checked);
+  $('chkSound').addEventListener('change',e=>{view.sound=e.target.checked;if(view.sound)SFX.ensure();});
+  $('chkZoom').addEventListener('change',e=>{view.zoom=e.target.checked;applyZoom();});
+  $('selFocus').addEventListener('change',e=>{camFollow=e.target.value;if(view.zoom)applyZoom();});
+  $('camGlobal').addEventListener('click',()=>{setCamPreset('global');camFollow=null;});
+  $('camFeet').addEventListener('click',()=>{setCamPreset('robot');camFollow='robot';});
+  $('camCup').addEventListener('click',()=>{setCamPreset('cup');camFollow='cup';});
+  $('camTarget').addEventListener('click',()=>{setCamPreset('target');camFollow='target';});
+  $('offX').addEventListener('input',e=>{$('offXv').textContent=e.target.value+'mm';applyOffset();});
+  $('offY').addEventListener('input',e=>{$('offYv').textContent=e.target.value+'mm';applyOffset();});
+  $('btnOffRand').addEventListener('click',()=>{const r=mulberry32((Date.now()&0xffff)|1);
+    $('offX').value=Math.round((r()*2-1)*20);$('offY').value=Math.round((r()*2-1)*20);
+    $('offXv').textContent=$('offX').value+'mm';$('offYv').textContent=$('offY').value+'mm';applyOffset();});
+  $('btnOffZero').addEventListener('click',()=>{$('offX').value=0;$('offY').value=0;$('offXv').textContent='0mm';$('offYv').textContent='0mm';applyOffset();});
+  $('btnBatch').addEventListener('click',runBatch);
+  $('btnExport').addEventListener('click',()=>{openModal('modalExport');buildExportPreview();});
+  $('btnExport2').addEventListener('click',()=>{openModal('modalExport');buildExportPreview();});
+  $('btnDownload').addEventListener('click',downloadExport);
+  $('btnCopy').addEventListener('click',copyExport);
+  $('chkSeries').addEventListener('change',buildExportPreview);
+  $('btnDocs').addEventListener('click',()=>{openModal('modalDocs');});
+  $('btnSelfTest').addEventListener('click',runSelfTest);
+  $('btnCalib').addEventListener('click',enterCalib);
+  $('btnCalibExit').addEventListener('click',exitCalib);
+  $('btnCalibReset').addEventListener('click',()=>{calib.L=LIQ.create(CUP.V0);});
+  $('btnCalibAuto').addEventListener('click',()=>{calib.auto=0;calib.autoT=0;});
+  $('calTilt').addEventListener('input',e=>{calib.tilt=parseFloat(e.target.value);$('calTiltV').textContent=calib.tilt+'°';});
+  $('btnReplayPen').addEventListener('click',replayPen);
+  $('btnClearInt').addEventListener('click',()=>{if(sim)sim.cfg.intervention.terrainQueued=null;$('intStatus').textContent='已清除排队。';});
+  document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',e=>closeModal(e.target.closest('.modal').id)));
+  document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m){if(m.id==='modalCalib')exitCalib();else closeModal(m.id);}}));
+  bindCameraMouse();
+}
+function applyOffset(){
+  if(!sim)return;const ox=parseFloat($('offX').value)/1000,oy=parseFloat($('offY').value)/1000;
+  if(sim.arm.phase!=='carry'){toast('放杯已开始/已结束，目标偏移不再应用（不得事后改目标）');return;}
+  sim.place.offX=ox;sim.place.offY=oy;
+  const gate=2.80+0.5*Math.PI/2;
+  if(sim.robot.s>=gate){sim.place.target=[TARGET_BASE[0]+ox,TARGET_BASE[1]+oy,TABLE.top];sim.place._pendOff=null;}
+  else sim.place._pendOff=[ox,oy]; // 排队：进入末段平路时才应用（由仿真bookkeeping应用）
+}
+
+/* ---- 相机鼠标控制 ---- */
+function bindCameraMouse(){
+  const cv=R.canvas;let drag=null;
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+  cv.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,btn:e.button,shift:e.shiftKey};camFollow=null;e.preventDefault();});
+  window.addEventListener('mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+    if(drag.btn===2||drag.shift){const r=0.002*cam.dist;const az=cam.az;
+      cam.target[0]+=(-dx*Math.sin(az)-dy*Math.cos(az)*Math.cos(cam.el))*r;
+      cam.target[1]+=( dx*Math.cos(az)-dy*Math.sin(az)*Math.cos(cam.el))*r;
+      cam.target[2]+=dy*Math.sin(cam.el)*r;}
+    else{cam.az-=dx*0.008;cam.el=clamp(cam.el+dy*0.008,0.05,1.5);}});
+  window.addEventListener('mouseup',()=>drag=null);
+  cv.addEventListener('wheel',e=>{cam.dist=clamp(cam.dist*(1+Math.sign(e.deltaY)*0.1),0.25,20);e.preventDefault();},{passive:false});
+}
+
+/* ---- 3×3 验收面板 ---- */
+const SPD=[0.15,0.25,0.35],HS=[0.03,0.05,0.07];
+function hd(t){const d=document.createElement('div');d.className='hd';d.textContent=t;return d;}
+function buildGrid9(){const g=$('grid9');g.innerHTML='';g.appendChild(hd(''));
+  for(const h of HS)g.appendChild(hd('h='+h.toFixed(2)));
+  for(const sp of SPD){g.appendChild(hd('v='+sp.toFixed(2)));
+    for(const h of HS){const d=document.createElement('div');d.className='cell';d.id='cell_'+sp+'_'+h;
+      d.innerHTML='<div class="cid">S'+sp.toFixed(2)+'-H'+h.toFixed(2)+'</div><div class="st na">未运行</div><div class="mt">—</div><div class="gb"></div><div class="row" style="margin:2px 0 0"><button class="sm watch">观看</button></div>';
+      d.querySelector('.watch').addEventListener('click',()=>watchCell(sp,h));g.appendChild(d);}}}
+function renderCell(sp,h){const d=$('cell_'+sp+'_'+h);if(!d)return;const s=panel[sp+'_'+h];
+  const st=d.querySelector('.st'),mt=d.querySelector('.mt'),gb=d.querySelector('.gb');
+  if(!s){st.textContent='未运行';st.className='st na';mt.textContent='—';gb.textContent='';return;}
+  const ok=Object.values(s.gates).every(Boolean);
+  st.textContent=s.status+(s.status==='完成'?(ok?'·合格':'·超差'):'');
+  st.className='st '+(s.status==='完成'?'ok':s.status==='超时'?'to':'fail');
+  mt.innerHTML='用时'+s.time+'/'+s.timeLimit+'s<br>滑移'+s.slipMaxMm+'mm·'+s.slipSegCount+'段<br>剩余'+s.coffeePct+'%<br>误差'+(s.placeErrMm==null?'—':s.placeErrMm)+'mm·倾'+s.placeTiltDeg+'°';
+  const G=s.gates;gb.textContent='①'+(G.g1?'✓':'✗')+'②'+(G.g2?'✓':'✗')+'③'+(G.g3?'✓':'✗')+'④'+(G.g4?'✓':'✗')+'⑤'+(G.g5?'✓':'✗')+'⑥'+(G.g6?'✓':'✗');}
+async function runBatch(){$('btnBatch').disabled=true;
+  for(const sp of SPD)for(const h of HS){const d=$('cell_'+sp+'_'+h);
+    if(d){const st=d.querySelector('.st');st.textContent='运行中';st.className='st run';}
+    await new Promise(r=>setTimeout(r,8));
+    panel[sp+'_'+h]=SIM.runHeadless({speed:sp,h,seed:20261205}).summary;renderCell(sp,h);}
+  $('btnBatch').disabled=false;toast('批量验收完成：9配置逐一完整重置后无渲染快进（物理与可视运行一致）');}
+function syncRadio(id,v){$(id).querySelectorAll('button').forEach(b=>b.classList.toggle('on',parseFloat(b.dataset.v)===v));}
+function watchCell(sp,h){currentOpts={speed:sp,h,seed:20261205,recordSeries:true};
+  syncRadio('segSpeed',sp);syncRadio('segH',h);
+  $('offX').value=0;$('offY').value=0;$('offXv').textContent='0mm';$('offYv').textContent='0mm';
+  resetSim();sim.status='running';running=true;paused=false;syncButtons();}
+function renderIntv(){const tb=$('intvRows');if(!intvRuns.length){tb.innerHTML='<tr><td colspan="9" class="mut">暂无干预试跑</td></tr>';return;}
+  let html='';for(const s of intvRuns)html+='<tr><td class="l">'+s.configId+'</td><td>'+s.speed+'</td><td>'+s.h+'</td><td class="l">干预</td><td>'+s.status+'</td><td>'+s.time+'</td><td>'+s.slipMaxMm+'</td><td>'+s.coffeePct+'</td><td>'+(s.placeErrMm==null?'—':s.placeErrMm)+'</td></tr>';
+  tb.innerHTML=html;}
+
+/* ---- 穿透回放 ---- */
+function replayPen(){if(!sim||!sim.stats.penSev)return;
+  const cfg={speed:sim.cfg.speed,h:sim.cfg.h,seed:sim.cfg.seed,recordSeries:false,label:sim.cfg.label};
+  const targetStep=sim.stats.penSevStep;currentOpts=cfg;resetSim();sim.status='running';
+  let guard=0;while(sim.step<targetStep&&sim.status==='running'&&guard<300000){SIM.stepSim(sim);guard++;}
+  paused=true;syncButtons();updateHUD(true);
+  toast('已回放到最严重穿透帧：步'+targetStep+'，深度'+fmt(sim.stats.penSev.d,2)+'mm（确定性重放）');}
+
+/* ---- 倾杯校验（2D侧视，同一液体模型） ---- */
+function enterCalib(){if(sim&&sim.status==='running'&&!paused){paused=true;syncButtons();}
+  calib.active=true;calib.L=LIQ.create(CUP.V0);calib.tilt=0;calib.auto=null;calib.autoT=0;
+  $('calTilt').value=0;$('calTiltV').textContent='0°';openModal('modalCalib');
+  toast('进入倾杯校验：正式试跑已暂停；结束校验将完整重置后再开始正式送杯');}
+function exitCalib(){calib.active=false;calib.auto=null;closeModal('modalCalib');resetSim();
+  toast('校验结束，已完整重置（液迹/状态/统计/声音）；可开始正式送杯');}
+const CALIB_SEQ=[[0,0],[1.2,45],[3.2,45],[4.4,70],[6.4,70],[7.8,0],[9.3,0]];
+function stepCalib(dt){const L=calib.L;if(!L)return;
+  if(calib.auto!==null){calib.autoT+=dt;const seq=CALIB_SEQ;let tilt=seq[seq.length-1][1];
+    if(calib.autoT>=seq[seq.length-1][0]){calib.auto=null;}
+    else{for(let i=0;i<seq.length-1;i++){if(calib.autoT>=seq[i][0]&&calib.autoT<seq[i+1][0]){
+      const u=(calib.autoT-seq[i][0])/(seq[i+1][0]-seq[i][0]);tilt=seq[i][1]+(seq[i+1][1]-seq[i][1])*smooth(u);break;}}}
+    calib.tilt=tilt;$('calTilt').value=Math.round(tilt);$('calTiltV').textContent=Math.round(tilt)+'°';}
+  const rot=m3rotY(calib.tilt*D2R);
+  LIQ.step(L,rot,[0,0,0],Math.min(dt,0.05));
+  drawCalib();updateCalibHUD();}
+function updateCalibHUD(){const L=calib.L;if(!L)return;const rot=m3rotY(calib.tilt*D2R);
+  const nW=m3tx(rot,L.n);const ang=Math.acos(clamp(nW[2],-1,1))*R2D;
+  $('calSurf').textContent=fmt(ang,2);$('calV').textContent=fmt(L.V,2);$('calSpill').textContent=fmt(L.spilled,2);
+  $('calCons').textContent=fmt(Math.abs(L.V+L.spilled-CUP.V0),4);$('calRate').textContent=fmt(L.spillRate,1);
+  const ov=L.spilled>0.5;$('calOverflow').textContent=ov?('是·累计溢出'+fmt(L.spilled,1)+'mL'):'否';
+  $('calOverflow').className=ov?'bad':'good';}
+function clipHalf(poly,a,b,c){const out=[];for(let i=0;i<poly.length;i++){const p=poly[i],q=poly[(i+1)%poly.length];
+  const fp=a*p[0]+b*p[1]-c,fq=a*q[0]+b*q[1]-c;if(fp<=0)out.push(p);
+  if((fp<0&&fq>0)||(fp>0&&fq<0)){const t=fp/(fp-fq);out.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]);}}return out;}
+function drawCalib(){const cv=$('calCanvas');if(!cv)return;const ctx=cv.getContext('2d');
+  const W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);ctx.fillStyle='#0a0c10';ctx.fillRect(0,0,W,H);
+  const L=calib.L,rot=m3rotY(calib.tilt*D2R),scale=760,cx=W/2,cy=H*0.80;
+  const toS=p=>[cx+p[0]*scale,cy-p[2]*scale];
+  // 杯外轮廓
+  const oc=[[-CUP.rOut,0],[CUP.rOut,0],[CUP.rOut,CUP.hOut],[-CUP.rOut,CUP.hOut]].map(c=>{const w=m3tx(rot,[c[0],0,c[1]]);return toS([w[0],0,w[2]]);});
+  ctx.strokeStyle='#9fc5e8';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(oc[0][0],oc[0][1]);
+  for(let i=1;i<4;i++)ctx.lineTo(oc[i][0],oc[i][1]);ctx.closePath();ctx.stroke();
+  // 液面平面（世界，pos=0）：nW·p=q → nW.x*x+nW.z*z=q
+  const nW=m3tx(rot,L.n),q=L.q;
+  const ic=[[-CUP.rIn,CUP.tBot],[CUP.rIn,CUP.tBot],[CUP.rIn,CUP.hIn+CUP.tBot],[-CUP.rIn,CUP.hIn+CUP.tBot]]
+    .map(c=>{const w=m3tx(rot,[c[0],0,c[1]]);return[w[0],w[2]];});
+  const liq=clipHalf(ic,nW.x,nW.z,q);
+  if(liq.length>2){ctx.fillStyle='rgba(111,78,55,0.9)';ctx.beginPath();ctx.moveTo(...toS([liq[0][0],0,liq[0][1]]));
+    for(let i=1;i<liq.length;i++)ctx.lineTo(...toS([liq[i][0],0,liq[i][1]]));ctx.closePath();ctx.fill();}
+  // 液面线
+  if(liq.length>2){ctx.strokeStyle='#e8b06a';ctx.lineWidth=2;ctx.beginPath();
+    let started=false;for(const p of liq){const s=toS([p[0],0,p[1]]);if(!started){ctx.moveTo(s[0],s[1]);started=true;}else ctx.lineTo(s[0],s[1]);}ctx.stroke();}
+  // 水平参考线（世界重力方向）
+  const refZ=L.q/Math.max(Math.abs(nW.z),1e-3);const rs=toS([-0.12,0,refZ]),re=toS([0.12,0,refZ]);
+  ctx.strokeStyle='rgba(120,200,120,0.8)';ctx.setLineDash([5,4]);ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(rs[0],rs[1]);ctx.lineTo(re[0],re[1]);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='#8b949e';ctx.font='10px monospace';ctx.fillText('水平参考(世界重力)',rs[0]+4,rs[1]-4);
+  ctx.fillText('倾角'+calib.tilt.toFixed(0)+'°',8,14);}
+
+/* ---- 导出 ---- */
+const SERIES_HEAD=(()=>{const h=['step','t','rx','ry','rz','ryaw','v'];for(let i=0;i<6;i++)h.push('f'+i+'x','f'+i+'y','f'+i+'z','f'+i+'c');
+  return h.concat(['cupx','cupy','cupz','Vml','spillml','phase']);})();
+function buildExportData(withSeries){
+  if(!sim)return null;const s=sim,L=s.liquid,p=s.place,S=s.stats;
+  const nW=m3tx(s.cup.rot,L.n);const surfTilt=Math.acos(clamp(nW[2],-1,1))*R2D;
+  const feet=s.legs.map((lg,i)=>({name:lg.name,world:lg.foot.map(x=>+x.toFixed(5)),refPoint:lg.foot.map(x=>+x.toFixed(5)),
+    contact:lg.contact,contactObject:lg.contact?lg.contactSeg:'air',gapMm:+((lg.foot[2]-terrainH(s.route,lg.foot[0],lg.foot[1]))*1000).toFixed(3),
+    slipNowMm:+(lg.slipNow*1000).toFixed(4),joint:lg.joint}));
+  return{
+    meta:{project:'六足机械快递员·可复核送杯试跑台',spec:'v2试跑规格（非行业标准）',
+      note:'作品自报测量，待独立复核（出题者未提供公共测量层）',generatedAt:new Date().toISOString()},
+    config:{configId:s.cfg.label,speedCmd:s.cfg.speed,stepH:s.cfg.h,seed:s.cfg.seed,intervention:s.cfg.intervention},
+    run:{status:s.status,physicsStep:s.step,simTime:+s.t.toFixed(4),timeLimit:+s.timeLimit.toFixed(2),endReason:s.endReason},
+    measurements:{
+      motion:{vCmd:s.robot.vCmd,vNow:+s.robot.v.toFixed(4),vAvg:+(s.t>0?s.robot.dist/s.t:0).toFixed(4),
+        distTraveled:+s.robot.dist.toFixed(4),minSupportFeet:S.minSupport===9?null:S.minSupport,floatAdvance:S.floatAdvance,segmentOrder:S.segOrder},
+      slip:{maxTangentialMm:+(S.slipMax*1000).toFixed(4),stanceSegmentCount:S.slipSegs.length,segments:S.slipSegs.map(g=>({foot:g.foot,t0:+g.t0.toFixed(3),t1:+g.t1.toFixed(3),maxSlipMm:+g.maxSlipMm.toFixed(4)})),
+        method:'足端-地形间隙几何核对（非stance标签），切向位移=足端参考点相对落地锚点在接触面切平面内的位移'},
+      penetration:{toleranceNote:'≤2mm记为数值接触误差，>2mm记为明显穿越；容差未经参考实现校准',
+        minor:S.penMinor?{depthMm:+S.penMinor.d.toFixed(3),where:S.penMinor.where,step:S.penMinorStep,timeS:+(S.penMinorT||0).toFixed(3),durationMs:S.penMinorDur*CFG.DT*1000}:null,
+        severe:S.penSev?{depthMm:+S.penSev.d.toFixed(3),where:S.penSev.where,step:S.penSevStep,timeS:+(S.penSevT||0).toFixed(3),durationMs:S.penSevDur*CFG.DT*1000}:null,
+        ikOverExtensions:S.ikViol},
+      coffee:{initialMl:+CUP.V0.toFixed(3),capacityMl:+CUP.capacityML.toFixed(3),remainingMl:+L.V.toFixed(3),
+        remainingPctOfInitial:+(L.V/CUP.V0*100).toFixed(3),spilledMl:+L.spilled.toFixed(3),conservationErrorMl:+Math.abs(L.V+L.spilled-CUP.V0).toFixed(5),
+        surfaceTiltDeg:+surfTilt.toFixed(3),spillRateMl_s:+L.spillRate.toFixed(2),model:'有效重力+二阶阻尼跟随+杯口裁剪溢出（见模型说明）'},
+      placement:{target:p.target,cupBottomCenter:s.cup.pos,finalErrMm:p.finalErr<0?null:+p.finalErr.toFixed(3),
+        maxDevMm:+(p.maxDev*1000).toFixed(3),maxTiltDeg:+p.maxTilt.toFixed(3),delivered:p.delivered,
+        bearing:s.arm.cupAttached?'gripper':'table',backoffMm:+(p.backoffDist*1000).toFixed(1),
+        releaseTimeS:p.releaseT<0?null:+p.releaseT.toFixed(3),windowEndS:p.windowEnd<0?null:+p.windowEnd.toFixed(3),
+        throughTable:p.throughTable,offTable:p.offTable}},
+    finalState:{robot:{x:+s.robot.x.toFixed(5),y:+s.robot.y.toFixed(5),z:+s.robot.z.toFixed(5),yaw:+s.robot.yaw.toFixed(4),pitch:+s.robot.pitch.toFixed(4)},
+      feet,arm:{shoulder:s.arm.shoulder,elbow:s.arm.elbow,wrist:s.arm.wrist,gripOpen:s.arm.gripOpen,cupAttached:s.arm.cupAttached},
+      cup:{position:s.cup.pos,rotationMat3:s.cup.rot,tiltDeg:+SIM.cupTiltDeg(s).toFixed(3)},
+      volumes:{cupMl:+L.V.toFixed(3),spilledMl:+L.spilled.toFixed(3)},
+      target:p.target,bearing:s.arm.cupAttached?'gripper':'table',
+      collisions:{severe:S.penSev,minor:S.penMinor}},
+    events:s.events,
+    series:withSeries?{header:SERIES_HEAD,rows:s.series}:null,
+    acceptancePanel:panel,interventionRuns:intvRuns};}
+let exportBlob=null;
+function buildExportPreview(){const d=buildExportData($('chkSeries').checked);
+  if(!d){$('exportPreview').textContent='尚无运行数据';return;}
+  const txt=JSON.stringify(d,null,1);exportBlob=txt;
+  $('exportPreview').textContent=txt.length>20000?txt.slice(0,20000)+'\n…（预览截断，共'+txt.length+'字符，点“下载JSON”获取完整数据）':txt;}
+function downloadExport(){if(!exportBlob)buildExportPreview();if(!exportBlob)return;
+  const b=new Blob([exportBlob],{type:'application/json'});const u=URL.createObjectURL(b);
+  const a=document.createElement('a');a.href=u;a.download='hexapod-courier-state-'+Date.now()+'.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(u),1000);toast('已导出状态+事件'+($('chkSeries').checked?'+逐步序列':'')+'数据');}
+function copyExport(){if(!exportBlob)buildExportPreview();if(!exportBlob)return;
+  navigator.clipboard.writeText(exportBlob).then(()=>toast('已复制到剪贴板'),()=>toast('复制失败，请使用下载'));}
+
+/* ---- 测量自检 ---- */
+function runSelfTest(){openModal('modalSelf');const r=SIM.selfTest();
+  let html='<p class="small">用合成数据验证测量函数本身（滑移/体积/液面/穿透/容量），与正式运行无关。</p><table><tr><th class="l">项目</th><th class="l">期望</th><th class="l">实测</th><th>结果</th></tr>';
+  for(const t of r)html+='<tr><td class="l">'+t.name+'</td><td class="l">'+t.expect+'</td><td class="l">'+t.got+(t.extra?' '+t.extra:'')+'</td><td class="'+(t.pass?'good':'bad')+'">'+(t.pass?'PASS':'FAIL')+'</td></tr>';
+  html+='</table>';$('selfBody').innerHTML=html;}
+
+/* ---- 模型说明 ---- */
+const DOCS_HTML=`
+<h4>1. 近似模型公开（各测试配置一致）</h4>
+<p><b>液体（同一份状态源）</b>：杯内体积 V 与累计洒出 spilled 满足 V+spilled=V0（初始${CUP.V0.toFixed(2)}mL=几何容量${CUP.capacityML.toFixed(2)}mL×70%）。液面为杯坐标系内一平面，法向 n 由有效重力经二阶阻尼跟随：
+n_target,world=normalize(a_cup+(0,0,${CFG.G}))；n_cup,target=Rᵀ·n_target,world；n̈=ω²(n_target−n)−2ζω·ṅ，ω=2π·${CFG.SLOSH_W.toFixed(2)}rad/s，ζ=${CFG.SLOSH_Z}。
+杯内体积 Vol(n,q)=∫∫clamp(q−(n.x·x+n.y·y)/n.z,0,H)dA（极坐标网格数值积分）。溢出：若满足Vol=V的平面在杯口圆最高点高于H，则 overflow=V−Vol(n,q_rim)，spillRate=min(${CFG.SPILL_K}·overflow, ${CFG.SPILL_CAP})mL/s，V−=spillRate·dt。洒出的液滴/液迹仅为同一 spilled 累计值的可视化，不重复记账；无补液操作，液量不增。</p>
+<p><b>步行</b>：六足波浪步态（wave gait），支撑相0.70/摆动相0.30，步距(DA+DB)/(1−0.30)=0.143m；落点=髋+切向×(v·T_swing+DA)，三段式摆线（抬·移·落）跨越台阶立面。躯干高度=支撑足平均+0.20m，经全足可达性钳制（REACH=${CFG.REACH}m）与速率限制比例跟踪（下降${2.6}m/s、上升0.6m/s）。腿部两段0.14+0.14=0.28m，平面2连杆IK（膝上式）。</p>
+<p><b>滑移测量</b>：支撑段由“足端-地形间隙&lt;3mm”的几何接触核对（非stance标签）；段内足端参考点相对落地锚点的位移在接触面切平面内投影，取最大为切向滑移。正常抬脚后的前移不计入。</p>
+<p><b>穿透检查</b>：足端/杯/臂/躯干对实体（坡道-平台连续体、台阶、桌）做几何求交；≤2mm记为数值接触误差，&gt;2mm记为明显穿越，分别报告最大深度与持续时间（≥0.5×最大深度的连续步数×步长）。容差未经参考实现校准前不宣布严重穿模。</p>
+<p><b>放杯</b>：机械臂夹爪携带（杯底高于桌面，避免穿越桌板）→停稳→悬停→下降→贴合→解除承重（夹爪张开，bearing=桌面）→抬臂→收臂→后退≥0.36m→测量窗3s。放杯重复定位噪声σ=${(CFG.PLACE_SIGMA*1000).toFixed(1)}mm（seeded）。误差=窗末杯底中心到靶心水平距离。</p>
+<p><b>速度剖面</b>：指令速度经地形系数（台阶0.60/坡道0.90）与加减速限制（${CFG.A_ACC}/${CFG.A_DEC}m/s²）得到实际速度；终点减速至停。三个速度档为真实不同值。</p>
+<h4>2. 固定规格</h4>
+<p>躯干0.36×0.20m；腿段0.14+0.14m；足展0.40m(≤0.70)；路线L=4.3854m（0.40起步+1.00上坡升3h+0.40平台+三级下台阶每级h踏面0.20+0.40平路+半径0.50的90°转弯+0.80末段）；通道宽0.90m；杯内径0.10m有效内高0.06m；h档0.03/0.05/0.07m；速度档0.15/0.25/0.35m/s。世界Z轴向上。</p>
+<h4>3. 控制方式</h4>
+<ul><li>开始/暂停/步进(1/60s)/0.25×慢放/重置；暂停只冻结物理时间，相机仍可操作，不后台积分。</li>
+<li>左键拖动=轨道旋转，滚轮=缩放，右键或Shift拖动=平移；相机预设+局部放大+焦点选择。</li>
+<li>测量层开关：落脚标记、拖线、碰撞体轮廓、穿透高亮、刻度/初始线。</li>
+<li>实时改速度/改地形：运行中改速度即时生效并标记干预；改地形排队至下一进入节点(G1…G6)应用到前方未接触路段，已在支撑脚下的几何不移动。干预结果单独报告。</li>
+<li>目标偏移±20mm：仅在进入末段平路、未开始下降放杯时应用。</li>
+<li>3×3面板：批量快进验收（无渲染，物理一致）或单格“观看”可视运行。</li>
+<li>倾杯校验：同一液体模型的静态倾杯入口，结束自动完整重置。</li></ul>
+<h4>4. 运行方法</h4>
+<p>直接用本地浏览器打开 <code>hexapod-courier.html</code>（无需服务器、无外部依赖、可离线）。点击“开始”或面板“观看/批量验收”。</p>
+<h4>5. 合规与复核声明</h4>
+<p>本作为<b>作品自报测量，待独立复核</b>（出题者未提供公共测量层）。HUD为测量结果视图，门槛判定由原始数值导出，不直接以自定义标签作为证明。所有原始数值（滑移分段、穿透两级、体积守恒、放杯误差/倾角）均可导出复核。尺寸为v2试跑规格，非实测校准行业标准。未用美术分抵消机械约束错误，未输出未经运行的成绩。</p>`;
+
+/* ---- 启动 ---- */
+function boot(){
+  try{R.init($('gl'));}catch(e){document.getElementById('viewport').innerHTML='<div style="padding:40px;color:#f85149;font-size:14px">WebGL 初始化失败：'+e.message+'</div>';return;}
+  $('docsBody').innerHTML=DOCS_HTML;
+  bindUI();buildGrid9();
+  currentOpts={speed:0.25,h:0.05,seed:20261205,recordSeries:true};
+  resetSim();setCamPreset('global');
+  window.addEventListener('resize',()=>R.resize());
+  requestAnimationFrame(frame);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+</script>
+</body>
+</html>

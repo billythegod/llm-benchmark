@@ -1,0 +1,1928 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>六足快递员 · 咖啡送达试跑（自报测量）</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #12161c; color: #e6edf5; font: 13px/1.45 -apple-system, "PingFang SC", "Helvetica Neue", Arial, sans-serif; }
+  #wrap { display: flex; height: 100%; }
+  #gl { flex: 1 1 0; min-width: 0; width: 0; height: 100%; display: block; cursor: grab; }
+  #panel { flex: 0 0 420px; overflow: auto; padding: 12px 14px; background: #1a2029; border-left: 1px solid #2b3442; box-sizing: border-box; }
+  h1 { font-size: 15px; margin: 0 0 6px; }
+  h2 { font-size: 13px; margin: 14px 0 6px; color: #9fb3c8; border-bottom: 1px solid #2b3442; padding-bottom: 3px; }
+  button, select, input { font: inherit; color: inherit; background: #263142; border: 1px solid #3a4658; border-radius: 4px; padding: 4px 8px; margin: 2px 3px 2px 0; }
+  button:hover { background: #31405a; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  input[type=number] { width: 70px; }
+  pre { background: #0f131a; border: 1px solid #2b3442; border-radius: 4px; padding: 8px; white-space: pre-wrap; font: 12px/1.45 ui-monospace, Menlo, monospace; min-height: 180px; margin: 6px 0; }
+  .note { color: #9fb3c8; font-size: 12px; margin: 4px 0; }
+  #grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .cell { background: #0f131a; border: 1px solid #2b3442; border-radius: 4px; padding: 5px; font-size: 11px; min-height: 74px; }
+  .cell.ok { border-color: #2f8f4e; }
+  .cell.bad { border-color: #b3483e; }
+  .warn { color: #f2b134; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="gl"></canvas>
+  <div id="panel">
+    <h1>六足快递员 · 咖啡送达（作品自报测量，待独立复核）</h1>
+    <div class="note">拖动：旋转视角；Shift+拖动或右键：平移；滚轮：缩放。</div>
+
+    <h2>运行</h2>
+    <button id="btnRun">开始</button>
+    <button id="btnStep">单步 10 ms</button>
+    <button id="btnSlow">0.25倍慢放</button>
+    <button id="btnReset">重置</button>
+    <button id="btnMeasure">关闭测量层</button>
+
+    <h2>参数（台阶高度变更需重置）</h2>
+    <label>指令速度
+      <select id="selV"><option value="0.15">0.15 m/s</option><option value="0.25" selected>0.25 m/s</option><option value="0.35">0.35 m/s</option></select>
+    </label>
+    <label>台阶高度 h
+      <select id="selH"><option value="0.03">0.03 m</option><option value="0.05" selected>0.05 m</option><option value="0.07">0.07 m</option></select>
+    </label>
+    <div class="note">目标偏移（±20 mm，仅在进入末段平路且未开始下降时可用）：</div>
+    <label>dx <input id="offX" type="number" value="0" min="-20" max="20" step="1"> mm</label>
+    <label>dy <input id="offY" type="number" value="0" min="-20" max="20" step="1"> mm</label>
+    <button id="btnOffset">应用偏移</button>
+
+    <h2>相机</h2>
+    <button id="camOrbit">轨道</button>
+    <button id="camSide">侧视</button>
+    <button id="camTop">俯视</button>
+    <button id="camFollow">跟随</button>
+    <button id="camZoom">局部放大</button>
+
+    <h2>HUD（测量视图）</h2>
+    <pre id="hud">加载中…</pre>
+    <div class="note" id="note"></div>
+
+    <h2>3×3 验收（每格完整重置后运行）</h2>
+    <button id="panelBtn">运行 3×3 验收</button>
+    <div class="note" id="panelNote">三档速度 × 三档台阶。未运行的格子不显示通过。</div>
+    <div id="grid"></div>
+
+    <h2>倾杯校验（仅液体模型，独立杯子）</h2>
+    <button id="tiltBtn">运行倾杯校验</button>
+    <pre id="tiltOut">未运行</pre>
+
+    <h2>导出</h2>
+    <button id="exportBtn">导出当前试跑 JSON</button>
+    <div class="note">包含配置、模型说明、事件、结果与逐步快照（每 20 ms）。</div>
+
+    <h2>未实现项</h2>
+    <div class="note warn">实时改地形未实现（需预告节点的地形切换，本版未做）。杯子托架为自平衡模型，不是真实托盘力学。</div>
+  </div>
+</div>
+<script type="module">
+// ===== geometry.mjs =====
+// 几何与运动学基础（无 DOM 依赖）。单位：米、秒、弧度。
+const G = 9.81;
+
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// ---------- 固定路线尺寸（任务书） ----------
+const ROUTE = Object.freeze({
+  flatA: 0.40,      // 水平起步段
+  ramp: 1.00,       // 水平投影 1.00 m 的上坡，升高 3h
+  platform: 0.40,   // 平台
+  tread: 0.20,      // 台阶踏面深
+  nSteps: 3,        // 三级下台阶
+  flatB: 0.40,      // 平路
+  turnR: 0.50,      // 中心线半径 0.50 m 的 90° 转弯
+  flatC: 0.80,      // 末段平路
+  corridor: 0.90,   // 通行宽度
+});
+const XT = 2.80;  // 转弯起点 x（同时是 flatB 终点）
+const YT = 0.50;  // 转弯圆心 y
+const TABLE = Object.freeze({ x0: 3.00, x1: 3.60, y0: 1.55, y1: 1.95, top: 0.26 });
+const TARGET_NOMINAL = Object.freeze({ x: 3.30, y: 1.68 });
+
+// 路线：中心线弧长 s 与水平坐标、航向、地面高度
+function makeRoute(h) {
+  const R = ROUTE;
+  const s1 = R.flatA;
+  const s2 = s1 + R.ramp;
+  const s3 = s2 + R.platform;
+  const sSteps = s3 + R.nSteps * R.tread;      // 2.40
+  const sFlatB = sSteps + R.flatB;              // 2.80 == XT
+  const sArc = sFlatB + R.turnR * Math.PI / 2;  // 3.5854
+  const L = sArc + R.flatC;                     // 4.3854
+  const slope = (3 * h) / R.ramp;
+
+  // 地面高度（沿中心线）。台阶为阶跃函数：每级踏面平坦，立面位于 s3 + k*tread
+  const zAt = (s) => {
+    if (s <= s1) return 0;
+    if (s <= s2) return slope * (s - s1);
+    if (s <= s3) return 3 * h;
+    if (s <= sSteps) {
+      const k = Math.min(R.nSteps - 1, Math.floor((s - s3) / R.tread));
+      return (R.nSteps - 1 - k) * h; // k=0 -> 2h, k=1 -> h, k=2 -> 0
+    }
+    return 0;
+  };
+  const dzds = (s) => (s > s1 && s < s2 ? slope : 0);
+
+  // 中心线位姿：x, y, 航向 psi
+  const pose = (s) => {
+    const q = clamp(s, 0, L);
+    if (q <= sFlatB) return { x: q, y: 0, psi: 0 };
+    if (q <= sArc) {
+      const th = -Math.PI / 2 + (q - sFlatB) / R.turnR;
+      return { x: XT + R.turnR * Math.cos(th), y: YT + R.turnR * Math.sin(th), psi: th + Math.PI / 2 };
+    }
+    return { x: XT + R.turnR, y: YT + (q - sArc), psi: Math.PI / 2 };
+  };
+
+  // 平面点 -> (s 未裁剪, d 横向偏移，左为正)
+  const locate = (x, y) => {
+    if (x <= XT) return { s: x, d: y };
+    if (y <= YT) {
+      const th = Math.atan2(y - YT, x - XT);
+      const rr = Math.hypot(x - XT, y - YT);
+      return { s: sFlatB + (th + Math.PI / 2) * R.turnR, d: R.turnR - rr };
+    }
+    return { s: sArc + (y - YT), d: XT + R.turnR - x };
+  };
+
+  // 地形查询：返回表面高度、s、横向偏移、是否位于通行区域内
+  const surface = (x, y) => {
+    const q = locate(x, y);
+    const inside = Math.abs(q.d) <= R.corridor / 2 + 1e-9 && q.s >= 0 && q.s <= L;
+    return { z: inside ? zAt(q.s) : 0, s: q.s, d: q.d, inside };
+  };
+
+  // 表面法线（仅斜坡非零坡度）
+  const normalAt = (x, y) => {
+    const q = locate(x, y);
+    if (q.s <= 0 || q.s > L) return [0, 0, 1];
+    const sl = dzds(q.s);
+    if (sl === 0) return [0, 0, 1];
+    const psi = pose(q.s).psi;
+    const nx = -sl * Math.cos(psi), ny = -sl * Math.sin(psi);
+    const n = Math.hypot(nx, ny, 1);
+    return [nx / n, ny / n, 1 / n];
+  };
+
+  return { h, L, s1, s2, s3, sSteps, sFlatB, sArc, zAt, dzds, pose, locate, surface, normalAt };
+}
+
+// 桌面高度查询：桌面与地面
+function floorHeight(x, y, route) {
+  const t = TABLE;
+  if (x >= t.x0 && x <= t.x1 && y >= t.y0 && y <= t.y1) return t.top;
+  return route.surface(x, y).z;
+}
+
+// ---------- 线性代数（3×3 行主序） ----------
+const v3 = {
+  add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+  sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+  scale: (a, k) => [a[0] * k, a[1] * k, a[2] * k],
+  dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  len: (a) => Math.hypot(a[0], a[1], a[2]),
+};
+function rotZ(a) {
+  const c = Math.cos(a), s = Math.sin(a);
+  return [[c, -s, 0], [s, c, 0], [0, 0, 1]];
+}
+function rotY(a) {
+  const c = Math.cos(a), s = Math.sin(a);
+  return [[c, 0, s], [0, 1, 0], [-s, 0, c]];
+}
+function matMul(A, B) {
+  const C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++)
+    C[i][j] = A[i][0] * B[0][j] + A[i][1] * B[1][j] + A[i][2] * B[2][j];
+  return C;
+}
+function matVec(A, v) {
+  return [A[0][0] * v[0] + A[0][1] * v[1] + A[0][2] * v[2],
+          A[1][0] * v[0] + A[1][1] * v[1] + A[1][2] * v[2],
+          A[2][0] * v[0] + A[2][1] * v[1] + A[2][2] * v[2]];
+}
+function matT(A) {
+  return [[A[0][0], A[1][0], A[2][0]], [A[0][1], A[1][1], A[2][1]], [A[0][2], A[1][2], A[2][2]]];
+}
+// 车身姿态：先绕 z 转航向，再绕 y 转俯仰（抬头为正）
+function bodyRot(psi, pitch) {
+  return matMul(rotZ(psi), rotY(-pitch));
+}
+
+// ---------- 六足腿（两段 0.14 m + 0.14 m，髋部 coxa 偏置 0.05 m） ----------
+const BODY = Object.freeze({ len: 0.36, wid: 0.20, half: 0.03 });
+const HB = 0.11;             // 髋（躯干中心）离支撑面的标称高度
+const COXA = 0.05;
+const FEMUR = 0.14;
+const TIBIA = 0.14;
+const REACH = FEMUR + TIBIA; // 0.28
+const R_NOM = 0.16;          // 标称足端距股关节水平半径
+const LEGS = Object.freeze([
+  { id: 'L1', mx: 0.14, my: 0.10, xi: Math.PI / 4, group: 0 },
+  { id: 'L2', mx: 0.00, my: 0.11, xi: Math.PI / 2, group: 1 },
+  { id: 'L3', mx: -0.14, my: 0.10, xi: (3 * Math.PI) / 4, group: 0 },
+  { id: 'R1', mx: 0.14, my: -0.10, xi: -Math.PI / 4, group: 1 },
+  { id: 'R2', mx: 0.00, my: -0.11, xi: -Math.PI / 2, group: 0 },
+  { id: 'R3', mx: -0.14, my: -0.10, xi: (-3 * Math.PI) / 4, group: 1 },
+]);
+
+// 标称足端（躯干坐标系，不含抬脚偏移）
+function legNominal(def) {
+  const rr = COXA + R_NOM;
+  return [def.mx + rr * Math.cos(def.xi), def.my + rr * Math.sin(def.xi), -HB];
+}
+
+// 逆运动学：目标足端在躯干坐标系中的位置 p（相对躯干中心）
+// 返回关节角与是否超出可达范围（超出时取最近可达点）
+function legIK(def, p) {
+  const psi = Math.atan2(p[1] - def.my, p[0] - def.mx); // 髋偏航（横向转向）
+  const fx = def.mx + COXA * Math.cos(psi);
+  const fy = def.my + COXA * Math.sin(psi);
+  let r = Math.hypot(p[0] - fx, p[1] - fy);
+  let z = p[2];
+  let d = Math.hypot(r, z);
+  const dMax = REACH * 0.9995;
+  let clamped = false;
+  let overshoot = 0;
+  if (d > dMax) {
+    clamped = true;
+    overshoot = d - dMax;
+    const k = dMax / d;
+    r *= k;
+    z *= k;
+    d = dMax;
+  }
+  if (d < 1e-6) { r = 1e-6; d = Math.hypot(r, z); }
+  const beta = Math.atan2(z, r);
+  const cosA = (FEMUR * FEMUR + d * d - TIBIA * TIBIA) / (2 * FEMUR * d);
+  const alpha = Math.acos(clamp(cosA, -1, 1));
+  const th1 = beta + alpha;                 // 膝朝外上方
+  const kr = FEMUR * Math.cos(th1), kz = FEMUR * Math.sin(th1);
+  const th2 = Math.atan2(z - kz, r - kr);   // 小腿绝对角
+  return { psi, th1, th2, clamped, overshoot };
+}
+
+// 正运动学：关节角 -> 足端在躯干坐标系中的位置
+function legFK(def, q) {
+  const fx = def.mx + COXA * Math.cos(q.psi);
+  const fy = def.my + COXA * Math.sin(q.psi);
+  const ux = Math.cos(q.psi), uy = Math.sin(q.psi);
+  const kr = FEMUR * Math.cos(q.th1), kz = FEMUR * Math.sin(q.th1);
+  const fr = kr + TIBIA * Math.cos(q.th2);
+  const fz = kz + TIBIA * Math.sin(q.th2);
+  return [fx + fr * ux, fy + fr * uy, fz];
+}
+
+
+// ===== walker.mjs =====
+// 六足三足步态与足端测量（无 DOM 依赖）。
+// 身体沿路线中心线运动；每条腿的位置由关节 IK/FK 决定；支撑足在触地时记录表面坐标系中的锚点。
+
+
+const STRIDE = 0.08;     // S：每个半周期身体前进量 (m)；步长 = 2S = 0.16 m
+const MASS_ROBOT = 1.5;  // kg，不含杯子
+const CLEAR = 0.012;            // 摆动足离开台阶表面的最小余量 (m)
+const BLEND_T = 0.20;              // 支撑组切换时躯干目标过渡时间 (s)
+const SWING_MIN_LIFT = 0.035;   // 摆动足最小抬起高度 (m)
+const SWING_MAX_LIFT = 0.09;    // 摆动足最大抬起高度 (m)，超出时由穿透检查报告
+const ACC_LIM = 0.6;            // 速度变化率上限 (m/s^2)
+
+const ease = (u) => 0.5 - 0.5 * Math.cos(Math.PI * u);
+
+// 标称足端（躯干坐标系），髋高随 cfg.hb 变化
+const nominalWith = (def, hb) => { const n = legNominal(def); return [n[0], n[1], -hb]; };
+
+// 支撑多边形（躯干坐标系 xy）的凸包，返回躯干中心到各边的最小有向距离（正值为在内部）
+function hullMargin(pts) {
+  if (pts.length < 3) return NaN;
+  const P = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [];
+  for (const p of P) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  const upper = [];
+  for (let i = P.length - 1; i >= 0; i--) {
+    const p = P[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  const hull = lower.slice(0, -1).concat(upper.slice(0, -1));
+  let m = Infinity;
+  for (let i = 0; i < hull.length; i++) {
+    const a = hull[i], b = hull[(i + 1) % hull.length];
+    const ex = b[0] - a[0], ey = b[1] - a[1];
+    const len = Math.hypot(ex, ey) || 1e-9;
+    m = Math.min(m, (ex * (0 - a[1]) - ey * (0 - a[0])) / len);
+  }
+  return m;
+}
+
+function createWalker(opts = {}) {
+  const cfg = {
+    h: 0.05, vCmd: 0.25, mu: 0.8, kappa: 0.02, stride: STRIDE, mass: MASS_ROBOT, dt: 0.001,
+    turnR: 0.5, hb: HB, tau: 0.05, blend: BLEND_T, sStop: null, ...opts,
+  };
+  const route = makeRoute(cfg.h);
+  const dt = cfg.dt;
+  const nominal = (def) => nominalWith(def, cfg.hb);
+  const S = cfg.stride;
+  const H = (x, y) => route.surface(x, y).z;
+  if (cfg.sStop == null) cfg.sStop = route.L;
+
+  // 状态
+  const st = {
+    t: 0, s: 0, v: 0, dvdt: 0, sStop: cfg.sStop, phi: 0,
+    zc: null, pitch: null, pos: [0, 0, 0], psi: 0, R: null,
+    legs: [], segments: [], openSeg: new Map(),
+    stopping: false, allStance: false, frozen: false,
+    // 统计
+    touchdowns: 0, liftoffs: 0, unreachTicks: 0, unreachMaxMm: 0,
+    hoverTicks: 0, hoverMaxMm: 0, penMaxMm: 0, penTicks: 0, penObviousTicks: 0,
+    supportViolationTicks: 0, minStance: 6, minMarginMm: Infinity, walkTicks: 0,
+    maxSlipMm: 0, maxSlipSeg: null, slideMaxMm: 0,
+    arrivedAt: null, log: [],
+  };
+
+  // 腿状态初始化：六足站立，全部支撑，锚点在标称足端
+  const initBody = () => {
+    const p = route.pose(0);
+    st.s = 0;
+    st.zc = H(p.x, p.y) + cfg.hb;
+    st.pitch = 0;
+    st.psi = p.psi;
+    st.pos = [p.x, p.y, st.zc];
+    st.R = bodyRot(p.psi, 0);
+    for (const def of LEGS) {
+      const nom = nominal(def);
+      const w = matVec(st.R, nom);
+      const x = st.pos[0] + w[0], y = st.pos[1] + w[1];
+      const anchor = [x, y, H(x, y)];
+      const leg = {
+        def, id: def.id, group: def.group, mode: 'stance', anchor, delta: [0, 0],
+        P0: null, P1: null, A: 0, u: 0, actual: anchor.slice(), q: null, clamped: false, gap: 0,
+      };
+      st.legs.push(leg);
+      startSegment(leg);
+    }
+    updateLegs(); // 初始即求解关节，界面首帧即可显示六条腿
+  };
+
+  const startSegment = (leg) => {
+    const seg = { leg: leg.id, t0: st.t, t1: null, anchor: leg.anchor.slice(), maxSlipMm: 0, hoverMm: 0 };
+    st.openSeg.set(leg.id, seg);
+  };
+  const endSegment = (leg) => {
+    const seg = st.openSeg.get(leg.id);
+    if (!seg) return;
+    seg.t1 = st.t;
+    st.segments.push(seg);
+    st.openSeg.delete(leg.id);
+  };
+
+  // 台阶立面位置（沿 x 的 1.8、2.0、2.2 m）。落脚点距立面过近时，移到同侧 0.05 m 处，避免踩在台阶边缘。
+  const RISERS = [route.s3, route.s3 + route.tread, route.s3 + 2 * route.tread];
+  const NOSING_MIN = 0.035;
+  const NOSING_SHIFT = 0.05;
+
+  // 摆动终点：躯干在 sp 处的预测位姿 + 标称足端前移（方向 sigma）
+  const touchdownTarget = (leg, sp, sigma) => {
+    const p = route.pose(sp);
+    const R = bodyRot(p.psi, st.pitch);
+    const nom = nominal(leg.def);
+    const pb = [nom[0] + sigma * S / 2, nom[1], nom[2]];
+    const w = matVec(R, pb);
+    let x = p.x + w[0];
+    const y = p.y + w[1];
+    for (const xr of RISERS) {
+      if (Math.abs(x - xr) < NOSING_MIN && Math.abs(y) < 0.44) {
+        x = xr + (x >= xr ? NOSING_SHIFT : -NOSING_SHIFT);
+        break;
+      }
+    }
+    return [x, y, H(x, y)];
+  };
+
+  // 摆动抬脚量：沿整个摆动过程（2%~98%）检查轨迹高于地形 CLEAR；返回所需抬脚峰值
+  // 摆动轨迹的净空需求：沿路径 129 点采样，地形高于轨迹基线处记录需要的抬起量（含 CLEAR）。
+  // 抬起量 = max( A0·sin(πu), 各需求点的平滑凸包 )，凸包宽度 0.12（进度单位），保证轨迹连续且在采样点满足净空。
+  const SWING_BUMP = 0.12;
+  const swingReq = (P0, P1) => {
+    const out = [];
+    const N = 128;
+    for (let k = 0; k <= N; k++) {
+      const u = k / N;
+      const e = ease(u);
+      const x = lerp(P0[0], P1[0], e), y = lerp(P0[1], P1[1], e);
+      const base = lerp(P0[2], P1[2], e);
+      const ground = H(x, y);
+      if (ground - base <= 1e-6) continue;
+      out.push({ u, req: Math.min(ground + CLEAR - base, SWING_MAX_LIFT) });
+    }
+    return out;
+  };
+  const swingHeight = (req, u) => {
+    let L = SWING_MIN_LIFT * Math.sin(Math.PI * u);
+    for (const r of req) {
+      const d = Math.abs(u - r.u) / SWING_BUMP;
+      if (d < 1) L = Math.max(L, r.req * (1 - d) * (1 - d));
+    }
+    return L;
+  };
+
+  const sigmaNow = () => {
+    if (st.v > 1e-6) return 1;
+    if (st.v < -1e-6) return -1;
+    return Math.sign(st.sStop - st.s) || 1;
+  };
+
+  // 速度剖面：加速度受限，接近停止点时按平方根减速
+  const updateSpeed = () => {
+    const d = st.sStop - st.s;
+    const dir = Math.sign(d);
+    const vDes = dir * Math.min(cfg.vCmd, Math.sqrt(2 * 0.5 * Math.abs(d)));
+    const vOld = st.v;
+    const dv = clamp(vDes - st.v, -ACC_LIM * dt, ACC_LIM * dt);
+    st.v += dv;
+    st.s = clamp(st.s + st.v * dt, 0, route.L);
+    st.dvdt = (st.v - vOld) / dt;
+    st.stopping = Math.abs(st.sStop - st.s) < 0.005;
+  };
+
+  // 步态相位与支撑/摆动切换（相位按行走距离推进，每个半周期身体前进 S）
+  const updateGait = () => {
+    const rateV = st.stopping ? Math.max(Math.abs(st.v), 0.12) : Math.abs(st.v);
+    if (!st.frozen) st.phi += (rateV / (2 * S)) * dt;
+    const sigma = sigmaNow();
+    for (const leg of st.legs) {
+      const gp = st.phi + (leg.group === 0 ? 0 : 0.5);
+      const idx = Math.floor(2 * gp);
+      const wantStance = idx % 2 === 1;
+      if (leg.mode === 'stance' && !wantStance) {
+        if (st.stopping && Math.abs(st.v) < 0.02) continue; // 停止时禁止抬起，保持六足支撑
+        // 抬脚
+        endSegment(leg);
+        const sp = clamp(st.s + sigma * S, 0, route.L);
+        const spc = sigma > 0 ? Math.min(sp, st.sStop) : Math.max(sp, st.sStop);
+        leg.P0 = leg.actual.slice();
+        leg.P1 = touchdownTarget(leg, spc, sigma);
+        leg.req = swingReq(leg.P0, leg.P1);
+        leg.mode = 'swing';
+        st.liftoffs++;
+      } else if (leg.mode === 'swing' && wantStance) {
+        // 落脚：锚点为表面上的目标落点（标记）
+        leg.mode = 'stance';
+        leg.anchor = leg.P1.slice();
+        leg.delta = [0, 0];
+        st.touchdowns++;
+        startSegment(leg);
+      }
+      if (leg.mode === 'swing') {
+        leg.u = clamp((gp - idx / 2) / 0.5, 0, 1);
+      }
+    }
+    st.allStance = st.legs.every((l) => l.mode === 'stance');
+    st.frozen = st.stopping && st.allStance && Math.abs(st.v) < 0.02;
+  };
+
+  // 躯干位姿：中心沿路线；高度与俯仰由支撑足的最小二乘平面决定（髋离支撑面 HB），再做滤波。
+  // 这样标称腿长不随台阶高度变化，不会因躯干高度滞后而超出可达范围。
+  const supportPlane = () => {
+    const pts = st.legs.filter((l) => l.mode === 'stance').map((l) => [
+      l.anchor[0] + l.delta[0], l.anchor[1] + l.delta[1], l.anchor[2] + (H(l.anchor[0] + l.delta[0], l.anchor[1] + l.delta[1]) - l.anchor[2]),
+    ]);
+    const n = pts.length;
+    if (n < 3) return null;
+    // 正规方程求解 z = a + b x + c y
+    let Sx = 0, Sy = 0, Sxx = 0, Sxy = 0, Syy = 0, Sz = 0, Sxz = 0, Syz = 0;
+    for (const [x, y, z] of pts) {
+      Sx += x; Sy += y; Sxx += x * x; Sxy += x * y; Syy += y * y;
+      Sz += z; Sxz += x * z; Syz += y * z;
+    }
+    const M = [[n, Sx, Sy], [Sx, Sxx, Sxy], [Sy, Sxy, Syy]];
+    const rhs = [Sz, Sxz, Syz];
+    const det3 = (A) => A[0][0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1])
+      - A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0])
+      + A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0]);
+    const D = det3(M);
+    if (Math.abs(D) < 1e-12) return null;
+    const rep = (col) => M.map((row, i) => row.map((v, j) => (j === col ? rhs[i] : v)));
+    const a = det3(rep(0)) / D, b = det3(rep(1)) / D, c = det3(rep(2)) / D;
+    return { a, b, c };
+  };
+
+  const updateBody = () => {
+    const p = route.pose(st.s);
+    const plane = supportPlane();
+    let zTarget, pitchTarget;
+    if (plane) {
+      const along = plane.b * Math.cos(p.psi) + plane.c * Math.sin(p.psi);
+      pitchTarget = Math.atan(along);
+      zTarget = plane.a + plane.b * p.x + plane.c * p.y + cfg.hb;
+    } else {
+      zTarget = H(p.x, p.y) + cfg.hb;
+      const fw = route.pose(st.s + 0.18), rw = route.pose(st.s - 0.18);
+      pitchTarget = Math.atan2(H(fw.x, fw.y) - H(rw.x, rw.y), Math.hypot(fw.x - rw.x, fw.y - rw.y));
+    }
+    // 支撑足组变化时，目标平面在 BLEND_T 内用余弦过渡，避免躯干高度/俯仰阶跃（阶跃会使杯子承受大加速度）
+    const sig = st.legs.map((l) => (l.mode === 'stance' ? '1' : '0')).join('');
+    if (sig !== st.blendSig) {
+      st.blendSig = sig;
+      st.blendFromZ = st.zTgt ?? zTarget;
+      st.blendFromP = st.pTgt ?? pitchTarget;
+      st.blendT0 = st.t;
+    }
+    const bu = st.blendFromZ === undefined ? 1 : clamp((st.t - st.blendT0) / cfg.blend, 0, 1);
+    const be = 0.5 - 0.5 * Math.cos(Math.PI * bu);
+    if (st.blendFromZ !== undefined) {
+      zTarget = lerp(st.blendFromZ, zTarget, be);
+      pitchTarget = lerp(st.blendFromP, pitchTarget, be);
+    }
+    st.zTgt = zTarget;
+    st.pTgt = pitchTarget;
+    const aZ = 1 - Math.exp(-dt / cfg.tau), aP = 1 - Math.exp(-dt / cfg.tau);
+    if (st.zc === null) { st.zc = zTarget; st.pitch = pitchTarget; }
+    // 一阶滤波（目标已由支撑组切换的余弦过渡平滑，输出速度连续，不做逐帧速度限幅）
+    st.zc += (zTarget - st.zc) * aZ;
+    st.pitch += (pitchTarget - st.pitch) * aP;
+    st.psi = p.psi;
+    st.pos = [p.x, p.y, st.zc];
+    st.R = bodyRot(p.psi, st.pitch);
+  };
+
+  // 足端：目标 -> IK -> FK（实际足端由关节决定）
+  const updateLegs = () => {
+    const Rt = matT(st.R);
+    for (const leg of st.legs) {
+      let W;
+      if (leg.mode === 'stance') {
+        const x = leg.anchor[0] + leg.delta[0], y = leg.anchor[1] + leg.delta[1];
+        W = [x, y, H(x, y)];
+      } else {
+        const e = ease(leg.u);
+        W = [lerp(leg.P0[0], leg.P1[0], e), lerp(leg.P0[1], leg.P1[1], e),
+          lerp(leg.P0[2], leg.P1[2], e) + swingHeight(leg.req, leg.u)];
+      }
+      const pb = matVec(Rt, v3.sub(W, st.pos));
+      const q = legIK(leg.def, pb);
+      const fb = legFK(leg.def, q);
+      const act = v3.add(st.pos, matVec(st.R, fb));
+      leg.q = q;
+      leg.clamped = q.clamped;
+      leg.actual = act;
+      leg.gap = act[2] - H(act[0], act[1]);
+    }
+  };
+
+  // 支撑足的切向滑移（相对锚点），去除表面法向分量
+  const tangentialDisp = (leg) => {
+    const d = v3.sub(leg.actual, leg.anchor);
+    const n = route.normalAt(leg.anchor[0], leg.anchor[1]);
+    const dn = v3.dot(d, n);
+    return [d[0] - dn * n[0], d[1] - dn * n[1], d[2] - dn * n[2]];
+  };
+
+  // 摩擦：身体所需地面合力，按支撑足平均分配，超出库仑上限则锚点按 kappa 滑移
+  const frictionAndSlip = () => {
+    const psi = st.psi;
+    const t = [Math.cos(psi), Math.sin(psi), 0];
+    const nL = [-Math.sin(psi), Math.cos(psi), 0];
+    const kappaArc = (st.s > route.sFlatB && st.s < route.sArc) ? 1 / cfg.turnR : 0;
+    const acc = [
+      st.dvdt * t[0] + st.v * st.v * kappaArc * nL[0],
+      st.dvdt * t[1] + st.v * st.v * kappaArc * nL[1],
+      G,
+    ];
+    const F = v3.scale(acc, cfg.mass);
+    const n = route.normalAt(st.pos[0], st.pos[1]);
+    const Nn = v3.dot(F, n);
+    const Ft = v3.sub(F, v3.scale(n, Nn));
+    const stance = st.legs.filter((l) => l.mode === 'stance');
+    if (stance.length === 0 || Nn <= 0) return;
+    const ftMag = v3.len(Ft);
+    const demand = ftMag / stance.length;
+    const cap = (cfg.mu * Nn) / stance.length;
+    const excess = demand - cap;
+    if (excess <= 0 || ftMag < 1e-12) return;
+    const dirX = -Ft[0] / ftMag, dirY = -Ft[1] / ftMag;
+    for (const leg of stance) {
+      const v = cfg.kappa * excess;
+      leg.delta[0] += dirX * v * dt;
+      leg.delta[1] += dirY * v * dt;
+    }
+    st.slideMaxMm = Math.max(st.slideMaxMm, excess * 1000 * 0);
+  };
+
+  // 记录测量
+  const measure = () => {
+    const moving = Math.abs(st.v) > 0.01;
+    let stanceCount = 0;
+    const footBody = [];
+    const Rt = matT(st.R);
+    for (const leg of st.legs) {
+      const gapMm = leg.gap * 1000;
+      if (leg.clamped) {
+        st.unreachTicks++;
+        st.unreachMaxMm = Math.max(st.unreachMaxMm, leg.q.overshoot * 1000);
+      }
+      if (leg.mode === 'stance') {
+        stanceCount++;
+        const b = matVec(Rt, v3.sub(leg.actual, st.pos));
+        footBody.push([b[0], b[1]]);
+        const seg = st.openSeg.get(leg.id);
+        if (seg) {
+          const sl = v3.len(tangentialDisp(leg)) * 1000;
+          if (sl > seg.maxSlipMm) seg.maxSlipMm = sl;
+          if (sl > st.maxSlipMm) { st.maxSlipMm = sl; st.maxSlipSeg = leg.id + '@' + st.t.toFixed(3); }
+        }
+        if (gapMm > 2) {
+          st.hoverTicks++;
+          st.hoverMaxMm = Math.max(st.hoverMaxMm, gapMm);
+        }
+      }
+      // 数值接触误差（<0.5 mm）不计为穿透；0.5 mm 以上计为穿透；5 mm 以上计为明显穿越
+      if (gapMm < -0.5) {
+        st.penTicks++;
+        st.penMaxMm = Math.max(st.penMaxMm, -gapMm);
+      }
+      if (gapMm < -5) st.penObviousTicks++;
+    }
+    st.minStance = Math.min(st.minStance, stanceCount);
+    if (moving) {
+      st.walkTicks++;
+      if (stanceCount < 3) st.supportViolationTicks++;
+      if (stanceCount >= 3) {
+        const m = hullMargin(footBody);
+        st.minMarginMm = Math.min(st.minMarginMm, m * 1000);
+      }
+    }
+  };
+
+  const finishOpenSegments = () => {
+    for (const leg of st.legs) if (st.openSeg.has(leg.id)) endSegment(leg);
+  };
+
+  initBody();
+
+  const api = {
+    cfg, route, st,
+    step() {
+      st.t += dt;
+      updateSpeed();
+      updateGait();
+      updateBody();
+      updateLegs();
+      frictionAndSlip();
+      updateLegs();
+      measure();
+      if (st.arrivedAt === null && st.frozen && Math.abs(st.s - st.sStop) < 0.005) st.arrivedAt = st.t;
+      return api;
+    },
+    setStop(s) { st.sStop = s; st.arrivedAt = null; },
+    summary() {
+      finishOpenSegments();
+      const segs = st.segments;
+      const maxSeg = segs.reduce((m, s) => (s.maxSlipMm > m.maxSlipMm ? s : m), { maxSlipMm: 0, leg: null, t0: 0 });
+      return {
+        t: st.t,
+        s: st.s,
+        v: st.v,
+        touchdowns: st.touchdowns,
+        liftoffs: st.liftoffs,
+        segments: segs.length,
+        maxSlipMm: maxSeg.maxSlipMm,
+        maxSlipLeg: maxSeg.leg,
+        minStance: st.minStance,
+        minMarginMm: st.minMarginMm,
+        supportViolationTicks: st.supportViolationTicks,
+        unreachTicks: st.unreachTicks,
+        hoverTicks: st.hoverTicks,
+        hoverMaxMm: st.hoverMaxMm,
+        penTicks: st.penTicks,
+        penObviousTicks: st.penObviousTicks,
+        penMaxMm: st.penMaxMm,
+        frozen: st.frozen,
+      };
+    },
+    segments: () => st.segments,
+  };
+  return api;
+}
+
+
+// ===== cup.mjs =====
+// 杯子与咖啡模型（无 DOM 依赖）。
+// 液体：平面自由液面 z = h + sx·x + sy·y（杯坐标系），由杯内总体积 V 唯一确定 h。
+//   有效重力：g_eff = g_world − a_cup。液面斜率按二阶阻尼振子跟随平衡斜率 s_eq = (g_eff 在杯坐标系中的 x,y)/|g_eff z|。
+//   方程：s̈ = −2ζω ṡ − ω²(s − s_eq)，ω = 2π·0.8 rad/s，ζ = 0.5（简化模型，参数对所有配置一致）。
+//   溢出：液面在杯口最高点达到杯口高度 H 时，超出部分离开杯子，计入累计洒出。
+// 账目：V（杯中） + spilled（累计洒出，包含飞行液滴与落地液迹）= V0，且 spilled 只增不减。
+
+
+const CUP = Object.freeze({ R: 0.05, H: 0.06, mShell: 0.12, rho: 1000 });
+const V_CUP = Math.PI * CUP.R * CUP.R * CUP.H;   // 471.24 mL（内腔几何容积）
+const V0 = 0.7 * V_CUP;                           // 329.87 mL（初始液量，分母）
+const OMEGA_L = 2 * Math.PI * 0.8;
+const ZETA_L = 0.5;
+const RING_N = 12;                                // 杯底接触点数量
+
+// 圆盘上 ∫ clamp(h + sm·u, 0, H) dA（u 沿液面最大坡向）。φ 积分保证对圆弧弦长精确。
+function colVol(h, sm) {
+  const R = CUP.R, H = CUP.H;
+  const N = 64;
+  let acc = 0;
+  for (let k = 0; k < N; k++) {
+    const phi = -Math.PI / 2 + ((k + 0.5) * Math.PI) / N;
+    const u = R * Math.sin(phi);
+    const c = clamp(h + sm * u, 0, H);
+    acc += Math.cos(phi) * Math.cos(phi) * c;
+  }
+  return 2 * R * R * acc * (Math.PI / N);
+}
+
+// 给定体积 V 与斜率幅值 sm，求液面中心高度 h（二分法，仅用于绘制与测量）
+function levelFor(V, sm) {
+  let lo = -CUP.R * sm - 1e-9, hi = CUP.H + CUP.R * sm;
+  for (let i = 0; i < 60; i++) {
+    const mid = 0.5 * (lo + hi);
+    if (colVol(mid, sm) < V) lo = mid; else hi = mid;
+  }
+  return 0.5 * (lo + hi);
+}
+
+function createCup() {
+  const I = (m) => [m * (3 * CUP.R * CUP.R + CUP.H * CUP.H) / 12, m * (3 * CUP.R * CUP.R + CUP.H * CUP.H) / 12, m * CUP.R * CUP.R / 2];
+  return {
+    mode: 'held',                 // held | free
+    bottom: [0, 0, 0],            // 杯底中心（held 模式由夹持器给定）
+    Rcup: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    // 液体
+    V: V0, sx: 0, sy: 0, vsx: 0, vsy: 0,
+    spilled: 0, pending: 0, spillActive: false, spillTime: 0,
+    drops: [], puddles: [], puddleVol: 0,
+    // 位置历史（用于数值加速度）
+    hist: [],
+    aCup: [0, 0, 0],
+    // 刚体（free 模式）
+    com: [0, 0, 0], q: [1, 0, 0, 0], vel: [0, 0, 0], w: [0, 0, 0],
+    mLiquid: () => CUP.rho * 0 + 0,
+    inertiaBody: I(0.45),
+    contactK: 2e4, contactC: 27, mu: 0.5,
+    maxPenetrationMm: 0, releaseTime: null,
+  };
+}
+
+// 杯子质量（壳 + 当前液体）
+function cupMass(c) { return CUP.mShell + CUP.rho * c.V; }
+
+// 杯坐标系的 3×3 旋转（由四元数）
+function quatToMat(q) {
+  const [w, x, y, z] = q;
+  return [
+    [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+    [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+    [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+  ];
+}
+
+// 液面斜率与溢出；a_cup 为杯子世界加速度，Rcup 为杯姿态
+function liquidStep(c, dt, aCup, Rcup, cupVel, rimPoint) {
+  const gW = [-aCup[0], -aCup[1], -G - aCup[2]];
+  const gC = matVec(matT(Rcup), gW);
+  const dz = Math.max(1e-6, -gC[2]);
+  const seqx = clamp(gC[0] / dz, -3, 3), seqy = clamp(gC[1] / dz, -3, 3);
+  const wn2 = OMEGA_L * OMEGA_L, damp = 2 * ZETA_L * OMEGA_L;
+  c.vsx += (-damp * c.vsx - wn2 * (c.sx - seqx)) * dt;
+  c.vsy += (-damp * c.vsy - wn2 * (c.sy - seqy)) * dt;
+  c.sx = clamp(c.sx + c.vsx * dt, -3, 3);
+  c.sy = clamp(c.sy + c.vsy * dt, -3, 3);
+  const sm = Math.hypot(c.sx, c.sy);
+  const vMax = colVol(CUP.H - CUP.R * sm, sm);  // 液面在杯口最高点达到 H 时可容纳的体积
+  c.spillActive = false;
+  if (c.V > vMax) {
+    const dV = c.V - vMax;
+    c.V = vMax;
+    c.spilled += dV;
+    c.pending += dV;
+    c.spillActive = true;
+    c.spillTime += dt;
+  }
+  // 积累到 0.02 mL 再生成液滴（液滴仍只计入一次洒出）
+  if (c.pending >= 2e-8 || (!c.spillActive && c.pending > 0)) {
+    const ux = sm > 1e-9 ? c.sx / sm : 1, uy = sm > 1e-9 ? c.sy / sm : 0;
+    const local = [CUP.R * ux, CUP.R * uy, CUP.H];
+    const rimW = v3.add(rimPoint, matVec(Rcup, local));
+    const outW = matVec(Rcup, [ux * 0.2, uy * 0.2, 0]);
+    c.drops.push({ p: rimW, v: v3.add(cupVel, outW), V: c.pending });
+    c.pending = 0;
+  }
+  return sm;
+}
+
+// 液滴飞行与落地（落地后仍只保留一次体积，记为液迹）
+function dropsStep(c, dt, surfaceZ) {
+  const keep = [];
+  for (const d of c.drops) {
+    d.v[2] -= G * dt;
+    d.p = v3.add(d.p, v3.scale(d.v, dt));
+    const hz = surfaceZ(d.p[0], d.p[1]);
+    if (d.p[2] <= hz) {
+      if (c.puddles.length > 4000) c.puddles.splice(0, 1);
+      c.puddles.push({ x: d.p[0], y: d.p[1], z: hz, V: d.V });
+      c.puddleVol += d.V;
+    } else {
+      keep.push(d);
+    }
+  }
+  c.drops = keep;
+}
+
+// 液体账目：杯中 + 累计洒出 应等于 V0
+function liquidAccounting(c) {
+  return { inCup: c.V, spilled: c.spilled, total: c.V + c.spilled, residual: c.V + c.spilled - V0 };
+}
+
+// 旋转矩阵 -> 四元数 [w, x, y, z]
+function matToQuat(R) {
+  const tr = R[0][0] + R[1][1] + R[2][2];
+  let w, x, y, z;
+  if (tr > 0) {
+    const s = Math.sqrt(tr + 1) * 2;
+    w = 0.25 * s; x = (R[2][1] - R[1][2]) / s; y = (R[0][2] - R[2][0]) / s; z = (R[1][0] - R[0][1]) / s;
+  } else if (R[0][0] > R[1][1] && R[0][0] > R[2][2]) {
+    const s = Math.sqrt(1 + R[0][0] - R[1][1] - R[2][2]) * 2;
+    w = (R[2][1] - R[1][2]) / s; x = 0.25 * s; y = (R[0][1] + R[1][0]) / s; z = (R[0][2] + R[2][0]) / s;
+  } else if (R[1][1] > R[2][2]) {
+    const s = Math.sqrt(1 + R[1][1] - R[0][0] - R[2][2]) * 2;
+    w = (R[0][2] - R[2][0]) / s; x = (R[0][1] + R[1][0]) / s; y = 0.25 * s; z = (R[1][2] + R[2][1]) / s;
+  } else {
+    const s = Math.sqrt(1 + R[2][2] - R[0][0] - R[1][1]) * 2;
+    w = (R[1][0] - R[0][1]) / s; x = (R[0][2] + R[2][0]) / s; y = (R[1][2] + R[2][1]) / s; z = 0.25 * s;
+  }
+  return [w, x, y, z];
+}
+
+// 杯身与竖直方向的夹角（弧度）
+function tiltOf(Rcup) {
+  return Math.acos(clamp(Rcup[2][2], -1, 1));
+}
+
+// 释放后的刚体接触：杯底 12 个接触点，罚函数法线力 + 库仑摩擦（粘滞上限），半隐式欧拉积分
+// 接触面：桌面（若在桌面投影内）或地面高度
+function freeStep(c, dt, surfaceZ, kN = c.contactK, cN = c.contactC) {
+  const m = cupMass(c);
+  const Rq = quatToMat(c.q);
+  const Ib = c.inertiaBody;            // 杯坐标系主惯量（壳 + 液体按同一圆柱近似）
+  const com = c.com, vel = c.vel, w = c.w;
+  let F = [0, 0, -m * G];
+  let T = [0, 0, 0];
+  let maxPen = 0;
+  for (let k = 0; k < RING_N; k++) {
+    const a = (2 * Math.PI * k) / RING_N;
+    const rb = [CUP.R * Math.cos(a), CUP.R * Math.sin(a), -CUP.H / 2];
+    const rw = matVec(Rq, rb);
+    const p = v3.add(com, rw);
+    const hz = surfaceZ(p[0], p[1]);
+    const pen = hz - p[2];
+    if (pen <= 0) continue;
+    maxPen = Math.max(maxPen, pen);
+    const vp = v3.add(vel, v3.cross(w, rw));
+    const Fnz = Math.max(0, kN * pen - cN * vp[2]);
+    const sp = Math.hypot(vp[0], vp[1]);
+    const fmag = Math.min(c.mu * Fnz, 50 * sp);
+    const fx = sp > 1e-12 ? (-fmag * vp[0]) / sp : 0;
+    const fy = sp > 1e-12 ? (-fmag * vp[1]) / sp : 0;
+    const Fk = [fx, fy, Fnz];
+    F = v3.add(F, Fk);
+    T = v3.add(T, v3.cross(rw, Fk));
+  }
+  // 线运动
+  const mm = m;
+  for (let i = 0; i < 3; i++) vel[i] += (F[i] / mm) * dt;
+  for (let i = 0; i < 3; i++) com[i] += vel[i] * dt;
+  // 角运动（机体系）
+  const wb = matVec(matT(Rq), w);
+  const tb = matVec(matT(Rq), T);
+  const Iw = [Ib[0] * wb[0], Ib[1] * wb[1], Ib[2] * wb[2]];
+  const cr = v3.cross(wb, Iw);
+  const dwb = [(tb[0] - cr[0]) / Ib[0], (tb[1] - cr[1]) / Ib[1], (tb[2] - cr[2]) / Ib[2]];
+  const wbNew = [wb[0] + dwb[0] * dt, wb[1] + dwb[1] * dt, wb[2] + dwb[2] * dt];
+  const wNew = matVec(Rq, wbNew);
+  for (let i = 0; i < 3; i++) w[i] = wNew[i];
+  // 四元数积分 q̇ = 0.5 (0, w) ⊗ q
+  const [q0, q1, q2, q3] = c.q;
+  const [p0, p1, p2, p3] = [0, w[0], w[1], w[2]];
+  const dq = [
+    0.5 * (p0 * q0 - p1 * q1 - p2 * q2 - p3 * q3),
+    0.5 * (p0 * q1 + p1 * q0 + p2 * q3 - p3 * q2),
+    0.5 * (p0 * q2 - p1 * q3 + p2 * q0 + p3 * q1),
+    0.5 * (p0 * q3 + p1 * q2 - p2 * q1 + p3 * q0),
+  ];
+  const qn = [q0 + dq[0] * dt, q1 + dq[1] * dt, q2 + dq[2] * dt, q3 + dq[3] * dt];
+  const nq = Math.hypot(qn[0], qn[1], qn[2], qn[3]);
+  c.q = qn.map((x) => x / nq);
+  c.maxPenetrationMm = Math.max(c.maxPenetrationMm, maxPen * 1000);
+  return maxPen;
+}
+
+// 杯底中心（自由刚体：质心减去半高沿杯轴方向）
+function cupBottomFree(c) {
+  const Rq = quatToMat(c.q);
+  const up = matVec(Rq, [0, 0, CUP.H / 2]);
+  return v3.sub(c.com, up);
+}
+
+
+
+
+// ===== trial.mjs =====
+// 单次试跑：步行 -> 机械臂夹持托盘放杯 -> 释放 -> 撤离 -> 后退 0.40 m -> 3 s 窗口。
+// 所有数值由仿真状态计算，不设置 isDelivered 之类的标签。
+
+
+
+
+
+// ---------- 机械臂：躯干上的两段臂（各 0.17 m），末端为夹持托盘（夹持点为杯底中心） ----------
+const ARM = Object.freeze({ shoulder: [0.12, 0, 0.05], L1: 0.17, L2: 0.17 });
+const CARRY_B = Object.freeze([0.00, 0, 0.14]);    // 行走携带位（躯干坐标，避开肩部竖直轴奇点）
+const STOW_B = Object.freeze([-0.02, 0, 0.16]);    // 撤离后的收起位（躯干坐标）
+const GRIP = Object.freeze({ mu: 0.5, forcePerPad: 10, pads: 3 }); // 夹垫摩擦与每片夹力 (N)
+const HOLD_S = 3.0;
+const RETREAT_M = 0.40;
+const SETTLE_S = 0.3;
+const LIFT_M = 0.10;           // 释放后托盘抬升高度（桌面以上）
+const CTRL = Object.freeze({ kp: 6.0, vmax: 0.25, amax: 0.8, tolXY: 0.002, tolZ: 0.002, press: 0.005 });
+const PHASE_LIMIT = { approach: 8, descend: 8, settle: 1, lift: 6, back: 6, stow: 6 };
+
+function arm2(r, z) {
+  const L1 = ARM.L1, L2 = ARM.L2;
+  let rr = r, zz = z;
+  let d = Math.hypot(rr, zz);
+  const dMax = (L1 + L2) * 0.9995;
+  let clamped = false, over = 0;
+  if (d > dMax) { clamped = true; over = d - dMax; const k = dMax / d; rr *= k; zz *= k; d = dMax; }
+  if (d < 1e-6) { rr = 1e-6; d = Math.hypot(rr, zz); }
+  const beta = Math.atan2(zz, rr);
+  const cosA = (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d);
+  const alpha = Math.acos(clamp(cosA, -1, 1));
+  const th1 = beta + alpha;
+  const kr = L1 * Math.cos(th1), kz = L1 * Math.sin(th1);
+  const th2 = Math.atan2(zz - kz, rr - kr);
+  return { th1, th2, clamped, over };
+}
+
+// 躯干坐标系中的夹持点 -> 臂关节 -> 实际夹持点（躯干坐标）
+function armSolve(Pb, prevPsi) {
+  const sh = ARM.shoulder;
+  const w = [Pb[0] - sh[0], Pb[1] - sh[1], Pb[2] - sh[2]];
+  const rh = Math.hypot(w[0], w[1]);
+  const psi = rh > 1e-6 ? Math.atan2(w[1], w[0]) : prevPsi;
+  const q = arm2(rh, w[2]);
+  const r = ARM.L1 * Math.cos(q.th1) + ARM.L2 * Math.cos(q.th2);
+  const z = ARM.L1 * Math.sin(q.th1) + ARM.L2 * Math.sin(q.th2);
+  return {
+    psi, th1: q.th1, th2: q.th2, clamped: q.clamped, over: q.over,
+    holderB: [sh[0] + r * Math.cos(psi), sh[1] + r * Math.sin(psi), sh[2] + z],
+  };
+}
+
+// 腿式里程计：支撑足的标记位置减去由关节求得的足端躯干坐标，得到躯干位置估计。
+// 无滑移时等于真实位置；支撑足滑移 δ 时估计偏差约为 −δ（均值）。
+function estimateBodyPos(st) {
+  let sx = 0, sy = 0, sz = 0, n = 0;
+  for (const l of st.legs) {
+    if (l.mode !== 'stance' || !l.q) continue;
+    const pb = legFK(l.def, l.q);
+    const w = matVec(st.R, pb);
+    sx += l.anchor[0] - w[0]; sy += l.anchor[1] - w[1]; sz += l.anchor[2] - w[2]; n++;
+  }
+  return n ? [sx / n, sy / n, sz / n] : st.pos.slice();
+}
+
+function createTrial(opts = {}) {
+  const o = { h: 0.05, vCmd: 0.25, mu: 0.8, offset: [0, 0], snapDt: 0.02, ...opts };
+  const walker = createWalker({ h: o.h, vCmd: o.vCmd, mu: o.mu, stride: STRIDE });
+  const route = walker.route;
+  const L = route.L;
+  const timeLimit = (1.5 * L) / o.vCmd + 10;
+  const dt = walker.cfg.dt;
+  const cup = createCup();
+  const TOP = TABLE.top;
+  const target = { x: TARGET_NOMINAL.x + o.offset[0], y: TARGET_NOMINAL.y + o.offset[1], z: TOP };
+  const surfaceZ = (x, y) => floorHeight(x, y, route);
+  const inTable = (x, y) => x >= TABLE.x0 && x <= TABLE.x1 && y >= TABLE.y0 && y <= TABLE.y1;
+
+  const st = walker.st;
+  const b2w = (pb) => v3.add(st.pos, matVec(st.R, pb));
+
+  const arm = {
+    mode: 'carry',       // carry | track | stow_follow
+    B: CARRY_B.slice(),  // 指令夹持点（躯干坐标系）
+    vel: [0, 0, 0],      // 指令夹持点速度（世界系，track 模式）
+    target: null,        // track 模式的世界目标
+    holder: b2w(CARRY_B),// 实际夹持点（物理）
+    psi: 0,
+    pressing: false,
+    unreachCount: 0, overMm: 0, maxSpeed: 0,
+    gripRatioMax: 0,
+  };
+  arm.psi = armSolve(CARRY_B, 0).psi;
+
+  const S = {
+    t: 0, step: 0, phase: 'walk', phaseT0: 0,
+    walkDoneT: null, contactT: null, contactErrMm: null, releaseT: null, withdrawnT: null,
+    retreatStartT: null, retreatDoneT: null, holdStartT: null, holdEndT: null,
+    timedOut: false, failReason: null, finished: false,
+    holdMaxDevMm: 0, holdMaxTiltDeg: 0, tilt3sMaxDeg: 0, finalErrMm: null, finalBottom: null,
+    penTableMaxMm: 0, fellMm: 0, placedOnTable: false, releaseBottomZ: null,
+    events: [], snaps: [], nextSnap: 0,
+  };
+  const ev = (type, detail = {}) => S.events.push({ t: +S.t.toFixed(4), type, ...detail });
+  ev('start', { targetXY: [target.x, target.y], timeLimitS: +timeLimit.toFixed(2), tableTopM: TOP });
+
+  const hist = [];
+  const HN = 10;
+
+  const fail = (reason) => {
+    S.failReason = reason;
+    S.finished = true;
+    ev('failed', { reason });
+  };
+
+  // 夹持器控制（指令量为躯干坐标系中的夹持点 arm.B，保证模式切换时物理位置连续）：
+  //  carry / stow_follow：刚性跟随躯干；
+  //  track：以估计躯干位置 est 为参照，对世界目标做比例控制（速度上限 vmax）。
+  // 物理夹持点 = 真实躯干位置 + R·IK(B)。估计误差因此直接进入放杯误差。
+  const updateArm = () => {
+    if (arm.mode === 'carry') {
+      arm.B = CARRY_B.slice();
+    } else if (arm.mode === 'stow_follow') {
+      // 保持当前躯干坐标指令不变（与躯干刚性一起移动），切换时不产生跳变
+    } else if (arm.mode === 'track') {
+      const est = estimateBodyPos(st);
+      const Pcur = v3.add(est, matVec(st.R, arm.B));
+      const dx = v3.sub(arm.target, Pcur);
+      const d = v3.len(dx);
+      const vDes = d > 1e-9 ? v3.scale(dx, Math.min(CTRL.vmax, CTRL.kp * d) / d) : [0, 0, 0];
+      // 加速度限制（0.5 m/s^2）
+      const dv = v3.sub(vDes, arm.vel);
+      const dvn = v3.len(dv);
+      const maxDv = CTRL.amax * dt;
+      const dvLim = dvn > maxDv ? v3.scale(dv, maxDv / dvn) : dv;
+      arm.vel = v3.add(arm.vel, dvLim);
+      const Pnew = v3.add(Pcur, v3.scale(arm.vel, dt));
+      arm.B = matVec(matT(st.R), v3.sub(Pnew, est));
+    }
+    const sol = armSolve(arm.B, arm.psi);
+    arm.psi = sol.psi;
+    arm.joints = { psi: sol.psi, th1: sol.th1, th2: sol.th2 };
+    if (sol.clamped) { arm.unreachCount++; arm.overMm = Math.max(arm.overMm, sol.over * 1000); }
+    const prev = arm.holder;
+    let holder = v3.add(st.pos, matVec(st.R, sol.holderB));
+    arm.pressing = false;
+    if (cup.mode === 'held' && inTable(holder[0], holder[1]) && holder[2] < TOP) {
+      holder = [holder[0], holder[1], TOP];   // 杯底被桌面托住，夹持器只能压到桌面
+      arm.pressing = true;
+    }
+    arm.holder = holder;
+    const v = v3.len(v3.sub(holder, prev)) / dt;
+    arm.maxSpeed = Math.max(arm.maxSpeed, v);
+  };
+
+  const reached = (P, tol) => v3.len(v3.sub(arm.holder, P)) <= tol;
+
+  // 杯子：夹持期间跟随夹持点；释放后为自由刚体
+  const updateCup = () => {
+    if (cup.mode === 'held') {
+      // 托盘为自平衡万向托架：杯身保持竖直，只随躯干航向转动；躯干俯仰与横滚由托架吸收
+      cup.bottom = arm.holder.slice();
+      cup.Rcup = rotZ(st.psi);
+    } else {
+      cup.bottom = cupBottomFree(cup);
+      cup.Rcup = quatToMat(cup.q);
+    }
+    hist.push(cup.bottom.slice());
+    if (hist.length > 2 * HN + 1) hist.shift();
+    let a = [0, 0, 0], vel = [0, 0, 0];
+    if (hist.length === 2 * HN + 1) {
+      const p0 = hist[0], p1 = hist[HN], p2 = hist[2 * HN];
+      const tau = HN * dt;
+      a = [0, 1, 2].map((i) => (p2[i] - 2 * p1[i] + p0[i]) / (tau * tau));
+      vel = [0, 1, 2].map((i) => (p2[i] - p1[i]) / tau);
+    }
+    cup.aCup = a;
+    return { a, vel };
+  };
+
+  const gripCheck = (a) => {
+    const m = cupMass(cup);
+    const req = m * Math.hypot(a[0], a[1], a[2] + G);     // 竖直支撑所需摩擦力
+    const cap = GRIP.mu * GRIP.forcePerPad * GRIP.pads;
+    arm.gripRatioMax = Math.max(arm.gripRatioMax, req / cap);
+  };
+
+  const measure = () => {
+    const bottom = cup.mode === 'held' ? cup.bottom : cupBottomFree(cup);
+    const R = cup.mode === 'held' ? rotZ(st.psi) : quatToMat(cup.q);
+    const tiltDeg = (tiltOf(R) * 180) / Math.PI;
+    const errMm = Math.hypot(bottom[0] - target.x, bottom[1] - target.y) * 1000;
+    if (cup.mode === 'free' && inTable(bottom[0], bottom[1])) {
+      S.penTableMaxMm = Math.max(S.penTableMaxMm, (TOP - bottom[2]) * 1000);
+    }
+    if (S.releaseBottomZ !== null && cup.mode === 'free') {
+      S.fellMm = Math.max(S.fellMm, (S.releaseBottomZ - bottom[2]) * 1000);
+    }
+    if (S.releaseT !== null && S.t - S.releaseT <= HOLD_S + 1e-9) {
+      S.tilt3sMaxDeg = Math.max(S.tilt3sMaxDeg, tiltDeg);
+    }
+    if (S.phase === 'hold') {
+      S.holdMaxDevMm = Math.max(S.holdMaxDevMm, errMm);
+      S.holdMaxTiltDeg = Math.max(S.holdMaxTiltDeg, tiltDeg);
+    }
+    return { bottom, tiltDeg, errMm };
+  };
+
+  const snapshot = () => {
+    const legs = st.legs.map((l) => ({
+      id: l.id, mode: l.mode, x: +l.actual[0].toFixed(5), y: +l.actual[1].toFixed(5), z: +l.actual[2].toFixed(5),
+      anchor: l.anchor.map((x) => +x.toFixed(5)), gapMm: +(l.gap * 1000).toFixed(3), clamped: l.clamped,
+      contact: l.mode === 'stance' && Math.abs(l.gap) < 0.0005 ? 'terrain' : (l.mode === 'stance' ? 'stance_lost' : 'air'),
+    }));
+    const bottom = cup.mode === 'held' ? cup.bottom : cupBottomFree(cup);
+    const R = cup.mode === 'held' ? st.R : quatToMat(cup.q);
+    S.snaps.push({
+      t: +S.t.toFixed(4), step: S.step, phase: S.phase, s: +st.s.toFixed(5), v: +st.v.toFixed(5),
+      body: { x: +st.pos[0].toFixed(5), y: +st.pos[1].toFixed(5), z: +st.pos[2].toFixed(5), psiDeg: +(st.psi * 180 / Math.PI).toFixed(3), pitchDeg: +(st.pitch * 180 / Math.PI).toFixed(3) },
+      legs,
+      holder: arm.holder.map((x) => +x.toFixed(5)),
+      cup: {
+        mode: cup.mode, bottom: bottom.map((x) => +x.toFixed(5)), tiltDeg: +(tiltOf(R) * 180 / Math.PI).toFixed(3),
+        inCupMl: +(cup.V * 1e6).toFixed(4), spilledMl: +(cup.spilled * 1e6).toFixed(4),
+        surfaceSlope: [+cup.sx.toFixed(4), +cup.sy.toFixed(4)], drops: cup.drops.length,
+      },
+      target: [target.x, target.y, target.z],
+      load: { heldByArm: cup.mode === 'held', armPressingTable: arm.pressing, restingOnTable: cup.mode === 'free' && cup.bottom[2] - TOP < 0.002 },
+    });
+  };
+
+  const api = {
+    o, walker, route, L, timeLimit, cup, arm, S, target,
+    get st() { return st; },
+    step() {
+      if (S.finished) return api;
+      S.step++;
+      S.t = +(S.t + dt).toFixed(10);
+      walker.step();
+
+      // ----- 阶段机 -----
+      if (S.phase === 'walk' && st.frozen && Math.abs(st.s - L) < 0.005) {
+        S.walkDoneT = S.t;
+        ev('walk_done', { s: +st.s.toFixed(4) });
+        arm.mode = 'track';
+        arm.target = [target.x, target.y, TOP + LIFT_M];
+        S.phase = 'approach'; S.phaseT0 = S.t;
+        ev('approach_start', { dist: +v3.len(v3.sub(arm.target, arm.holder)).toFixed(4) });
+      }
+
+      const phaseAge = S.t - S.phaseT0;
+      if (S.phase === 'approach') {
+        if (reached(arm.target, CTRL.tolXY)) {
+          arm.target = [target.x, target.y, TOP - CTRL.press];
+          S.phase = 'descend'; S.phaseT0 = S.t; ev('descend_start');
+        } else if (phaseAge > PHASE_LIMIT.approach) return fail('approach_timeout');
+      } else if (S.phase === 'descend') {
+        const xyErr = Math.hypot(arm.holder[0] - target.x, arm.holder[1] - target.y);
+        const onTable = arm.holder[2] <= TOP + CTRL.tolZ;
+        if (onTable && S.contactT === null) {
+          S.contactT = S.t;
+          S.contactErrMm = xyErr * 1000;
+          ev('table_contact', { xyErrMm: +(xyErr * 1000).toFixed(3) });
+        }
+        if (onTable && xyErr <= CTRL.tolXY) {
+          S.phase = 'settle'; S.phaseT0 = S.t; ev('settled_on_table', { xyErrMm: +(xyErr * 1000).toFixed(3) });
+        } else if (phaseAge > PHASE_LIMIT.descend) return fail('descend_timeout');
+      } else if (S.phase === 'settle') {
+        if (phaseAge >= SETTLE_S) {
+          // 释放：承重从夹持器转移到桌面
+          cup.mode = 'free';
+          cup.com = v3.add(cup.bottom, matVec(st.R, [0, 0, CUP.H / 2]));
+          cup.q = matToQuat(rotZ(st.psi));
+          cup.vel = [0, 0, 0];
+          cup.w = [0, 0, 0];
+          S.releaseT = S.t;
+          // 释放瞬间：指令点与物理夹持点对齐（去掉桌面托住时的压入量），速度清零，避免跳变
+          arm.B = matVec(matT(st.R), v3.sub(arm.holder, estimateBodyPos(st)));
+          arm.vel = [0, 0, 0];
+          S.releaseBottomZ = cup.bottom[2];
+          S.placedOnTable = cup.bottom[2] - TOP < 0.002;
+          ev('release', { bottomZ: +cup.bottom[2].toFixed(6), onTable: S.placedOnTable });
+          arm.target = [target.x, target.y, TOP + LIFT_M];
+          arm.mode = 'track';
+          S.phase = 'lift'; S.phaseT0 = S.t;
+        }
+      } else if (S.phase === 'lift') {
+        if (reached(arm.target, CTRL.tolXY * 2) || phaseAge > PHASE_LIMIT.lift) {
+          if (phaseAge > PHASE_LIMIT.lift && !reached(arm.target, 0.01)) return fail('lift_timeout');
+          arm.target = [st.pos[0], st.pos[1], TOP + LIFT_M];
+          S.phase = 'back'; S.phaseT0 = S.t; ev('back_start');
+        }
+      } else if (S.phase === 'back') {
+        if (reached(arm.target, CTRL.tolXY * 2)) {
+          arm.target = b2w(STOW_B);
+          S.phase = 'stow'; S.phaseT0 = S.t; ev('stow_start');
+        } else if (phaseAge > PHASE_LIMIT.back) return fail('back_timeout');
+      } else if (S.phase === 'stow') {
+        if (reached(arm.target, CTRL.tolXY * 2)) {
+          const d = v3.len(v3.sub(arm.holder, cup.bottom));
+          S.withdrawnT = S.t;
+          ev('withdrawn', { distFromCupMm: +(d * 1000).toFixed(1) });
+          arm.mode = 'stow_follow';
+          walker.setStop(L - RETREAT_M);
+          S.retreatStartT = S.t;
+          S.phase = 'retreat'; S.phaseT0 = S.t;
+          ev('retreat_start', { toS: +(L - RETREAT_M).toFixed(4) });
+        } else if (phaseAge > PHASE_LIMIT.stow) return fail('stow_timeout');
+      } else if (S.phase === 'retreat') {
+        if (st.frozen && Math.abs(st.s - (L - RETREAT_M)) < 0.005) {
+          S.retreatDoneT = S.t;
+          S.holdStartT = S.t;
+          S.phase = 'hold'; S.phaseT0 = S.t;
+          ev('hold_start', { retreatM: +(L - st.s).toFixed(4) });
+        }
+      } else if (S.phase === 'hold' && S.t - S.holdStartT >= HOLD_S - 1e-9) {
+        S.holdEndT = S.t;
+        const m = measure();
+        S.finalErrMm = m.errMm;
+        S.finalBottom = m.bottom;
+        S.phase = 'done';
+        S.finished = true;
+        ev('hold_end', { errMm: +m.errMm.toFixed(3), tiltDeg: +m.tiltDeg.toFixed(3) });
+      }
+
+      if (!S.finished && S.t > timeLimit) {
+        S.timedOut = true;
+        S.finished = true;
+        ev('timeout', { phase: S.phase, s: +st.s.toFixed(4) });
+      }
+
+      // ----- 夹持器、杯子、液体 -----
+      updateArm();
+      const { a, vel } = updateCup();
+      if (cup.mode === 'held' && !arm.pressing) gripCheck(a);
+      if (cup.mode === 'free') {
+        const sub = 5;
+        for (let i = 0; i < sub; i++) freeStep(cup, dt / sub, surfaceZ);
+      }
+      const bottom = cup.mode === 'held' ? cup.bottom : cupBottomFree(cup);
+      const Rcup = cup.mode === 'held' ? rotZ(st.psi) : quatToMat(cup.q);
+      liquidStep(cup, dt, a, Rcup, vel, bottom);
+      dropsStep(cup, dt, surfaceZ);
+      measure();
+      if (S.t >= S.nextSnap) { snapshot(); S.nextSnap = S.t + o.snapDt; }
+      return api;
+    },
+    result() {
+      const sum = walker.summary();
+      const acc = liquidAccounting(cup);
+      const finalBottom = S.finalBottom || (cup.mode === 'held' ? cup.bottom : cupBottomFree(cup));
+      const remainingPct = (cup.V / V0) * 100;
+      const placedOK = S.placedOnTable && S.contactT !== null;
+      const crit = {
+        routeInTime: S.phase === 'done' && !S.timedOut && !S.failReason,
+        slipLe3mm: sum.maxSlipMm <= 3,
+        noObviousPenetration: sum.penObviousTicks === 0 && S.penTableMaxMm < 5,
+        noHoverPropulsion: sum.hoverTicks === 0 && sum.supportViolationTicks === 0,
+        placedWithoutFall: placedOK && S.fellMm < 1,
+        coffeeAtLeast90: remainingPct >= 90,
+        errorLe10mm: S.finalErrMm !== null && S.finalErrMm <= 10,
+        tiltLe5deg: S.tilt3sMaxDeg <= 5,
+      };
+      const allPass = Object.values(crit).every(Boolean);
+      let status;
+      if (S.timedOut) status = '超时';
+      else if (S.failReason) status = '失败';
+      else if (!S.finished) status = '未运行';
+      else if (allPass) status = '完成';
+      else status = '失败';
+      const inFlightMl = cup.drops.reduce((acc2, d) => acc2 + d.V, 0) * 1e6;
+      return {
+        status,
+        failReason: S.failReason,
+        config: { h: o.h, vCmd: o.vCmd, mu: o.mu, offset: o.offset, routeL: +L.toFixed(4), timeLimitS: +timeLimit.toFixed(2) },
+        timing: {
+          simTimeS: +S.t.toFixed(3), walkDoneS: S.walkDoneT, retreatDoneS: S.retreatDoneT, holdEndS: S.holdEndT,
+          avgWalkSpeedMs: S.walkDoneT ? +(L / S.walkDoneT).toFixed(4) : null,
+        },
+        slip: { maxSlipMm: +sum.maxSlipMm.toFixed(3), maxSlipLeg: sum.maxSlipLeg, segments: sum.segments, touchdowns: sum.touchdowns },
+        walkChecks: {
+          minStance: sum.minStance, minMarginMm: +sum.minMarginMm.toFixed(1), supportViolationTicks: sum.supportViolationTicks,
+          unreachTicks: sum.unreachTicks, hoverTicks: sum.hoverTicks, penObviousTicks: sum.penObviousTicks, penMaxMm: +sum.penMaxMm.toFixed(3),
+        },
+        coffee: {
+          initialMl: +(V0 * 1e6).toFixed(2), remainingMl: +(cup.V * 1e6).toFixed(2), remainingPct: +remainingPct.toFixed(3),
+          spilledMl: +(cup.spilled * 1e6).toFixed(3), inFlightMl: +inFlightMl.toFixed(3), puddlesMl: +(cup.puddleVol * 1e6).toFixed(3),
+          accountingResidualMl: +(acc.residual * 1e6).toFixed(9), spillTimeS: +cup.spillTime.toFixed(3),
+        },
+        placement: {
+          contactAtS: S.contactT, releaseAtS: S.releaseT, placedOnTable: S.placedOnTable,
+          contactXyErrMm: S.contactErrMm === null ? null : +S.contactErrMm.toFixed(3),
+          finalErrMm: S.finalErrMm === null ? null : +S.finalErrMm.toFixed(3),
+          finalBottomXY: finalBottom ? [+finalBottom[0].toFixed(5), +finalBottom[1].toFixed(5)] : null,
+          holdMaxDevMm: +S.holdMaxDevMm.toFixed(3), holdMaxTiltDeg: +S.holdMaxTiltDeg.toFixed(3),
+          tilt3sMaxDeg: +S.tilt3sMaxDeg.toFixed(3), tablePenMaxMm: +S.penTableMaxMm.toFixed(4), fellMm: +S.fellMm.toFixed(4),
+          gripRatioMax: +arm.gripRatioMax.toFixed(4), armUnreachTicks: arm.unreachCount, armMaxSpeedMs: +arm.maxSpeed.toFixed(4),
+        },
+        criteria: crit,
+        allPass,
+        events: S.events,
+        selfReported: '作品自报测量，待独立复核',
+      };
+    },
+    snapshots: () => S.snaps,
+    // 实时干预：改指令速度（walker 每步读取 cfg.vCmd；超时上限仍按开始时的速度计算）
+    setSpeed(v) { walker.cfg.vCmd = v; ev('set_speed', { vCmdMs: v }); },
+    // 目标偏移：只能在进入末段平路、尚未开始下降时应用（walk 阶段且 s >= 弧段起点）
+    setOffset(dx, dy) {
+      if (!(S.phase === 'walk' && st.s >= route.sArc)) return { ok: false, reason: '偏移只能在进入末段平路且尚未下降放杯前应用' };
+      if (Math.abs(dx) > 0.02 + 1e-9 || Math.abs(dy) > 0.02 + 1e-9) return { ok: false, reason: '偏移超出 ±20 mm' };
+      target.x = TARGET_NOMINAL.x + dx; target.y = TARGET_NOMINAL.y + dy;
+      ev('set_offset', { dxMm: dx * 1000, dyMm: dy * 1000 });
+      return { ok: true };
+    },
+  };
+  // 初始姿态：夹持点与臂关节即时求解（界面首帧可见）
+  updateArm();
+  updateCup();
+  return api;
+}
+
+
+// ===== view.mjs =====
+// 浏览器界面：WebGL 绘制、轨道相机、控制面板、HUD、3×3 验收、倾杯校验、状态导出。
+// 仿真状态全部来自 trial.mjs；界面只读取数值，不改写判定。
+
+// ---------- 矩阵 ----------
+function mat4Perspective(fovy, aspect, near, far) {
+  const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+  return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+}
+function mat4LookAt(e, c, u) {
+  let zx = e[0] - c[0], zy = e[1] - c[1], zz = e[2] - c[2];
+  let l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l;
+  let xx = u[1] * zz - u[2] * zy, xy = u[2] * zx - u[0] * zz, xz = u[0] * zy - u[1] * zx;
+  l = Math.hypot(xx, xy, xz); xx /= l; xy /= l; xz /= l;
+  const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+  return new Float32Array([
+    xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
+    -(xx * e[0] + xy * e[1] + xz * e[2]), -(yx * e[0] + yy * e[1] + yz * e[2]), -(zx * e[0] + zy * e[1] + zz * e[2]), 1,
+  ]);
+}
+function mat4Mul(a, b) {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+    let s = 0;
+    for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k];
+    o[c * 4 + r] = s;
+  }
+  return o;
+}
+
+// ---------- 网格生成（每帧按物体姿态生成三角形与线段） ----------
+class Scene {
+  constructor() { this.tri = []; this.tranTri = []; this.lines = []; }
+  clear() { this.tri.length = 0; this.tranTri.length = 0; this.lines.length = 0; }
+  push(arr, a, n, c, alpha) { arr.push(a[0], a[1], a[2], n[0], n[1], n[2], c[0], c[1], c[2], alpha); }
+  triangle(a, b, c, col, alpha = 1) {
+    const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    const l = Math.hypot(n[0], n[1], n[2]) || 1;
+    n = [n[0] / l, n[1] / l, n[2] / l];
+    const arr = alpha < 1 ? this.tranTri : this.tri;
+    this.push(arr, a, n, col, alpha); this.push(arr, b, n, col, alpha); this.push(arr, c, n, col, alpha);
+  }
+  quad(a, b, c, d, col, alpha = 1) { this.triangle(a, b, c, col, alpha); this.triangle(a, c, d, col, alpha); }
+  // 有向盒子：中心 c，旋转 R（3×3 行主序），半尺寸 h
+  box(c, R, h, col, alpha = 1) {
+    const corner = (sx, sy, sz) => [0, 1, 2].map((i) => c[i] + R[i][0] * sx * h[0] + R[i][1] * sy * h[1] + R[i][2] * sz * h[2]);
+    const F = (sx, sy, sz) => corner(sx, sy, sz);
+    const faces = [
+      [[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]],
+      [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]],
+      [[-1, 1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1]],
+      [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]],
+      [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]],
+      [[-1, -1, -1], [-1, 1, -1], [1, 1, -1], [1, -1, -1]],
+    ];
+    for (const f of faces) this.quad(F(...f[0]), F(...f[1]), F(...f[2]), F(...f[3]), col, alpha);
+  }
+  // 两点间的杆件（方盒）
+  rod(p, q, r, col, alpha = 1) {
+    const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+    const L = Math.hypot(d[0], d[1], d[2]);
+    if (L < 1e-9) return;
+    const u = [d[0] / L, d[1] / L, d[2] / L];
+    const ref = Math.abs(u[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+    let v = [u[1] * ref[2] - u[2] * ref[1], u[2] * ref[0] - u[0] * ref[2], u[0] * ref[1] - u[1] * ref[0]];
+    const lv = Math.hypot(v[0], v[1], v[2]); v = v.map((x) => x / lv);
+    const w = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const R = [[v[0], w[0], u[0]], [v[1], w[1], u[1]], [v[2], w[2], u[2]]];
+    this.box([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], R, [r, r, L / 2], col, alpha);
+  }
+  // 圆柱（轴向 ax 单位向量，中心 c）
+  cylinder(c, ax, rad, hgt, col, alpha = 1, seg = 20) {
+    const ref = Math.abs(ax[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+    let u = [ax[1] * ref[2] - ax[2] * ref[1], ax[2] * ref[0] - ax[0] * ref[2], ax[0] * ref[1] - ax[1] * ref[0]];
+    const lu = Math.hypot(u[0], u[1], u[2]); u = u.map((x) => x / lu);
+    const w = [ax[1] * u[2] - ax[2] * u[1], ax[2] * u[0] - ax[0] * u[2], ax[0] * u[1] - ax[1] * u[0]];
+    const top = [0, 1, 2].map((i) => c[i] + ax[i] * hgt / 2), bot = [0, 1, 2].map((i) => c[i] - ax[i] * hgt / 2);
+    const ring = (o, k) => { const a = (2 * Math.PI * k) / seg; return [0, 1, 2].map((i) => o[i] + rad * (Math.cos(a) * u[i] + Math.sin(a) * w[i])); };
+    for (let k = 0; k < seg; k++) {
+      const a0 = ring(bot, k), a1 = ring(bot, k + 1), b0 = ring(top, k), b1 = ring(top, k + 1);
+      this.quad(a0, a1, b1, b0, col, alpha);
+    }
+  }
+  line(a, b, col, alpha = 1) { this.lines.push(a[0], a[1], a[2], col[0], col[1], col[2], alpha, b[0], b[1], b[2], col[0], col[1], col[2], alpha); }
+}
+
+const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+const C = {
+  floor: hex('#2a2f38'), grid: hex('#3d4654'), curb: hex('#f2b134'), ramp: hex('#6b7a8f'), step: hex('#8a97aa'),
+  table: hex('#9c6b3f'), tableTop: hex('#b98252'), body: hex('#4f8fd6'), leg: hex('#dfe6ef'), footOK: hex('#5cd66b'),
+  footBad: hex('#ff4d4d'), anchor: hex('#ffd23f'), arm: hex('#c3ccd9'), pad: hex('#25303d'), cup: hex('#ffffff'),
+  coffee: hex('#6b3b1f'), liquidTop: hex('#8a4e27'), drop: hex('#5a2e15'), puddle: hex('#3f2110'), ring: hex('#58d1ff'),
+  target: hex('#ff5a5a'), measure: hex('#ffd23f'), slipLine: hex('#ff9f1c'),
+};
+const I3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+const rotZm = (a) => [[Math.cos(a), -Math.sin(a), 0], [Math.sin(a), Math.cos(a), 0], [0, 0, 1]];
+const mv3 = (R, v) => [0, 1, 2].map((i) => R[i][0] * v[0] + R[i][1] * v[1] + R[i][2] * v[2]);
+const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+
+// ---------- 地形（静态） ----------
+function buildStatic(sc, route, h) {
+  const W = 0.45;
+  const z = (s) => route.zAt(s);
+  const seg = (s0, s1, z0, z1, col) => {
+    // 走廊地面条带：沿中心线（直线段）
+    const p = (s, sign, zz) => { const q = route.pose(s); const nx = -Math.sin(q.psi), ny = Math.cos(q.psi); return [q.x + sign * W * nx, q.y + sign * W * ny, zz]; };
+    sc.quad(p(s0, -1, z0), p(s0, 1, z0), p(s1, 1, z1), p(s1, -1, z1), col);
+  };
+  seg(0, route.s1, 0, 0, C.ramp);
+  // 斜坡
+  seg(route.s1, route.s2, 0, 3 * h, C.ramp);
+  seg(route.s2, route.s3, 3 * h, 3 * h, C.ramp);
+  for (let k = 0; k < 2; k++) {
+    const s0 = route.s3 + k * 0.2, s1 = s0 + 0.2, zt = (2 - k) * h;
+    seg(s0, s1, zt, zt, C.step);
+    // 立面
+    const q = route.pose(s1);
+    const nx = -Math.sin(q.psi), ny = Math.cos(q.psi);
+    const a = [q.x - W * nx, q.y - W * ny, zt], b = [q.x + W * nx, q.y + W * ny, zt];
+    const bb = [b[0], b[1], zt - h], aa = [a[0], a[1], zt - h];
+    sc.quad(a, b, bb, aa, C.step);
+  }
+  seg(route.sSteps, route.sFlatB, 0, 0, C.ramp);
+  seg(route.sFlatB, route.sArc, 0, 0, C.ramp);
+  seg(route.sArc, route.L, 0, 0, C.ramp);
+  // 走廊边界（黄色路缘）
+  const curb = (s0, s1) => {
+    const pts = [];
+    for (let i = 0; i <= 12; i++) pts.push(route.pose(s0 + ((s1 - s0) * i) / 12));
+    return pts;
+  };
+  const edge = (sign) => {
+    const pts = curb(0, route.L);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p = pts[i], q = pts[i + 1];
+      const nx = -Math.sin(p.psi), ny = Math.cos(p.psi);
+      const nx2 = -Math.sin(q.psi), ny2 = Math.cos(q.psi);
+      sc.line([p.x + sign * W * nx, p.y + sign * W * ny, 0.002], [q.x + sign * W * nx2, q.y + sign * W * ny2, 0.002], C.curb);
+    }
+  };
+  edge(1); edge(-1);
+  // 桌子
+  const T = { x0: 3.0, x1: 3.6, y0: 1.55, y1: 1.95, top: 0.26 };
+  const tc = [(T.x0 + T.x1) / 2, (T.y0 + T.y1) / 2];
+  sc.box([tc[0], tc[1], T.top - 0.01], I3, [0.3, 0.2, 0.005], C.tableTop);
+  for (const [x, y] of [[T.x0 + 0.03, T.y0 + 0.03], [T.x1 - 0.03, T.y0 + 0.03], [T.x0 + 0.03, T.y1 - 0.03], [T.x1 - 0.03, T.y1 - 0.03]]) {
+    sc.box([x, y, T.top / 2 - 0.005], I3, [0.012, 0.012, T.top / 2 - 0.005], C.table);
+  }
+  // 地面网格线
+  for (let x = -0.5; x <= 4.0; x += 0.5) sc.line([x, -1.0, 0], [x, 2.2, 0], C.grid, 0.5);
+  for (let y = -1.0; y <= 2.2; y += 0.5) sc.line([-0.5, y, 0], [4.0, y, 0], C.grid, 0.5);
+  // 靶心（5、10、20 mm 参考圈）
+  const tz = T.top + 0.0006;
+  const ring = (r, col) => {
+    for (let i = 0; i < 48; i++) {
+      const a0 = (2 * Math.PI * i) / 48, a1 = (2 * Math.PI * (i + 1)) / 48;
+      sc.line([3.3 + r * Math.cos(a0), 1.68 + r * Math.sin(a0), tz], [3.3 + r * Math.cos(a1), 1.68 + r * Math.sin(a1), tz], col);
+    }
+  };
+  ring(0.005, C.ring); ring(0.010, C.ring); ring(0.020, C.ring);
+  sc.line([3.27, 1.68, tz], [3.33, 1.68, tz], C.target); sc.line([3.3, 1.65, tz], [3.3, 1.71, tz], C.target);
+  return { T };
+}
+
+// ---------- 主程序 ----------
+function startApp(root) {
+  const canvas = root.querySelector('#gl');
+  const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
+  if (!gl) { root.querySelector('#hud').textContent = 'WebGL 不可用'; return; }
+
+  const vsSrc = `attribute vec3 aPos; attribute vec3 aNor; attribute vec4 aCol; uniform mat4 uVP; varying vec3 vN; varying vec4 vC;
+    void main(){ gl_Position = uVP * vec4(aPos,1.0); vN = aNor; vC = aCol; }`;
+  const fsSrc = `precision mediump float; varying vec3 vN; varying vec4 vC; uniform vec3 uL;
+    void main(){ vec3 n = normalize(vN); float d = max(dot(n, normalize(uL)), 0.0); float d2 = max(dot(n, normalize(vec3(-0.4,-0.3,0.5))), 0.0);
+      vec3 c = vC.rgb * (0.38 + 0.5*d + 0.12*d2); gl_FragColor = vec4(c, vC.a); }`;
+  const lvs = `attribute vec3 aPos; attribute vec4 aCol; uniform mat4 uVP; varying vec4 vC; void main(){ gl_Position = uVP*vec4(aPos,1.0); vC = aCol; }`;
+  const lfs = `precision mediump float; varying vec4 vC; void main(){ gl_FragColor = vC; }`;
+  const mk = (vs, fs) => {
+    const p = gl.createProgram();
+    for (const [t, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  };
+  const prog = mk(vsSrc, fsSrc), lprog = mk(lvs, lfs);
+  const vbo = gl.createBuffer(), lbo = gl.createBuffer();
+
+  // ----- 状态 -----
+  const ui = {
+    v: 0.25, h: 0.05, mu: 0.8, offset: [0, 0], running: false, slow: false, measure: true,
+    cam: { yaw: -0.7, pitch: 0.6, dist: 5.0, center: [1.7, 0.6, 0.1], follow: false, zoom: false },
+    trial: null, simAcc: 0, lastFrame: performance.now(), frameCount: 0, hudT: 0,
+    panelResults: null, panelRunning: false,
+  };
+  let trial = null;
+  const newTrial = () => {
+    route = makeRoute(ui.h);
+    trial = createTrial({ h: ui.h, vCmd: ui.v, mu: ui.mu, offset: ui.offset, snapDt: 0.02 });
+    ui.simAcc = 0;
+    return trial;
+  };
+  let route = makeRoute(ui.h);
+  const sc = new Scene();
+
+  const cfgId = () => `h${ui.h}-v${ui.v}-mu${ui.mu}-off${ui.offset.map((x) => (x * 1000).toFixed(1)).join('_')}mm`;
+
+  // ----- 相机 -----
+  const camState = () => {
+    const c = ui.cam;
+    let center = c.center;
+    if (c.follow && trial) center = [trial.st.pos[0], trial.st.pos[1], trial.st.pos[2] * 0.6];
+    const dist = c.zoom ? 0.55 : c.dist;
+    const eye = [center[0] + dist * Math.cos(c.pitch) * Math.cos(c.yaw), center[1] + dist * Math.cos(c.pitch) * Math.sin(c.yaw), center[2] + dist * Math.sin(c.pitch)];
+    return { eye, center };
+  };
+  const preset = (name) => {
+    const c = ui.cam;
+    c.follow = false; c.zoom = false;
+    if (name === 'side') { c.yaw = -Math.PI / 2; c.pitch = 0.12; c.dist = 3.6; c.center = [1.9, 0.4, 0.15]; }
+    if (name === 'top') { c.yaw = -Math.PI / 2; c.pitch = 1.45; c.dist = 4.0; c.center = [1.9, 0.6, 0]; }
+    if (name === 'orbit') { c.yaw = -0.7; c.pitch = 0.6; c.dist = 5.0; c.center = [1.7, 0.6, 0.1]; }
+    if (name === 'follow') { c.follow = true; c.pitch = 0.4; c.dist = 1.2; }
+    if (name === 'zoom') { c.zoom = true; c.follow = true; c.pitch = 0.35; }
+  };
+
+  // 输入
+  let drag = null;
+  canvas.addEventListener('mousedown', (e) => { drag = { x: e.clientX, y: e.clientY, pan: e.shiftKey || e.button === 2 }; });
+  window.addEventListener('mouseup', () => { drag = null; });
+  window.addEventListener('mousemove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (drag.pan) {
+      const s = ui.cam.dist * 0.0015;
+      ui.cam.center[0] -= dx * s * Math.sin(ui.cam.yaw) * 1.0; ui.cam.center[1] += dx * s * Math.cos(ui.cam.yaw);
+      ui.cam.center[2] += dy * s;
+    } else {
+      ui.cam.yaw -= dx * 0.005;
+      ui.cam.pitch = Math.max(-0.2, Math.min(1.5, ui.cam.pitch + dy * 0.005));
+    }
+    ui.cam.follow = ui.cam.follow && !drag.pan;
+  });
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); ui.cam.dist = Math.max(0.3, Math.min(8, ui.cam.dist * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // ----- 绘制当前试跑状态 -----
+  const drawRobot = (tr) => {
+    const st = tr.st;
+    const P = st.pos, R = st.R;
+    const toW = (b) => add3(P, mv3(R, b));
+    // 躯干
+    sc.box(P, R, [0.18, 0.10, 0.03], C.body);
+    // 腿：髋 -> 股关节 -> 膝 -> 足
+    for (const leg of st.legs) {
+      const d = leg.def;
+      const q = leg.q;
+      if (!q) continue;   // 首步前尚未求解
+      const hip = toW([d.mx, d.my, 0]);
+      const F = [d.mx + 0.05 * Math.cos(q.psi), d.my + 0.05 * Math.sin(q.psi), 0];
+      const fw = toW(F);
+      const kb = [F[0] + 0.14 * Math.cos(q.th1) * Math.cos(q.psi), F[1] + 0.14 * Math.cos(q.th1) * Math.sin(q.psi), 0.14 * Math.sin(q.th1)];
+      const kw = toW(kb);
+      const foot = leg.actual;
+      sc.rod(hip, fw, 0.008, C.leg);
+      sc.rod(fw, kw, 0.011, C.leg);
+      sc.rod(kw, foot, 0.009, C.leg);
+      const bad = leg.gap < -0.0005 || leg.gap > 0.002 && leg.mode === 'stance';
+      sc.box(foot, I3, [0.011, 0.011, 0.011], bad ? C.footBad : C.footOK);
+      if (leg.mode === 'stance') {
+        sc.box(leg.anchor, I3, [0.007, 0.007, 0.002], C.anchor);
+        if (ui.measure) sc.line(leg.anchor, foot, C.slipLine);
+      }
+    }
+    // 机械臂
+    const sh = toW(ARM_SH);
+    const j = tr.arm.joints;
+    if (j) {
+      const el = toW([ARM_SH[0] + 0.17 * Math.cos(j.th1) * Math.cos(j.psi), ARM_SH[1] + 0.17 * Math.cos(j.th1) * Math.sin(j.psi), ARM_SH[2] + 0.17 * Math.sin(j.th1)]);
+      const hd = tr.arm.holder;
+      sc.rod(sh, el, 0.012, C.arm);
+      sc.rod(el, hd, 0.010, C.arm);
+    }
+  };
+
+  const drawCup = (tr) => {
+    const c = tr.cup;
+    const bottom = c.mode === 'held' ? c.bottom : cupBottomFree(c);
+    const Rc = c.mode === 'held' ? rotZm(tr.st.psi) : quatToMat(c.q);
+    const axis = [Rc[0][2], Rc[1][2], Rc[2][2]];
+    const mid = add3(bottom, [axis[0] * 0.03, axis[1] * 0.03, axis[2] * 0.03]);
+    // 杯体（透明）与杯口
+    sc.cylinder(mid, axis, 0.052, 0.06, C.cup, 0.16);
+    // 夹垫（三片）
+    if (c.mode === 'held') {
+      for (let k = 0; k < 3; k++) {
+        const a = (2 * Math.PI * k) / 3;
+        const p = add3(bottom, mv3(Rc, [0.056 * Math.cos(a), 0.056 * Math.sin(a), 0.03]));
+        sc.box(p, Rc, [0.006, 0.006, 0.012], C.pad);
+      }
+    }
+    // 液面（杯坐标系 z = h + sx x + sy y，裁剪到杯内圆）
+    const sm = Math.hypot(c.sx, c.sy);
+    const hLvl = levelFor(c.V, sm);
+    const ux = sm > 1e-9 ? c.sx / sm : 0, uy = sm > 1e-9 ? c.sy / sm : 0;
+    const N = 18;
+    const pt = (x, y) => {
+      const hz = Math.min(CUP.H - 1e-4, Math.max(0, hLvl + c.sx * x + c.sy * y));
+      return add3(bottom, mv3(Rc, [x, y, hz]));
+    };
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j < N; j++) {
+        const x0 = -0.05 + (0.1 * i) / N, x1 = -0.05 + (0.1 * (i + 1)) / N;
+        const y0 = -0.05 + (0.1 * j) / N, y1 = -0.05 + (0.1 * (j + 1)) / N;
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+        if (cx * cx + cy * cy > 0.05 * 0.05) continue;
+        const p00 = pt(x0, y0), p10 = pt(x1, y0), p11 = pt(x1, y1), p01 = pt(x0, y1);
+        sc.quad(p00, p10, p11, p01, C.coffee, 0.95);
+      }
+    }
+    // 液滴与液迹
+    for (const d of c.drops.slice(-400)) sc.box(d.p, I3, [0.0025, 0.0025, 0.0025], C.drop);
+    for (const pz of c.puddles.slice(-600)) {
+      const r = Math.sqrt(pz.V / (Math.PI * 0.001));
+      const cc = [pz.x, pz.y, pz.z + 0.0004];
+      const seg = 14;
+      for (let k = 0; k < seg; k++) {
+        const a0 = (2 * Math.PI * k) / seg, a1 = (2 * Math.PI * (k + 1)) / seg;
+        sc.triangle(cc, [cc[0] + r * Math.cos(a0), cc[1] + r * Math.sin(a0), cc[2]], [cc[0] + r * Math.cos(a1), cc[1] + r * Math.sin(a1), cc[2]], C.puddle, 0.9);
+      }
+    }
+    if (ui.measure) sc.line(bottom, [tr.target.x, tr.target.y, tr.target.z], C.measure);
+  };
+
+  const render = () => {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (canvas.width !== w * devicePixelRatio || canvas.height !== h * devicePixelRatio) {
+      canvas.width = w * devicePixelRatio; canvas.height = h * devicePixelRatio;
+    }
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0.09, 0.11, 0.14, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const { eye, center } = camState();
+    const P = mat4Perspective(0.72, canvas.width / canvas.height, 0.01, 50);
+    const V = mat4LookAt(eye, center, [0, 0, 1]);
+    const VP = mat4Mul(P, V);
+
+    sc.clear();
+    buildStatic(sc, route, ui.h);
+    if (trial) { drawRobot(trial); drawCup(trial); }
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.useProgram(prog);
+    const uVP = gl.getUniformLocation(prog, 'uVP'), uL = gl.getUniformLocation(prog, 'uL');
+    gl.uniformMatrix4fv(uVP, false, VP);
+    gl.uniform3f(uL, 0.5, -0.3, 0.9);
+    const drawTris = (arr, alpha) => {
+      if (!arr.length) return;
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.DYNAMIC_DRAW);
+      const stride = 10 * 4;
+      const aP = gl.getAttribLocation(prog, 'aPos'), aN = gl.getAttribLocation(prog, 'aNor'), aC = gl.getAttribLocation(prog, 'aCol');
+      gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(aN); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, stride, 12);
+      gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 4, gl.FLOAT, false, stride, 24);
+      gl.drawArrays(gl.TRIANGLES, 0, arr.length / 10);
+    };
+    // 不透明三角形：把 alpha 写入颜色通道 4 作为 1
+    drawTris(sc.tri, 1);
+    // 透明三角形
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    drawTris(sc.tranTri, 0.5);
+    gl.depthMask(true); gl.disable(gl.BLEND);
+    // 线段
+    gl.useProgram(lprog);
+    gl.uniformMatrix4fv(gl.getUniformLocation(lprog, 'uVP'), false, VP);
+    if (sc.lines.length) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, lbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(sc.lines), gl.DYNAMIC_DRAW);
+      const aP = gl.getAttribLocation(lprog, 'aPos'), aC = gl.getAttribLocation(lprog, 'aCol');
+      gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 28, 0);
+      gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 4, gl.FLOAT, false, 28, 12);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.drawArrays(gl.LINES, 0, sc.lines.length / 7);
+      gl.disable(gl.BLEND);
+    }
+    // 生成的三角形数组需要用于绘制：拆分透明与不透明数据
+  };
+
+  // ----- 面板与 HUD -----
+  const $ = (id) => root.querySelector('#' + id);
+  const fmt = (x, d = 2) => (x === null || x === undefined || Number.isNaN(x) ? '—' : Number(x).toFixed(d));
+  const hud = () => {
+    const tr = trial;
+    if (!tr) return;
+    const st = tr.st, S = tr.S, cup = tr.cup;
+    const lines = [
+      `状态 ${S.finished ? (tr.result().status) : '进行中'}   阶段 ${S.phase}`,
+      `模拟时间 ${fmt(S.t, 2)} s  （超时上限 ${fmt(tr.timeLimit, 2)} s）`,
+      `指令速度 ${fmt(tr.walker.cfg.vCmd, 3)} m/s   实际速度 ${fmt(st.v, 3)} m/s   路段 ${fmt(st.s, 3)} / ${fmt(tr.L, 3)} m`,
+      `支撑足滑移（全程最大）${fmt(tr.walker.summary().maxSlipMm, 2)} mm   支撑段 ${tr.walker.summary().segments}`,
+      `穿透：明显 ${tr.walker.summary().penObviousTicks} 帧，最大 ${fmt(tr.walker.summary().penMaxMm, 2)} mm`,
+      `咖啡：杯中 ${fmt(cup.V * 1e6, 2)} mL（相对初始 ${fmt((cup.V / V0) * 100, 2)}%）`,
+      `累计洒出 ${fmt(cup.spilled * 1e6, 3)} mL   空中 ${fmt(cup.drops.reduce((a, d) => a + d.V, 0) * 1e6, 3)} mL   地面液迹 ${fmt(cup.puddleVol * 1e6, 3)} mL`,
+      `杯底到目标：${S.finalErrMm !== null ? fmt(S.finalErrMm, 3) + ' mm（3 s 结束）' : fmt(Math.hypot(cup.bottom ? cup.bottom[0] - tr.target.x : 0, cup.bottom ? cup.bottom[1] - tr.target.y : 0) * 1000, 3) + ' mm（当前）'}`,
+      `撤去承重后最大倾角 ${fmt(S.tilt3sMaxDeg, 3)}°（3 s 内）`,
+      `目标偏移 dx ${fmt(tr.target.x - TARGET_NOMINAL.x, 4)} m  dy ${fmt(tr.target.y - TARGET_NOMINAL.y, 4)} m`,
+      `作品自报测量，待独立复核`,
+    ];
+    $('hud').textContent = lines.join('\n');
+  };
+
+  // 3×3 验收
+  const cellId = (v, h) => `c_${String(v).replace('.', '')}_${String(h).replace('.', '')}`;
+  const runPanel = async () => {
+    if (ui.panelRunning) return;
+    ui.panelRunning = true;
+    $('panelBtn').disabled = true;
+    const rows = [];
+    for (const v of [0.15, 0.25, 0.35]) for (const h of [0.03, 0.05, 0.07]) {
+      const cell = $(cellId(v, h));
+      cell.textContent = '运行中…';
+      await new Promise((r) => setTimeout(r, 0));
+      const tr = createTrial({ h, vCmd: v, mu: ui.mu, offset: [0, 0], snapDt: 1e9 });
+      let g = 0; while (!tr.S.finished && g < 3000000) { tr.step(); g++; }
+      const r = tr.result();
+      rows.push({ v, h, r });
+      const pct = fmt(r.coffee.remainingPct, 2), err = r.placement.finalErrMm === null ? '—' : fmt(r.placement.finalErrMm, 3);
+      cell.innerHTML = `<b>${r.status}</b><br>用时 ${fmt(r.timing.simTimeS, 1)} s / 限 ${fmt(r.config.timeLimitS, 1)}<br>滑移 ${fmt(r.slip.maxSlipMm, 2)} mm<br>咖啡 ${pct}%<br>放杯误差 ${err} mm`;
+      cell.className = 'cell ' + (r.status === '完成' ? 'ok' : r.status === '未运行' ? '' : 'bad');
+    }
+    ui.panelResults = rows;
+    ui.panelRunning = false;
+    $('panelBtn').disabled = false;
+    $('panelNote').textContent = '3×3 完成。每格独立重置运行；数值为作品自报测量，待独立复核。门槛以试跑口径列出，正式横评前需由出题者冻结。';
+  };
+
+  // 倾杯校验（仅液体模型，独立杯子，不影响正式试跑）
+  const runTiltCheck = () => {
+    const c = createCup();
+    const dt = 0.0005;
+    const seq = [[0, 2], [15, 3], [25, 3], [0, 3]];
+    const out = [];
+    for (const [deg, secs] of seq) {
+      const th = (deg * Math.PI) / 180;
+      const Rc = rotYm(th);
+      const n = Math.round(secs / dt);
+      for (let i = 0; i < n; i++) liquidStep(c, dt, [0, 0, 0], Rc, [0, 0, 0], [0, 0, 0]);
+      const sm = Math.hypot(c.sx, c.sy);
+      out.push(`倾角 ${deg}° 保持 ${secs} s：液面斜率 ${fmt(sm, 4)}（理论 ${fmt(Math.tan(th), 4)}），杯中 ${fmt(c.V * 1e6, 2)} mL，累计洒出 ${fmt(c.spilled * 1e6, 3)} mL`);
+    }
+    const acc = liquidAccounting(c);
+    out.push(`体积账目残差 ${fmt(acc.residual * 1e6, 9)} mL（杯中 + 洒出 − 初始）`);
+    out.push('校验结束，正式试跑已用新杯重置。');
+    $('tiltOut').textContent = out.join('\n');
+    newTrial();
+  };
+
+  // 状态导出
+  const exportJSON = () => {
+    const tr = trial;
+    if (!tr) return;
+    const res = tr.result();
+    const payload = {
+      schema: 'hexapod-delivery-export/1',
+      configId: cfgId(),
+      config: { h: ui.h, vCmd: ui.v, mu: ui.mu, offset_m: ui.offset, routeLengthM: tr.L, timeLimitS: tr.timeLimit, tableTopM: TABLE.top, target: [tr.target.x, tr.target.y, tr.target.z], cupInnerRadiusM: CUP.R, cupInnerHeightM: CUP.H, initialLiquidMl: V0 * 1e6 },
+      model: MODEL_NOTE,
+      selfReported: '作品自报测量，待独立复核',
+      physicsSteps: tr.S.step,
+      simTimeS: tr.S.t,
+      result: res,
+      events: res.events,
+      snapshots: tr.snapshots(),
+    };
+    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `hexapod-${cfgId()}-${Date.now()}.json`;
+    a.click();
+  };
+
+  // ----- 控件绑定 -----
+  $('btnRun').onclick = () => { ui.running = !ui.running; $('btnRun').textContent = ui.running ? '暂停' : '开始'; };
+  $('btnStep').onclick = () => { ui.running = false; $('btnRun').textContent = '开始'; if (trial && !trial.S.finished) for (let i = 0; i < 10; i++) trial.step(); };
+  $('btnSlow').onclick = () => { ui.slow = !ui.slow; $('btnSlow').textContent = ui.slow ? '正常速度' : '0.25倍慢放'; };
+  $('btnReset').onclick = () => { ui.running = false; $('btnRun').textContent = '开始'; newTrial(); };
+  $('selV').onchange = (e) => {
+    ui.v = Number(e.target.value);
+    if (trial && !trial.S.finished) { trial.setSpeed(ui.v); $('note').textContent = `已在线改为 ${ui.v} m/s（超时上限仍为开始时的值）。`; }
+    else { newTrial(); }
+  };
+  $('selH').onchange = (e) => { ui.h = Number(e.target.value); newTrial(); $('note').textContent = '台阶高度变更需重置（地形在初始化时确定）。'; };
+  $('btnOffset').onclick = () => {
+    const dx = Number($('offX').value) / 1000, dy = Number($('offY').value) / 1000;
+    if (!trial) return;
+    const r = trial.setOffset(dx, dy);
+    $('note').textContent = r.ok ? `目标偏移已应用：dx ${$('offX').value} mm，dy ${$('offY').value} mm。` : r.reason;
+    if (r.ok) ui.offset = [dx, dy];
+  };
+  $('btnMeasure').onclick = () => { ui.measure = !ui.measure; $('btnMeasure').textContent = ui.measure ? '关闭测量层' : '打开测量层'; };
+  for (const [id, name] of [['camSide', 'side'], ['camTop', 'top'], ['camOrbit', 'orbit'], ['camFollow', 'follow'], ['camZoom', 'zoom']]) {
+    $(id).onclick = () => preset(name);
+  }
+  $('panelBtn').onclick = () => { runPanel(); };
+  $('tiltBtn').onclick = () => { runTiltCheck(); };
+  $('exportBtn').onclick = exportJSON;
+
+  // ----- 主循环 -----
+  const frame = (now) => {
+    const real = Math.min(0.05, (now - ui.lastFrame) / 1000);
+    ui.lastFrame = now;
+    if (trial && ui.running && !trial.S.finished) {
+      const scale = ui.slow ? 0.25 : 1;
+      ui.simAcc += real * scale;
+      let steps = Math.floor(ui.simAcc / trial.walker.cfg.dt);
+      steps = Math.min(steps, 400);
+      ui.simAcc -= steps * trial.walker.cfg.dt;
+      for (let i = 0; i < steps && !trial.S.finished; i++) trial.step();
+      if (trial.S.finished) { ui.running = false; $('btnRun').textContent = '开始'; $('note').textContent = `试跑结束：${trial.result().status}`; }
+    }
+    render();
+    if (now - ui.hudT > 200) { ui.hudT = now; hud(); }
+    requestAnimationFrame(frame);
+  };
+
+  // 3×3 格子占位
+  const grid = $('grid');
+  grid.innerHTML = '';
+  for (const v of [0.15, 0.25, 0.35]) for (const h of [0.03, 0.05, 0.07]) {
+    const d = document.createElement('div');
+    d.className = 'cell';
+    d.id = cellId(v, h);
+    d.textContent = `${v} m/s · h=${h} · 未运行`;
+    grid.appendChild(d);
+  }
+  newTrial();
+  // QA 参数：?advance=秒 在载入时把试跑推进到指定模拟时间（仅用于检查画面）
+  const adv = Number(new URLSearchParams(location.search).get('advance') || 0);
+  if (adv > 0) { const n = Math.round(Math.min(adv, 60) / trial.walker.cfg.dt); for (let i = 0; i < n && !trial.S.finished; i++) trial.step(); }
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('panel') === '1') runPanel();
+  if (qs.get('tilt') === '1') runTiltCheck();
+  requestAnimationFrame(frame);
+}
+
+function rotYm(a) { const c = Math.cos(a), s = Math.sin(a); return [[c, 0, s], [0, 1, 0], [-s, 0, c]]; }
+const ARM_SH = [0.12, 0, 0.05];
+const MODEL_NOTE = '见 README：运动学精确足端；摩擦为库仑上限+滑移速度律；咖啡为平面液面+二阶阻尼振子（f=0.8 Hz, ζ=0.5）；托架自平衡；机械臂为比例控制+加速度限制。';
+
+startApp(document.body);
+</script>
+</body>
+</html>

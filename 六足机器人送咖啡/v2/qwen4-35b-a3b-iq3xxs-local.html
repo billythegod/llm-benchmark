@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>六足机械快递员 · 三维送咖啡任务（单文件作品）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #14171c; color: #dfe4ea;
+    font: 13px/1.5 "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  #app { display: flex; width: 100%; height: 100%; }
+  #main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  #toolbar { height: 34px; display: flex; align-items: center; gap: 6px; padding: 0 8px;
+    background: #21262e; border-bottom: 1px solid #333; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
+  #toolbar button, #toolbar select { background: #2d343e; color: #dfe4ea; border: 1px solid #444;
+    border-radius: 4px; padding: 3px 8px; cursor: pointer; font-size: 12px; }
+  #toolbar button:hover { background: #3a424e; }
+  #toolbar label { font-size: 12px; color: #aab2bd; display: inline-flex; align-items: center; gap: 2px; }
+  #cvwrap { flex: 1; position: relative; min-height: 0; }
+  #cv { display: block; background: #1a1e24; }
+  #hud { position: absolute; left: 10px; top: 10px; background: rgba(15,18,22,0.82); border: 1px solid #3a424e;
+    border-radius: 6px; padding: 8px 10px; font-size: 12px; pointer-events: none; max-width: 46%; }
+  #hud div { margin: 1px 0; }
+  #hud .big { color: #ffd166; }
+  #panel { width: 372px; min-width: 372px; height: 100%; overflow-y: auto; background: #1c2128;
+    border-left: 1px solid #333; padding: 10px; }
+  .sec { background: #21262e; border: 1px solid #333; border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; }
+  .sec h3 { font-size: 13px; color: #7ec8e3; margin-bottom: 6px; border-bottom: 1px solid #333; padding-bottom: 3px; }
+  .sec .row { margin: 2px 0; }
+  .kv { color: #ffd166; }
+  #batchGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .cell { background: #171b21; border: 1px solid #3a424e; border-radius: 4px; padding: 4px; font-size: 11px; text-align: center; }
+  .cell b { color: #7ec8e3; font-size: 10px; }
+  .scroll { max-height: 130px; overflow-y: auto; font-size: 11px; background: #171b21; border: 1px solid #333;
+    border-radius: 4px; padding: 4px; }
+  .note { color: #8a93a0; font-size: 11px; }
+  input[type=range] { width: 100%; }
+  .warn { color: #f39c12; }
+  code { color: #9ece6a; font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="main">
+    <div id="toolbar">
+      <button id="btnStart">▶ 开始</button>
+      <button id="btnPause">⏸ 暂停</button>
+      <button id="btnStep">⏭ 逐步</button>
+      <button id="btnSlow">0.25×慢放</button>
+      <button id="btnReset">↺ 重置</button>
+      <span>速度</span>
+      <select id="selSpeed">
+        <option value="0.15">0.15 m/s</option>
+        <option value="0.25" selected>0.25 m/s</option>
+        <option value="0.35">0.35 m/s</option>
+      </select>
+      <span>台阶h</span>
+      <select id="selH">
+        <option value="0.03">3 cm</option>
+        <option value="0.05" selected>5 cm</option>
+        <option value="0.07">7 cm</option>
+      </select>
+      <button id="btnViewReset">全景</button>
+      <button id="btnFollow">跟随机器人</button>
+      <button id="btnCup">聚焦杯子</button>
+      <button id="btnTarget">聚焦靶心</button>
+      <label><input type="checkbox" id="layMarkers" checked>足印</label>
+      <label><input type="checkbox" id="laySlip" checked>滑移线</label>
+      <label><input type="checkbox" id="layStains" checked>液迹</label>
+      <label><input type="checkbox" id="layCollide">碰撞轮廓</label>
+      <label><input type="checkbox" id="layHud" checked>测量HUD</label>
+      <button id="btnTiltTest">静态倾杯校验</button>
+      <button id="btnExportState">导出状态</button>
+      <button id="btnExportEvents">导出事件</button>
+    </div>
+    <div id="cvwrap">
+      <canvas id="cv"></canvas>
+      <div id="hud">
+        <div class="big" id="h_phase">待机</div>
+        <div id="h_cfg" class="note"></div>
+        <div id="h_speed"></div>
+        <div id="h_time"></div>
+        <div id="h_s"></div>
+        <div id="h_slip" class="kv"></div>
+        <div id="h_slip2"></div>
+        <div id="h_coffee" class="kv"></div>
+        <div id="h_spill"></div>
+        <div id="h_place" class="kv"></div>
+        <div id="h_place2"></div>
+        <div id="h_pen"></div>
+        <div id="h_pen2" class="note"></div>
+        <div id="h_target" class="note"></div>
+        <div id="h_terr" class="note"></div>
+        <div id="h_tilt" class="warn"></div>
+      </div>
+    </div>
+  </div>
+  <div id="panel">
+    <div class="sec">
+      <h3>目标偏移（±20 mm，仅末段平路进入后、放杯下降前可改）</h3>
+      <div class="row">横向 x(mm) <input type="number" id="inpTX" value="8" step="1" style="width:70px">
+        纵向 y(mm) <input type="number" id="inpTY" value="-5" step="1" style="width:70px"></div>
+      <div class="note">默认偏移在初始化时确定，所有验收配置一致；桌面本身不移动。</div>
+    </div>
+    <div class="sec">
+      <h3>滑移测量（实测：落地标记 → 足端参考点）</h3>
+      <div class="row note">支撑段由足端与地形的实际相对位置核验，非 stance 标签。</div>
+      <div id="slipList" class="scroll"></div>
+    </div>
+    <div class="sec">
+      <h3>回放（定位最严重穿透帧等）</h3>
+      <div class="row"><input type="range" id="replay" min="0" max="0" value="0" step="1"></div>
+      <div class="row"><button id="btnLive" disabled style="background:#2d343e;color:#dfe4ea;border:1px solid #444;border-radius:4px;padding:2px 8px">返回实时</button>
+      <span class="note" id="penFrameInfo"></span></div>
+    </div>
+    <div class="sec">
+      <h3>3×3 统一验收面板（同一成品，逐一完整重置运行）</h3>
+      <div id="batchGrid"></div>
+      <div class="row" style="margin-top:6px">
+        <button id="btnBatchRun" style="background:#2d343e;color:#dfe4ea;border:1px solid #444;border-radius:4px;padding:3px 10px">运行全部 9 配置</button>
+        <button id="btnBatchClear" style="background:#2d343e;color:#dfe4ea;border:1px solid #444;border-radius:4px;padding:3px 10px">清空结果</button>
+      </div>
+      <div class="note">门槛（试跑）：滑移≤3mm；咖啡≥90%；放杯误差≤10mm；撤承重后3s倾角≤5°；无严重穿模/悬浮/虚假放杯。原始数值始终保留。本作为自报测量，待独立复核。</div>
+    </div>
+    <div class="sec">
+      <h3>事件日志（最近40条，完整导出见按钮）</h3>
+      <div id="evLog" class="scroll"></div>
+    </div>
+    <div class="sec">
+      <h3>公开近似模型与参数</h3>
+      <div class="note">
+        <b>液体（简化，非真实流体）</b>：杯坐标液面 z<sub>c</sub>=a+b·x<sub>c</sub>+c·y<sub>c</sub>，a=V/(πr²)；
+        有效重力 w=R<sup>T</sup>((0,0,−g)−a<sub>cup</sub>)；目标斜率 clamp(w<sub>x</sub>,w<sub>y</sub>)/(−w<sub>z</sub>, ±tan45°)；
+        晃动 b̈=ω₀²(b<sub>t</sub>−b)−2ζω₀ḃ，ω₀=15 rad/s，ζ=0.55；
+        溢出率=0.002·(a+r·|b|−0.06) m³/s（超过杯口时）；V+V<sub>spill</sub>=V₀ 恒成立，无补液。<br>
+        <b>步行（简化运动学）</b>：三角步态，占空比0.55，周期=2×0.08/|v|；支撑期足端世界锁定（理想无滑移），
+        滑移由标记实测；躯干高度/姿态由前后地形采样低通（τ=0.25/0.30s）；腿/臂为双连杆解析逆解。
+        所有配置使用同一模型与参数。<br>
+        <b>穿透分类</b>：≤0.5 mm 记为数值接触容差；&gt;3 mm 记为明显穿越实体；两者分开报告。<br>
+        <b>声明</b>：未提供公共测量层，本 HUD 为<span class="warn">作品自报测量，待独立复核</span>。
+        尺寸规格为任务 v2 试跑规格，非实测校准行业标准。
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+/* =====================================================================
+ * 六足机械快递员 · 三维送咖啡任务 —— 仿真核心（与 DOM 无关，可独立测试）
+ *
+ * 公开近似模型（所有测试配置一致使用）：
+ *  液体模型（简化，非真实流体求解）：
+ *   - 杯内液体用“倾斜平面”近似：杯坐标系内液面 z_c = a + b·x_c + c·y_c，
+ *     其中 a = V/(π·r²)（V 为杯中体积，r=0.05 m 为内半径），b、c 为液面斜率。
+ *   - 有效重力：w = R^T · ( (0,0,-g) - a_cup )，g=9.81 m/s²，a_cup 为杯体世界加速度，
+ *     R 为杯体姿态旋转。液面目标斜率 (bt,ct) = clamp( (w_x,w_y)/(-w_z), ±tan20° )。
+ *   - 晃动动力学（二阶阻尼系统）：b̈ = ω0²(bt-b) - 2ζω0·ḃ，ω0=15 rad/s，ζ=0.55，c 同理。
+ *   - 溢出：当液面在杯口边缘的最高点 a + r·hypot(b,c) 超过内高 H=0.06 m 时，
+ *     溢出率 = KS·(超出量)，KS=0.002 m²/s。体积只减不增，无补液。
+ *   - 记账守恒：V(杯中) + V_spill(累计洒出) = V0(初始)，V0 按内腔几何 π r² H ×70% 计算。
+ *   - 空中液滴、托盘积液、地面液迹全部计入累计洒出体积，不重复记账。
+ *  步行模型（简化运动学，不跳跃、不瞬移）：
+ *   - 三角步态，占空比 0.55，周期 T = 2·步长/|v|，步长 0.08 m；任意时刻至少 3 足接触。
+ *   - 支撑期足端世界坐标锁定（理想无滑移运动学），滑移由“落地标记→足端参考点”实测。
+ *   - 躯干高度/俯仰/横滚由前方与后方地形采样低通平滑得到，腿部双连杆解析逆解跟随。
+ * ===================================================================== */
+
+// ---------------- 数学工具 ----------------
+const clamp = (x, a, b) => x < a ? a : (x > b ? b : x);
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t * t * (3 - 2 * t);
+const hyp = Math.hypot;
+
+// ---------------- 固定常量（单位 m, s, kg 制） ----------------
+const DT = 1 / 240;                 // 物理步长
+const G = 9.81;
+const STEP_LEN = 0.08;              // 单足每周期前进量
+const DUTY = 0.55;                  // 支撑相占空比
+const FOOT_R = 0.012;               // 足端球半径
+const L1 = 0.14, L2 = 0.14;         // 两段主腿段，合计 0.28 m
+const STZ = 0.20;                   // 躯干中心离地高度
+const TORSO_L = 0.36, TORSO_W = 0.20, TORSO_H = 0.07;
+const HIPX = [0.12, 0.0, -0.12];    // 髋关节纵向偏置（前/中/后）
+const HIPY = 0.10;                  // 髋关节横向偏置
+const FOOT_Y = 0.20;                // 足端横向位置（全横向足展 0.40+足宽 < 0.70 m）
+const PASS_W = 0.90;                // 通行区域宽
+const ARM_L1 = 0.16, ARM_L2 = 0.16;
+
+// 杯子：无盖圆柱形宽口透明杯，内径 0.10 m、有效内高 0.06 m
+const CUP = { ir: 0.05, H: 0.06, or: 0.056, ht: 0.07, bottom: 0.005 };
+const V0 = Math.PI * CUP.ir * CUP.ir * CUP.H * 0.7;   // 几何容量的 70% ≈ 329.87 mL
+
+// 液体模型参数（公开）
+const LIQ = { W0: 15, ZETA: 0.55, KS: 0.002, TMAX: 1.0 }; // TMAX=1.0（45°）：覆盖静态倾杯校验的 30° 工况
+
+// 终点桌（初始化确定，所有验收配置保持不变，不随交付移动）
+const TABLE = { cx: 3.30, cy: 1.75, top: 0.30, w: 0.50, d: 0.40, thick: 0.03 };
+
+// 路线水平投影总长（中心线）
+const S_TOTAL = 0.40 + 1.00 + 0.40 + 0.60 + 0.40 + (Math.PI / 2) * 0.50 + 0.80; // ≈4.3854
+const S_FINAL_START = S_TOTAL - 0.80;
+
+// 接触/穿透判定阈值（公开；数值接触容差与明显穿越分开报告）
+const PEN_NUM = 0.0005;   // ≤0.5 mm：数值接触容差内
+const PEN_SEV = 0.003;    // >3 mm：明显穿越实体
+
+// ---------------- 路线与地形 ----------------
+function buildSegs(h) {
+  return [
+    { t: 'line', x: 0.00, y: 0, dx: 1, dy: 0, len: 0.40, z0: 0, z1: 0, name: 'start' },
+    { t: 'line', x: 0.40, y: 0, dx: 1, dy: 0, len: 1.00, z0: 0, z1: 3 * h, name: 'slope' },
+    { t: 'line', x: 1.40, y: 0, dx: 1, dy: 0, len: 0.40, z0: 3 * h, z1: 3 * h, name: 'platform' },
+    { t: 'line', x: 1.80, y: 0, dx: 1, dy: 0, len: 0.20, z0: 2 * h, z1: 2 * h, name: 'tread1' },
+    { t: 'line', x: 2.00, y: 0, dx: 1, dy: 0, len: 0.20, z0: h, z1: h, name: 'tread2' },
+    { t: 'line', x: 2.20, y: 0, dx: 1, dy: 0, len: 0.20, z0: 0, z1: 0, name: 'tread3' },
+    { t: 'line', x: 2.40, y: 0, dx: 1, dy: 0, len: 0.40, z0: 0, z1: 0, name: 'flat' },
+    { t: 'arc', cx: 2.80, cy: 0.50, r: 0.50, a0: -Math.PI / 2, a1: 0, z: 0, len: Math.PI / 2 * 0.5, name: 'turn' },
+    { t: 'line', x: 3.30, y: 0.50, dx: 0, dy: 1, len: 0.80, z0: 0, z1: 0, name: 'final' },
+  ];
+}
+
+function pathPos(segs, s) {
+  s = clamp(s, 0, S_TOTAL);
+  for (const sg of segs) {
+    if (s <= sg.len + 1e-12) {
+      const u = s;
+      if (sg.t === 'line') {
+        return {
+          x: sg.x + sg.dx * u, y: sg.y + sg.dy * u,
+          z: lerp(sg.z0, sg.z1, u / sg.len),
+          yaw: Math.atan2(sg.dy, sg.dx), name: sg.name,
+        };
+      } else {
+        const th = sg.a0 + u / sg.r;
+        return {
+          x: sg.cx + sg.r * Math.cos(th), y: sg.cy + sg.r * Math.sin(th),
+          z: sg.z, yaw: Math.atan2(Math.cos(th), -Math.sin(th)), name: sg.name,
+        };
+      }
+    }
+    s -= sg.len;
+  }
+  const last = segs[segs.length - 1];
+  return { x: last.x, y: last.y + last.len, z: 0, yaw: Math.PI / 2, name: last.name };
+}
+
+// 地形高度查询：返回 {z, name} 或 null（通道外无地面）
+function groundZ(x, y, h) {
+  const hw = PASS_W / 2;
+  // 起步段前临时落脚垫（不计入路线长度）+ 直行通道
+  if (y >= -hw && y <= hw && x >= -0.30 && x <= 2.80) {
+    if (x < 0.40) return { z: 0, name: 'start' };
+    if (x < 1.40) return { z: (x - 0.40) * 3 * h, name: 'slope' };
+    if (x < 1.80) return { z: 3 * h, name: 'platform' };
+    if (x < 2.00) return { z: 2 * h, name: 'tread1' };
+    if (x < 2.20) return { z: h, name: 'tread2' };
+    if (x < 2.40) return { z: 0, name: 'tread3' };
+    return { z: 0, name: 'flat' };
+  }
+  // 90° 转弯环形通道
+  const rx = x - 2.80, ry = y - 0.50;
+  const rr = hyp(rx, ry);
+  if (rr >= 0.05 && rr <= 0.95) {
+    const th = Math.atan2(ry, rx);
+    if (th >= -Math.PI / 2 - 1e-9 && th <= 1e-9) return { z: 0, name: 'turn' };
+  }
+  // 末段平路
+  if (x >= 2.85 && x <= 3.75 && y >= 0.50 && y <= 1.70) return { z: 0, name: 'final' };
+  return null;
+}
+
+// 台阶立面（用于立面穿透检查）：[立面x, 下缘z系数, 上缘z系数]
+function risers(h) {
+  return [
+    { x: 1.80, zlo: 2 * h, zhi: 3 * h },
+    { x: 2.00, zlo: h, zhi: 2 * h },
+    { x: 2.20, zlo: 0, zhi: h },
+  ];
+}
+
+// ---------------- 状态构建 ----------------
+function mkState(opts) {
+  opts = opts || {};
+  const h = opts.h != null ? opts.h : 0.05;
+  const vCmd = opts.vCmd != null ? opts.vCmd : 0.25;
+  const st = {
+    // 配置
+    vCmd, h,
+    cfgId: 'v' + vCmd.toFixed(2) + '_h' + Math.round(h * 100) + 'cm' + (opts.tag || ''),
+    dynamic: !!opts.dynamic,
+    batch: !!opts.batch,
+    // 时间
+    t: 0, frame: 0,
+    tLimit: 1.5 * S_TOTAL / vCmd + 10,
+    // 阶段机: idle,walk,align,place,retract,backup,settle,done,timeout,failed
+    phase: 'idle', phaseT: 0,
+    running: false, finished: false, resultStatus: null,
+    // 机器人
+    s: 0, v: 0,
+    _segs: buildSegs(h),
+    _risers: risers(h),
+    pos: { x: 0, y: 0, z: STZ },
+    bodyZ: STZ, pitch: 0, roll: 0, yaw: 0,
+    // 腿: i=0..2 左(前中后), i=3..5 右(前中后)
+    legs: [],
+    markers: [], markerSeq: 0,
+    // 足端接触核验（独立于 stance 标签）
+    legContact: [false, false, false, false, false, false],
+    legSeg: [null, null, null, null, null, null],
+    segList: [],            // {leg, t0, t1, maxSlipMM}
+    segOpen: false,
+    maxSlipMM: 0,
+    floatT: 0, violations: [],
+    segVisited: {},
+    // 咖啡
+    cup: {
+      pos: { x: 0, y: 0, z: 0 }, tiltX: 0, tiltY: 0,
+      vel: { x: 0, y: 0, z: 0 }, prevVel: { x: 0, y: 0, z: 0 },
+      V: V0, spill: 0, support: 'tray',
+      b: 0, c: 0, db: 0, dc: 0,
+    },
+    stains: [], spillAcc: 0,
+    tiltTest: null,          // {t, mode:'hold', angle}
+    // 放杯
+    target: { x: TABLE.cx + (opts.tx != null ? opts.tx : 0.008), y: TABLE.cy + (opts.ty != null ? opts.ty : -0.005) },
+    targetOff: { x: (opts.tx != null ? opts.tx : 0.008), y: (opts.ty != null ? opts.ty : -0.005) },
+    armCup0: null, handPos: { x: 0, y: 0, z: 0 }, handRetractFrom: null,
+    backupFrom: 0, settleCup: null,
+    placeErrMM: null, maxDevMM: 0, maxTiltDeg: 0,
+    // 穿透
+    pen: { maxDepth: 0, maxT: 0, maxFrame: 0, kind: '', loc: '', dur: 0, curStart: -1, curKind: '', worstNum: 0 },
+    penNumMax: 0, penNumDur: 0, penNumStart: -1,
+    // 历史与事件
+    history: [], histAcc: 0,
+    events: [],
+    // 其他
+    terrainDirty: false, pendingH: null,
+  };
+  // 六条腿初始化（原地站立，双足三角支撑）
+  const phi0 = [0, 0.5, 0.5, 0, 0, 0.5]; // A={L0,R1,L2} 相位0；B={R0,L1,R2} 相位0.5
+  for (let i = 0; i < 6; i++) {
+    const side = i < 3 ? 1 : -1;
+    const fx = HIPX[i % 3] * 0.9, fy = side * FOOT_Y;
+    const g = groundZ(fx, fy, h);
+    st.legs.push({
+      side, hipX: HIPX[i % 3],
+      phi: phi0[i],
+      pos: { x: fx, y: fy, z: (g ? g.z : 0) + FOOT_R },
+      swingFrom: null, swingTo: null,
+      markerId: 0,
+    });
+    // 初始落地标记
+    st.markers.push({ id: ++st.markerSeq, x: fx, y: fy, z: g ? g.z : 0, name: g ? g.name : 'pad' });
+    st.legs[i].markerId = st.markerSeq;
+    st.legContact[i] = true;
+    st.legSeg[i] = { t0: 0, anchorX: fx, anchorY: fy, maxSlip: 0 };
+  }
+  // 初始手/杯位（托盘在身前）
+  const sh = bodyToWorld(st, 0.16, 0, 0.03);
+  st.handPos = bodyToWorld(st, 0.26, 0, 0.00);
+  st.cup.pos = { x: st.handPos.x, y: st.handPos.y, z: st.handPos.z + 0.008 };
+  st.events.push({ t: 0, type: 'init', cfg: st.cfgId, h, vCmd, target: { ...st.target } });
+  return st;
+}
+
+function bodyToWorld(st, ox, oy, oz) {
+  const c = Math.cos(st.yaw), s = Math.sin(st.yaw);
+  return {
+    x: st.pos.x + ox * c - oy * s,
+    y: st.pos.y + ox * s + oy * c,
+    z: st.pos.z + oz,
+  };
+}
+
+function logEvent(st, type, data) {
+  st.events.push(Object.assign({ t: +st.t.toFixed(4), frame: st.frame, type }, data || {}));
+  if (st.events.length > 20000) st.events.splice(0, 5000);
+}
+
+// ---------------- 阶段推进 ----------------
+function setPhase(st, p) {
+  logEvent(st, 'phase', { from: st.phase, to: p });
+  st.phase = p; st.phaseT = 0;
+}
+
+function stepSim(st, dt) {
+  if (st.finished) return;
+  st.t += dt; st.frame++;
+  st.phaseT += dt;
+
+  // ---- 指令速度 -> 实际速度（限速加减速） ----
+  let vTarget = 0;
+  if (st.phase === 'walk') vTarget = st.vCmd;
+  else if (st.phase === 'backup') vTarget = -0.6 * st.vCmd;
+  const aMax = 0.6;
+  const dv = clamp(vTarget - st.v, -aMax * dt, aMax * dt);
+  st.v += dv;
+  if (Math.abs(st.v) < 1e-4 && vTarget === 0) st.v = 0;
+
+  // ---- 静态倾杯校验模式 ----
+  if (st.tiltTest) {
+    stepTiltTest(st, dt);
+    checkTimeout(st);
+    return;
+  }
+
+  // ---- 机器人沿路线推进 ----
+  if (st.phase === 'walk' || st.phase === 'backup') {
+    st.s += st.v * dt;
+    st.s = clamp(st.s, 0, S_TOTAL);
+    if (st.phase === 'walk' && st.s >= S_TOTAL - 1e-4) {
+      st.s = S_TOTAL;
+      setPhase(st, 'align');
+    }
+  }
+  if (st.phase === 'backup' && st.backupFrom - st.s >= 0.36 - 1e-4) {
+    st.s = st.backupFrom - 0.36;
+    setPhase(st, 'settle');
+    st.settleCup = { ...st.cup.pos };
+  }
+
+  // ---- 躯干位姿 ----
+  const p = pathPos(st._segs, st.s);
+  st.pos.x = p.x; st.pos.y = p.y; st.yaw = p.yaw;
+  const fx = Math.cos(st.yaw), fy = Math.sin(st.yaw);
+  const gA = groundZ(st.pos.x + fx * 0.10, st.pos.y + fy * 0.10, st.h);
+  const gB = groundZ(st.pos.x - fx * 0.10, st.pos.y - fy * 0.10, st.h);
+  const gL = groundZ(st.pos.x - fy * 0.12, st.pos.y + fx * 0.12, st.h);
+  const gR = groundZ(st.pos.x + fy * 0.12, st.pos.y - fx * 0.12, st.h);
+  const zt = ((gA ? gA.z : p.z) + (gB ? gB.z : p.z)) / 2 + STZ;
+  st.bodyZ += (zt - st.bodyZ) * Math.min(1, dt / 0.25);
+  st.pos.z = st.bodyZ;
+  if (gA && gB) {
+    const pt = Math.atan2(gA.z - gB.z, 0.30);
+    st.pitch += (pt - st.pitch) * Math.min(1, dt / 0.30);
+  }
+  if (gL && gR) {
+    const rl = Math.atan2(gL.z - gR.z, 0.34);
+    st.roll += (rl - st.roll) * Math.min(1, dt / 0.30);
+  }
+
+  // ---- 阶段状态机 ----
+  if (st.phase === 'align' && st.phaseT >= 0.5) {
+    st.armCup0 = { ...st.cup.pos };
+    setPhase(st, 'place');
+  } else if (st.phase === 'place') {
+    stepPlace(st, dt);
+  } else if (st.phase === 'retract') {
+    stepRetract(st, dt);
+  } else if (st.phase === 'settle' && st.phaseT >= 3.0) {
+    finishRun(st);
+  }
+
+  updateLegs(st, dt);
+  updateArmAndCup(st, dt);
+  updateLiquid(st, dt);
+  verifyContacts(st);
+  pushHistory(st, dt);
+  checkRouteFlags(st);
+  checkTimeout(st);
+}
+
+function checkTimeout(st) {
+  if (st.phase !== 'done' && st.t > st.tLimit) {
+    st.finished = true; st.resultStatus = 'timeout';
+    logEvent(st, 'timeout', { tLimit: st.tLimit, t: st.t });
+  }
+}
+
+// ---- 放杯手臂序列 ----
+function stepPlace(st, dt) {
+  const T = st.target, pt = st.phaseT;
+  const above = { x: T.x, y: T.y, z: TABLE.top + 0.08 };
+  const down = { x: T.x, y: T.y, z: TABLE.top + 0.001 };
+  let cupPos;
+  if (pt < 0.7) {
+    const k = ease(pt / 0.7);
+    cupPos = {
+      x: lerp(st.armCup0.x, above.x, k),
+      y: lerp(st.armCup0.y, above.y, k),
+      z: lerp(st.armCup0.z, above.z, k) + 0.03 * Math.sin(Math.PI * k),
+    };
+  } else if (pt < 1.4) {
+    const k = ease((pt - 0.7) / 0.7);
+    cupPos = { x: lerp(above.x, down.x, k), y: lerp(above.y, down.y, k), z: lerp(above.z, down.z, k) };
+  } else {
+    cupPos = { ...down };
+    if (pt >= 1.45 && st.cup.support === 'tray') {
+      st.cup.support = 'table';
+      logEvent(st, 'cup_released', { pos: { ...st.cup.pos } });
+    }
+  }
+  st.cup.pos = cupPos;
+  st.handPos = { x: cupPos.x, y: cupPos.y, z: cupPos.z - 0.008 };
+  if (pt >= 1.55) {
+    st.handRetractFrom = { ...st.handPos };
+    setPhase(st, 'retract');
+  }
+}
+
+function stepRetract(st, dt) {
+  const pt = st.phaseT;
+  const T = st.target;
+  const above = { x: T.x, y: T.y, z: TABLE.top + 0.13 };
+  const carry = bodyToWorld(st, 0.26, 0, 0.00);
+  let hand;
+  if (pt < 0.5) {
+    const k = ease(pt / 0.5);
+    hand = { x: lerp(st.handRetractFrom.x, above.x, k), y: lerp(st.handRetractFrom.y, above.y, k), z: lerp(st.handRetractFrom.z, above.z, k) };
+  } else {
+    const k = ease((pt - 0.5) / 0.5);
+    hand = { x: lerp(above.x, carry.x, k), y: lerp(above.y, carry.y, k), z: lerp(above.z, carry.z, k) };
+  }
+  st.handPos = hand;
+  if (pt >= 1.0) {
+    st.backupFrom = st.s;
+    setPhase(st, 'backup');
+  }
+}
+
+function finishRun(st) {
+  const T = st.target;
+  const dx = st.cup.pos.x - T.x, dy = st.cup.pos.y - T.y;
+  st.placeErrMM = hyp(dx, dy) * 1000;
+  st.finished = true;
+  if (st.cup.support === 'table') {
+    st.resultStatus = 'done';
+    logEvent(st, 'done', {
+      placeErrMM: +st.placeErrMM.toFixed(3),
+      coffeeRemainML: +(st.cup.V * 1e6).toFixed(2),
+      spillML: +(st.cup.spill * 1e6).toFixed(2),
+      maxSlipMM: +st.maxSlipMM.toFixed(3),
+      maxTiltDeg: +st.maxTiltDeg.toFixed(3),
+      time: +st.t.toFixed(3),
+    });
+  } else {
+    st.resultStatus = 'failed';
+    logEvent(st, 'failed_not_placed', { support: st.cup.support });
+  }
+}
+
+// ---- 腿部步态 ----
+function updateLegs(st, dt) {
+  const moving = (st.phase === 'walk' || st.phase === 'backup');
+  const gaitOn = moving || ['align', 'place', 'retract', 'settle'].indexOf(st.phase) >= 0;
+  const vRef = moving ? Math.max(Math.abs(st.v), 0.04) : 0.05;
+  const cyc = 2 * STEP_LEN / vRef;
+  const segs = st._segs;
+  for (let i = 0; i < 6; i++) {
+    const leg = st.legs[i];
+    const wasStance = leg.phi < DUTY;
+    if (!gaitOn) continue; // 待机/结束后冻结步态，保持原地支撑
+    leg.phi += dt / cyc;
+    if (leg.phi >= 1) leg.phi -= 1;
+    const isStance = leg.phi < DUTY;
+
+    if (wasStance && !isStance) {
+      // 抬脚：规划下一次落点（预测抬脚结束时的机体位姿）
+      leg.swingFrom = { ...leg.pos };
+      leg.swingTo = planFootTarget(st, leg, segs, cyc);
+      logEvent(st, 'lift', { leg: i, from: { ...leg.pos } });
+    } else if (!wasStance && isStance) {
+      // 落地
+      leg.pos = { ...leg.swingTo };
+      const g = groundZ(leg.pos.x, leg.pos.y, st.h);
+      st.markers.push({ id: ++st.markerSeq, x: leg.pos.x, y: leg.pos.y, z: g ? g.z : leg.pos.z - FOOT_R, name: g ? g.name : 'void' });
+      leg.markerId = st.markerSeq;
+      logEvent(st, 'touchdown', { leg: i, at: { ...leg.pos }, surface: g ? g.name : 'void' });
+    }
+
+    if (!isStance && leg.swingFrom && leg.swingTo) {
+      const u = clamp((leg.phi - DUTY) / (1 - DUTY), 0, 1);
+      const uu = ease(u);
+      leg.pos.x = lerp(leg.swingFrom.x, leg.swingTo.x, uu);
+      leg.pos.y = lerp(leg.swingFrom.y, leg.swingTo.y, uu);
+      const hump = Math.max(0.05, Math.abs(leg.swingTo.z - leg.swingFrom.z) + 0.03);
+      let z = lerp(leg.swingFrom.z, leg.swingTo.z, u) + hump * Math.sin(Math.PI * u);
+      // 台阶立面保护：跨越立面时保持高于立面顶，避免足端切入立面实体
+      const fromX = leg.swingFrom.x, toX = leg.swingTo.x;
+      for (const r of st._risers) {
+        const crosses = (fromX < r.x && toX >= r.x) || (fromX > r.x && toX <= r.x);
+        if (!crosses) continue;
+        const den = Math.abs(toX - fromX);
+        if (den < 1e-6) continue;
+        const uc = Math.abs(r.x - fromX) / den;
+        const zTop = r.zhi + FOOT_R + 0.012;
+        if (leg.swingFrom.z > r.zhi && leg.swingTo.z <= r.zhi) {
+          // 下降：跨越前保持在立面顶之上，跨越后线性降到落点
+          if (u <= uc) z = Math.max(z, zTop);
+          else z = Math.max(z, zTop + (leg.swingTo.z - zTop) * ((u - uc) / Math.max(1e-6, 1 - uc)));
+        } else if (leg.swingTo.z > r.zhi && leg.swingFrom.z <= r.zhi) {
+          // 上升（如倒退上台阶）：跨越后保持在立面顶之上再落到目标
+          if (u >= uc) z = Math.max(z, zTop + (leg.swingTo.z - zTop) * ((1 - u) / Math.max(1e-6, 1 - uc)));
+        }
+      }
+      leg.pos.z = z;
+    }
+    // 支撑期：leg.pos 保持世界锁定（理想无滑移运动学）
+  }
+}
+
+function planFootTarget(st, leg, segs, cyc) {
+  const swingT = (1 - DUTY) * cyc;
+  const sPred = clamp(st.s + st.v * swingT, 0, S_TOTAL);
+  const p = pathPos(st._segs, sPred);
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  const fx = leg.hipX * 0.9, fy = leg.side * FOOT_Y;
+  let tx = p.x + fx * c - fy * s;
+  let ty = p.y + fx * s + fy * c;
+  let g = groundZ(tx, ty, st.h);
+  if (!g) {
+    // 回退：保持当前足端平面位置
+    tx = leg.pos.x; ty = leg.pos.y;
+    g = groundZ(tx, ty, st.h) || { z: st.bodyZ - STZ, name: 'fallback' };
+  }
+  // 下降落点不得贴立面过近：若接近侧更高且落点距立面过近，沿行进方向推离
+  for (const r of st._risers) {
+    const gNear = groundZ(r.x - 0.01, ty, st.h);
+    if (gNear && gNear.z > g.z + 0.005 && Math.abs(tx - r.x) < 0.045 && tx >= r.x - 0.02) {
+      tx = r.x + 0.045;
+      const g2 = groundZ(tx, ty, st.h);
+      if (g2) g = g2;
+    }
+  }
+  return { x: tx, y: ty, z: g.z + FOOT_R };
+}
+
+// ---- 手臂与杯子承载 ----
+function updateArmAndCup(st, dt) {
+  // 行走/待机/后退阶段：手（托盘）保持在身前携带位，杯子随身体移动
+  if (['idle', 'walk', 'align', 'backup', 'settle', 'done'].indexOf(st.phase) >= 0) {
+    st.handPos = bodyToWorld(st, 0.26, 0, 0);
+  }
+  // 托盘承载时杯子随手移动
+  if (st.cup.support === 'tray') {
+    st.cup.pos = { x: st.handPos.x, y: st.handPos.y, z: st.handPos.z + 0.008 };
+  } else if (st.cup.support === 'free') {
+    // 自由落体（正常流程不应发生；发生则记失败）
+    st.cup.vel.z -= G * dt;
+    st.cup.pos.z += st.cup.vel.z * dt;
+    const g = groundZ(st.cup.pos.x, st.cup.pos.y, st.h);
+    const onTable = Math.abs(st.cup.pos.x - TABLE.cx) <= TABLE.w / 2 && Math.abs(st.cup.pos.y - TABLE.cy) <= TABLE.d / 2;
+    const floorZ = onTable ? TABLE.top : (g ? g.z : -1);
+    if (st.cup.pos.z <= floorZ + 0.001) {
+      st.cup.pos.z = floorZ + 0.001;
+      st.cup.vel.z = 0;
+      if (st.cup.support === 'free') {
+        st.cup.support = onTable ? 'table' : 'ground';
+        if (!onTable) { st.resultStatus = 'failed'; st.finished = true; logEvent(st, 'cup_fell', { pos: { ...st.cup.pos } }); }
+      }
+    }
+  }
+  // 杯体加速度（供液体模型）
+  const cp = st.cup.pos;
+  const vx = (cp.x - (st.cup._px != null ? st.cup._px : cp.x)) / dt;
+  const vy = (cp.y - (st.cup._py != null ? st.cup._py : cp.y)) / dt;
+  const vz = (cp.z - (st.cup._pz != null ? st.cup._pz : cp.z)) / dt;
+  st.cup._px = cp.x; st.cup._py = cp.y; st.cup._pz = cp.z;
+  // 加速度：差分后低通滤波（τ≈0.05s），抑制离散尖峰
+  const rawA = {
+    x: (vx - (st.cup._vx != null ? st.cup._vx : vx)) / dt,
+    y: (vy - (st.cup._vy != null ? st.cup._vy : vy)) / dt,
+    z: (vz - (st.cup._vz != null ? st.cup._vz : vz)) / dt,
+  };
+  const k = Math.min(1, dt / 0.05);
+  const pa = st.cup._accF || { x: 0, y: 0, z: 0 };
+  st.cup.acc = {
+    x: pa.x + (rawA.x - pa.x) * k,
+    y: pa.y + (rawA.y - pa.y) * k,
+    z: pa.z + (rawA.z - pa.z) * k,
+  };
+  st.cup._accF = st.cup.acc;
+  st.cup._vx = vx; st.cup._vy = vy; st.cup._vz = vz;
+
+  // 杯身小倾角（托盘携带时由加速度激励的弱阻尼响应；放杯后冻结）
+  const acc = st.cup.acc || { x: 0, y: 0, z: 0 };
+  if (st.cup.support === 'tray') {
+    const c = Math.cos(st.yaw), s = Math.sin(st.yaw);
+    const aFwd = acc.x * c + acc.y * s;      // 前向加速度
+    const aLat = -acc.x * s + acc.y * c;     // 横向加速度
+    const tgtX = clamp(-aFwd * 0.02, -0.05, 0.05);
+    const tgtY = clamp(aLat * 0.02, -0.05, 0.05);
+    st.cup.tiltX += (tgtX - st.cup.tiltX) * Math.min(1, dt / 0.2);
+    st.cup.tiltY += (tgtY - st.cup.tiltY) * Math.min(1, dt / 0.2);
+  }
+  if (st.phase === 'settle') {
+    st.maxDevMM = Math.max(st.maxDevMM, hyp(st.cup.pos.x - st.settleCup.x, st.cup.pos.y - st.settleCup.y) * 1000);
+    const tiltDeg = Math.hypot(st.cup.tiltX, st.cup.tiltY) * 180 / Math.PI;
+    st.maxTiltDeg = Math.max(st.maxTiltDeg, tiltDeg);
+  }
+}
+
+// ---- 液体（公开简化模型） ----
+function cupAxes(t) {
+  const cx = Math.cos(t.x), sx = Math.sin(t.x), cy = Math.cos(t.y), sy = Math.sin(t.y);
+  // R = Rx(ax) * Ry(ay) 的三列
+  return {
+    X: [cy, sx * sy, -cx * sy],
+    Y: [0, cx * cy - sx * sy, sx * cy + cx * sy],
+    Z: [sy, -sx * cy, cx * cy],
+  };
+}
+
+function updateLiquid(st, dt) {
+  const cup = st.cup;
+  const ax = cupAxes({ x: cup.tiltX, y: cup.tiltY });
+  const acc = cup.acc || { x: 0, y: 0, z: 0 };
+  // 有效重力（杯坐标系）：w = R^T ((0,0,-g) - a_cup)
+  const gw = { x: -acc.x, y: -acc.y, z: -G - acc.z };
+  const wx = gw.x * ax.X[0] + gw.y * ax.X[1] + gw.z * ax.X[2];
+  const wy = gw.x * ax.Y[0] + gw.y * ax.Y[1] + gw.z * ax.Y[2];
+  const wz = gw.x * ax.Z[0] + gw.y * ax.Z[1] + gw.z * ax.Z[2];
+  if (wz < -0.3) {
+    cup.bt = clamp(wx / (-wz), -LIQ.TMAX, LIQ.TMAX);
+    cup.ct = clamp(wy / (-wz), -LIQ.TMAX, LIQ.TMAX);
+  } else { cup.bt = cup.b; cup.ct = cup.c; }
+  // 晃动二阶阻尼
+  const W0 = LIQ.W0, Z = LIQ.ZETA;
+  cup.db += (W0 * W0 * (cup.bt - cup.b) - 2 * Z * W0 * cup.db) * dt;
+  cup.dc += (W0 * W0 * (cup.ct - cup.c) - 2 * Z * W0 * cup.dc) * dt;
+  cup.b += cup.db * dt; cup.c += cup.dc * dt;
+  // 溢出
+  const aV = cup.V / (Math.PI * CUP.ir * CUP.ir);
+  const m = hyp(cup.b, cup.c);
+  const zmax = aV + m * CUP.ir;
+  if (zmax > CUP.H && cup.V > 0) {
+    const rate = LIQ.KS * (zmax - CUP.H);           // m³/s
+    const dV = Math.min(rate * dt, cup.V);
+    cup.V -= dV; cup.spill += dV;
+    st.spillAcc += dV;
+    // 液迹：每累计 2 mL 留一处
+    if (st.spillAcc >= 0.002) {
+      st.spillAcc -= 0.002;
+      const ux = m > 1e-6 ? cup.b / m : 1, uy = m > 1e-6 ? cup.c / m : 0;
+      const lp = { x: CUP.ir * ux, y: CUP.ir * uy, z: CUP.bottom + CUP.H };
+      const wp = localToCupWorld(cup, lp);
+      const g = groundZ(wp.x, wp.y, st.h);
+      const onTable = Math.abs(wp.x - TABLE.cx) <= TABLE.w / 2 && Math.abs(wp.y - TABLE.cy) <= TABLE.d / 2;
+      const sz = onTable ? TABLE.top : (g ? g.z : 0);
+      st.stains.push({ x: wp.x, y: wp.y, z: sz + 0.0006, r: 0.006 + 0.002 * ((st.frame % 7) / 7) });
+      if (st.stains.length > 400) st.stains.shift();
+      logEvent(st, 'stain', { x: +wp.x.toFixed(4), y: +wp.y.toFixed(4), z: +sz.toFixed(4) });
+    }
+    if (!st._spilling) { st._spilling = true; logEvent(st, 'spill_start', {}); }
+  } else if (st._spilling) {
+    st._spilling = false; logEvent(st, 'spill_end', { totalML: +(cup.spill * 1e6).toFixed(2) });
+  }
+  // 记账核验（应恒为 0）
+  cup.accountErr = cup.V + cup.spill - V0;
+}
+
+function localToCupWorld(cup, lp) {
+  const ax = cupAxes({ x: cup.tiltX, y: cup.tiltY });
+  return {
+    x: cup.pos.x + lp.x * ax.X[0] + lp.y * ax.Y[0] + lp.z * ax.Z[0],
+    y: cup.pos.y + lp.x * ax.X[1] + lp.y * ax.Y[1] + lp.z * ax.Z[1],
+    z: cup.pos.z + lp.x * ax.X[2] + lp.y * ax.Y[2] + lp.z * ax.Z[2],
+  };
+}
+
+// ---- 静态倾杯校验（同一杯子的独立校验入口，结束后完整重置） ----
+function stepTiltTest(st, dt) {
+  const tt = st.tiltTest;
+  tt.t += dt;
+  // 杯子被持握并倾斜保持
+  st.cup.support = 'held';
+  st.cup.tiltX = tt.angle; st.cup.tiltY = 0;
+  st.cup.pos = { x: tt.pos.x, y: tt.pos.y, z: tt.pos.z };
+  st.cup.acc = { x: 0, y: 0, z: 0 };
+  updateLiquid(st, dt);
+  // 液面与世界重力方向的夹角（应趋于 0）
+  const ax = cupAxes({ x: st.cup.tiltX, y: st.cup.tiltY });
+  const aV = st.cup.V / (Math.PI * CUP.ir * CUP.ir);
+  const surfNormal = {
+    x: -st.cup.b * ax.X[0] - st.cup.c * ax.Y[0] + ax.Z[0],
+    y: -st.cup.b * ax.X[1] - st.cup.c * ax.Y[1] + ax.Z[1],
+    z: -st.cup.b * ax.X[2] - st.cup.c * ax.Y[2] + ax.Z[2],
+  };
+  const nl = hyp(surfNormal.x, surfNormal.y, surfNormal.z);
+  tt.surfAngleDeg = Math.acos(clamp(surfNormal.z / nl, -1, 1)) * 180 / Math.PI;
+  tt.remainML = st.cup.V * 1e6;
+  tt.spillML = st.cup.spill * 1e6;
+  tt.accountErrML = st.cup.accountErr * 1e6;
+  if (tt.t >= tt.dur) {
+    logEvent(st, 'tilttest_done', {
+      angleDeg: tt.angle * 180 / Math.PI, dur: tt.dur,
+      surfAngleDeg: +tt.surfAngleDeg.toFixed(3),
+      remainML: +tt.remainML.toFixed(2), spillML: +tt.spillML.toFixed(2),
+      accountErrML: +tt.accountErrML.toFixed(4),
+    });
+    st.tiltTest = null;
+    st._tiltTestFinished = true;   // UI 据此执行完整重置
+  }
+}
+
+// ---- 接触核验（独立于 stance 标签）与滑移测量 ----
+function verifyContacts(st) {
+  let nContact = 0;
+  for (let i = 0; i < 6; i++) {
+    const leg = st.legs[i];
+    const bottom = leg.pos.z - FOOT_R;
+    const g = groundZ(leg.pos.x, leg.pos.y, st.h);
+    // 实际相对位置核验：足端底面与地形表面的接近程度
+    const contact = !!g && (bottom - g.z) > -0.002 && (bottom - g.z) < 0.003;
+    if (contact) nContact++;
+
+    // 穿透检查：足端 vs 地形上表面
+    if (g && bottom < g.z - 1e-9) {
+      const depth = g.z - bottom;
+      recordPen(st, depth, 'foot_surface', 'leg' + i + ' @(' + leg.pos.x.toFixed(3) + ',' + leg.pos.y.toFixed(3) + ') ' + g.name);
+    }
+    // 穿透检查：足端球 vs 台阶立面（实体在立面 x 减小侧、高度 zlo..zhi）
+    // 仅当足端接近立面、且明显低于上层面、球体跨过立面时判定
+    for (const r of st._risers) {
+      if (Math.abs(leg.pos.x - r.x) < 0.06 && bottom < r.zhi - 0.004 &&
+          leg.pos.z + FOOT_R > r.zlo && leg.pos.x > r.x - 0.02) {
+        const depth = r.x - (leg.pos.x - FOOT_R); // 球体越过立面的深度
+        if (depth > 0) recordPen(st, depth, 'foot_riser', 'leg' + i + ' 立面x=' + r.x.toFixed(2));
+      }
+    }
+
+    // 滑移：支撑段内“落地标记 -> 足端参考点”的实际距离变化
+    const seg = st.legSeg[i];
+    if (contact && !st.legContact[i]) {
+      // 新支撑段开始：锚点取该足端的落地标记（固定于接触表面坐标系）；
+      // 若标记与足端位置不符（如落地前一帧的提前接触），以实际接触位置为锚点，
+      // 避免把旧标记误当锚点而虚报滑移。
+      let mk = st.markers.find(mm => mm.id === leg.markerId);
+      if (mk && hyp(mk.x - leg.pos.x, mk.y - leg.pos.y) > 0.03) mk = null;
+      st.legSeg[i] = { t0: st.t, anchorX: mk ? mk.x : leg.pos.x, anchorY: mk ? mk.y : leg.pos.y, maxSlip: 0 };
+      st.segOpen = true;
+    } else if (contact && seg) {
+      // 支撑期：从固定标记到足端实际参考点（足底固定点）的连线长度变化即滑移
+      const slip = hyp(leg.pos.x - seg.anchorX, leg.pos.y - seg.anchorY);
+      if (slip > seg.maxSlip) seg.maxSlip = slip;
+    } else if (!contact && st.legContact[i] && seg) {
+      // 支撑段结束
+      const mm = seg.maxSlip * 1000;
+      st.segList.push({ leg: i, t0: +seg.t0.toFixed(3), t1: +st.t.toFixed(3), maxSlipMM: +mm.toFixed(3) });
+      if (mm > st.maxSlipMM) st.maxSlipMM = mm;
+      st.legSeg[i] = null;
+    }
+    st.legContact[i] = contact;
+  }
+  // 杯子与桌面关键接触
+  if (st.cup.support === 'table' || st.cup.support === 'free') {
+    const onTable = Math.abs(st.cup.pos.x - TABLE.cx) <= TABLE.w / 2 && Math.abs(st.cup.pos.y - TABLE.cy) <= TABLE.d / 2;
+    if (onTable) {
+      const depth = TABLE.top - st.cup.pos.z;
+      if (depth > 1e-9) recordPen(st, depth, 'cup_table', '杯底 @( ' + st.cup.pos.x.toFixed(3) + ',' + st.cup.pos.y.toFixed(3) + ')');
+    }
+  }
+  // 悬浮检查：行走期间全部足端离空
+  if (st.phase === 'walk') {
+    if (nContact === 0) {
+      st.floatT += DT;
+      if (st.floatT > 0.05 && !st._floatLogged) {
+        st._floatLogged = true;
+        st.violations.push({ type: '悬浮推进', t: st.t });
+        logEvent(st, 'violation_float', { t: st.t });
+      }
+    } else st.floatT = 0;
+  }
+}
+
+function recordPen(st, depth, kind, loc) {
+  const tNow = st.t;
+  // 数值接触容差 vs 明显穿越分开统计
+  if (depth <= PEN_NUM) {
+    st.penNumMax = Math.max(st.penNumMax, depth);
+    if (st.penNumStart < 0) st.penNumStart = tNow;
+    st.penNumDur = tNow - st.penNumStart;
+    return;
+  }
+  if (depth > st.pen.maxDepth) {
+    st.pen = { maxDepth: depth, maxT: tNow, maxFrame: st.frame, kind, loc, dur: st.pen.curStart >= 0 ? tNow - st.pen.curStart : 0 };
+  }
+  if (st.pen.curStart < 0 || st.pen.curKind !== kind) {
+    st.pen.curStart = tNow; st.pen.curKind = kind;
+  }
+  if (depth > PEN_SEV) {
+    st.pen.worstNum = Math.max(st.pen.worstNum, 1);
+  }
+}
+
+// ---- 历史快照（回放用） ----
+function pushHistory(st, dt) {
+  st.histAcc += dt;
+  if (st.histAcc < 1 / 30) return;
+  st.histAcc = 0;
+  st.history.push({
+    t: +st.t.toFixed(4),
+    pos: { ...st.pos }, yaw: st.yaw, pitch: st.pitch, roll: st.roll,
+    feet: st.legs.map(l => ({ ...l.pos })),
+    cup: { pos: { ...st.cup.pos }, tiltX: st.cup.tiltX, tiltY: st.cup.tiltY, V: st.cup.V },
+    hand: { ...st.handPos }, phase: st.phase, s: st.s,
+  });
+  if (st.history.length > 5000) st.history.shift();
+}
+
+// ---- 路线通过性 / 停滞检查 ----
+function checkRouteFlags(st) {
+  if (st.phase !== 'walk' && st.phase !== 'backup') return;
+  const p = pathPos(st._segs, st.s);
+  st.segVisited[p.name] = true;
+  if (st.phase === 'walk') {
+    // 停滞：长时间速度过低且未前进
+    if (st.t > 3 && st.s < 0.02 && Math.abs(st.v) < 0.01 && !st._stallLogged) {
+      st._stallLogged = true;
+      st.violations.push({ type: '停滞未前进', t: st.t });
+      logEvent(st, 'violation_stall', { t: st.t });
+    }
+  }
+}
+
+// ---- 动态干预 ----
+// 速度：随时可改（显示指令/实际速度）
+function setSpeed(st, v) {
+  st.vCmd = v;
+  st.tLimit = 1.5 * S_TOTAL / v + 10;
+  st.cfgId = 'v' + v.toFixed(2) + '_h' + Math.round(st.h * 100) + 'cm' + (st.dynamic ? '_dyn' : '');
+  logEvent(st, 'speed_change', { vCmd: v });
+}
+// 地形（台阶高度 h）：只允许在预先标明的进入节点应用——
+// 机器人尚在起步段（s<=0.10）且所有足端未接触 x>=0.40 的地形。
+function canApplyTerrain(st) {
+  if (st.s > 0.10) return false;
+  for (const l of st.legs) if (l.pos.x >= 0.40) return false;
+  return true;
+}
+function applyTerrain(st, h) {
+  st.h = h;
+  st._segs = buildSegs(h);
+  st._risers = risers(h);
+  st.dynamic = true;
+  st.cfgId = 'v' + st.vCmd.toFixed(2) + '_h' + Math.round(h * 100) + 'cm_dyn';
+  logEvent(st, 'terrain_change', { h, s: st.s });
+}
+function requestTerrain(st, h) {
+  if (canApplyTerrain(st)) { applyTerrain(st, h); return 'applied'; }
+  st.pendingH = h; return 'queued';
+}
+function tryPendingTerrain(st) {
+  if (st.pendingH != null && canApplyTerrain(st)) {
+    const h = st.pendingH; st.pendingH = null; applyTerrain(st, h);
+  }
+}
+
+// ---- 状态导出 ----
+function buildStateJSON(st) {
+  return {
+    config: {
+      vCmd: st.vCmd, stairH: st.h, cfgId: st.cfgId,
+      dynamic: st.dynamic, batch: st.batch,
+      tLimit_s: +st.tLimit.toFixed(2),
+      route: { S_TOTAL_m: +S_TOTAL.toFixed(4), passWidth_m: PASS_W },
+      table: { ...TABLE }, target: { ...st.target },
+    },
+    physicsStep: st.frame,
+    simTime_s: +st.t.toFixed(4),
+    phase: st.phase,
+    robot: {
+      pos: { ...st.pos }, yaw_deg: +(st.yaw * 180 / Math.PI).toFixed(2),
+      pitch_deg: +(st.pitch * 180 / Math.PI).toFixed(2),
+      roll_deg: +(st.roll * 180 / Math.PI).toFixed(2),
+      pathS: +st.s.toFixed(4), vActual: +st.v.toFixed(4), vCmd: st.vCmd,
+    },
+    feet: st.legs.map((l, i) => ({
+      leg: i,
+      pos: { ...l.pos },
+      refPoint: { x: l.pos.x, y: l.pos.y, z: l.pos.z - FOOT_R },
+      contact: st.legContact[i],
+      contactObject: (groundZ(l.pos.x, l.pos.y, st.h) || {}).name || null,
+      markerId: l.markerId,
+    })),
+    markers: st.markers.map(m => ({ id: m.id, x: +m.x.toFixed(4), y: +m.y.toFixed(4), z: +m.z.toFixed(4), surface: m.name })),
+    cup: {
+      transform: { pos: { ...st.cup.pos }, tiltX_deg: +(st.cup.tiltX * 180 / Math.PI).toFixed(3), tiltY_deg: +(st.cup.tiltY * 180 / Math.PI).toFixed(3) },
+      V_inCup_mL: +(st.cup.V * 1e6).toFixed(3),
+      V_spilled_mL: +(st.cup.spill * 1e6).toFixed(3),
+      V0_mL: +(V0 * 1e6).toFixed(3),
+      accountErr_mL: +(st.cup.accountErr * 1e6 || 0).toFixed(4),
+      support: st.cup.support,
+      liquidPlane: { b: st.cup.b, c: st.cup.c, a: st.cup.V / (Math.PI * CUP.ir * CUP.ir) },
+    },
+    target: { ...st.target },
+    supportRelations: { cupOnTray: st.cup.support === 'tray', cupOnTable: st.cup.support === 'table', trayCarried: st.phase === 'place' || st.phase === 'align' },
+    slip: {
+      maxSlipMM: +st.maxSlipMM.toFixed(3),
+      stanceSegmentCount: st.segList.length,
+      segments: st.segList,
+    },
+    penetration: {
+      maxDepth_mm: +(st.pen.maxDepth * 1000).toFixed(3),
+      kind: st.pen.kind, loc: st.pen.loc,
+      maxT_s: +st.pen.maxT.toFixed(3), maxFrame: st.pen.maxFrame,
+      duration_s: +st.pen.dur.toFixed(3),
+      numericalContactMax_mm: +(st.penNumMax * 1000).toFixed(3),
+      numericalContactDur_s: +st.penNumDur.toFixed(3),
+      thresholds: { numerical_mm: PEN_NUM * 1000, severe_mm: PEN_SEV * 1000 },
+    },
+    coffee: {
+      initial_mL: +(V0 * 1e6).toFixed(2),
+      remain_mL: +(st.cup.V * 1e6).toFixed(2),
+      remainPctOfInitial: +(st.cup.V / V0 * 100).toFixed(2),
+      spilled_mL: +(st.cup.spill * 1e6).toFixed(2),
+    },
+    placement: {
+      placeErrMM: st.placeErrMM != null ? +st.placeErrMM.toFixed(3) : null,
+      maxDevMM: +st.maxDevMM.toFixed(3),
+      maxTiltDeg: +st.maxTiltDeg.toFixed(3),
+      status: st.resultStatus,
+    },
+    routeVisited: st.segVisited,
+    violations: st.violations,
+    events: st.events.slice(-2000),
+    stains: st.stains.map(s2 => ({ x: +s2.x.toFixed(4), y: +s2.y.toFixed(4), z: +s2.z.toFixed(4) })),
+    disclaimer: '作品自报测量，待独立复核（未提供公共测量层）',
+  };
+}
+
+// 供无头测试/批处理导出
+if (typeof globalThis !== 'undefined') {
+  globalThis.HEX = {
+    DT, V0, S_TOTAL, CUP, LIQ, TABLE, PASS_W,
+    clamp, lerp, ease, hyp,
+    buildSegs, pathPos, groundZ, risers, mkState, stepSim,
+    setSpeed, requestTerrain, canApplyTerrain, applyTerrain, tryPendingTerrain,
+    buildStateJSON, cupAxes, localToCupWorld, bodyToWorld,
+  };
+}
+/* =====================================================================
+ * UI / 渲染 / 交互（依赖上方仿真核心；仅在浏览器环境执行）
+ * ===================================================================== */
+if (typeof document !== 'undefined' && typeof window !== 'undefined') (function () {
+
+  const SPEEDS = [0.15, 0.25, 0.35];
+  const HEIGHTS = [0.03, 0.05, 0.07];
+
+  // ---------------- 全局运行状态 ----------------
+  let S = mkState({ h: 0.05, vCmd: 0.25 });   // 交互状态
+  let paused = true, timeScale = 1, acc = 0, lastNow = 0;
+  let layers = { markers: true, slip: true, stains: true, collide: false, hud: true };
+  let followMode = false;
+  let replayT = null;                          // 回放时刻（null=实时）
+  const batch = { active: false, idx: 0, state: null, budget: 0, results: new Array(9).fill(null) };
+
+  function viewState() { return batch.active && batch.state ? batch.state : S; }
+
+  // ---------------- DOM ----------------
+  const $ = id => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  let W = 800, H = 600;
+  function resize() {
+    const box = $('main').getBoundingClientRect();
+    W = Math.max(320, Math.floor(box.width)); H = Math.max(240, Math.floor(box.height - 34));
+    cv.width = W; cv.height = H;
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  }
+  window.addEventListener('resize', resize);
+
+  // ---------------- 相机 ----------------
+  const cam = { tx: 1.7, ty: 0.5, tz: 0.1, yaw: -2.35, pitch: 0.55, dist: 5.0 };
+  function camOverview() { cam.tx = 1.7; cam.ty = 0.5; cam.tz = 0.1; cam.yaw = -2.35; cam.pitch = 0.55; cam.dist = 5.0; }
+  function camFocus(p, d) { cam.tx = p.x; cam.ty = p.y; cam.tz = p.z; cam.dist = d; }
+
+  let drag = null;
+  cv.addEventListener('mousedown', e => { drag = { x: e.clientX, y: e.clientY, shift: e.shiftKey }; });
+  window.addEventListener('mouseup', () => drag = null);
+  window.addEventListener('mousemove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (drag.shift) {
+      // 沿相机右向/世界上向平移目标点
+      const k = cam.dist * 0.0016;
+      const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+      const rx = -sy, ry = cy; // 相机右向（世界水平）
+      cam.tx -= rx * dx * k;
+      cam.ty -= ry * dx * k;
+      cam.tz += dy * k;
+    } else {
+      cam.yaw += dx * 0.005;
+      cam.pitch = clamp(cam.pitch + dy * 0.005, 0.06, 1.45);
+    }
+  });
+  cv.addEventListener('wheel', e => {
+    e.preventDefault();
+    cam.dist = clamp(cam.dist * (e.deltaY > 0 ? 1.12 : 0.9), 0.22, 14);
+  }, { passive: false });
+
+  // ---------------- 投影 ----------------
+  function makeView() {
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+    const C = { x: cam.tx + cam.dist * cp * cy, y: cam.ty + cam.dist * cp * sy, z: cam.tz + cam.dist * sp };
+    return {
+      C,
+      f: { x: -cp * cy, y: -cp * sy, z: -sp },
+      r: { x: -sy, y: cy, z: 0 },
+      u: { x: -sp * cy, y: -sp * sy, z: cp },
+      fl: (H / 2) / Math.tan(27.5 * Math.PI / 180),
+    };
+  }
+  function project(p, V) {
+    const qx = p.x - V.C.x, qy = p.y - V.C.y, qz = p.z - V.C.z;
+    const zc = qx * V.f.x + qy * V.f.y + qz * V.f.z;
+    if (zc < 0.03) return null;
+    const xc = qx * V.r.x + qy * V.r.y + qz * V.r.z;
+    const yc = qx * V.u.x + qy * V.u.y + qz * V.u.z;
+    return { x: W / 2 + xc * V.fl / zc, y: H / 2 - yc * V.fl / zc, z: zc };
+  }
+
+  // ---------------- 场景绘制 ----------------
+  let faces = [], lines = [], circles = [], glassFaces = [];
+  function addFace(pts, color, alpha, stroke) { faces.push({ pts, color, alpha: alpha == null ? 1 : alpha, stroke }); }
+  function addGlass(pts, color, alpha, stroke) { glassFaces.push({ pts, color, alpha, stroke }); }
+  function addLine(a, b, color, w) { lines.push({ a, b, color, w: w || 1 }); }
+  function addCircle(p, r, color, alpha) { circles.push({ p, r, color, alpha: alpha == null ? 1 : alpha }); }
+
+  function poly(pts3, color, alpha, stroke) {
+    const V = makeView();
+    const pp = pts3.map(p => project(p, V));
+    if (pp.some(q => !q)) return;
+    const zAvg = pp.reduce((s2, q) => s2 + q.z, 0) / pp.length;
+    (alpha != null && alpha < 1 ? glassFaces : faces).push({ pts: pp, color, alpha: alpha == null ? 1 : alpha, z: zAvg, stroke });
+  }
+  function line3(a, b, color, w) {
+    const V = makeView();
+    const pa = project(a, V), pb = project(b, V);
+    if (!pa || !pb) return;
+    lines.push({ a: pa, b: pb, color, w: (w == null ? 0.008 : w) * V.fl / ((pa.z + pb.z) / 2), z: (pa.z + pb.z) / 2 });
+  }
+  function circle3(p, r, color, alpha) {
+    const V = makeView();
+    const q = project(p, V);
+    if (!q) return;
+    circles.push({ x: q.x, y: q.y, r: Math.max(0.8, r * V.fl / q.z), color, alpha: alpha == null ? 1 : alpha, z: q.z });
+  }
+
+  // 地形面缓存
+  function terrainFaces(h) {
+    const key = 't' + h;
+    if (terrainFaces._cache === key) return terrainFaces._faces;
+    const F = [];
+    const y0 = -0.45, y1 = 0.45, zb = -0.06;
+    function strip(x0, x1, z0, z1, topColor, skirtColor) {
+      F.push({ pts: [[x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0]], color: topColor });
+      F.push({ pts: [[x0, y0, z0], [x1, y0, z1], [x1, y0, zb], [x0, y0, zb]], color: skirtColor });
+      F.push({ pts: [[x0, y1, z0], [x1, y1, z1], [x1, y1, zb], [x0, y1, zb]], color: skirtColor });
+    }
+    // 起步垫 + 起步段
+    strip(-0.30, 0.40, 0, 0, '#8f98a3', '#5f6672');
+    // 上坡（细分）
+    const NS = 10;
+    for (let i = 0; i < NS; i++) {
+      const xa = 0.40 + i * 0.10, xb = xa + 0.10;
+      strip(xa, xb, (xa - 0.40) * 3 * h, (xb - 0.40) * 3 * h, '#9aa3ad', '#666d79');
+    }
+    // 平台与台阶
+    strip(1.40, 1.80, 3 * h, 3 * h, '#9aa3ad', '#666d79');
+    strip(1.80, 2.00, 2 * h, 2 * h, '#9aa3ad', '#666d79');
+    strip(2.00, 2.20, h, h, '#9aa3ad', '#666d79');
+    strip(2.20, 2.80, 0, 0, '#8f98a3', '#5f6672');
+    // 台阶立面
+    function riserFace(x, zlo, zhi) {
+      F.push({ pts: [[x, y0, zlo], [x, y1, zlo], [x, y1, zhi], [x, y0, zhi]], color: '#7d8590' });
+    }
+    riserFace(1.80, 2 * h, 3 * h);
+    riserFace(2.00, h, 2 * h);
+    riserFace(2.20, 0, h);
+    // 端头封板
+    F.push({ pts: [[-0.30, y0, 0], [-0.30, y1, 0], [-0.30, y1, zb], [-0.30, y0, zb]], color: '#565c66' });
+    F.push({ pts: [[2.80, y0, 0], [2.80, y1, 0], [2.80, y1, zb], [2.80, y0, zb]], color: '#565c66' });
+    // 转弯环形通道
+    const NA = 20;
+    for (let i = 0; i < NA; i++) {
+      const t0 = -Math.PI / 2 + (Math.PI / 2) * i / NA, t1 = -Math.PI / 2 + (Math.PI / 2) * (i + 1) / NA;
+      const r0 = 0.05, r1 = 0.95;
+      F.push({
+        pts: [
+          [2.80 + r0 * Math.cos(t0), 0.50 + r0 * Math.sin(t0), 0],
+          [2.80 + r1 * Math.cos(t0), 0.50 + r1 * Math.sin(t0), 0],
+          [2.80 + r1 * Math.cos(t1), 0.50 + r1 * Math.sin(t1), 0],
+          [2.80 + r0 * Math.cos(t1), 0.50 + r0 * Math.sin(t1), 0],
+        ], color: '#8f98a3',
+      });
+    }
+    // 末段平路
+    F.push({ pts: [[2.85, 0.50, 0], [3.75, 0.50, 0], [3.75, 1.70, 0], [2.85, 1.70, 0]], color: '#8f98a3' });
+    F.push({ pts: [[3.75, 0.50, 0], [3.75, 1.70, 0], [3.75, 1.70, zb], [3.75, 0.50, zb]], color: '#5f6672' });
+    F.push({ pts: [[2.85, 1.70, 0], [3.75, 1.70, 0], [3.75, 1.70, zb], [2.85, 1.70, zb]], color: '#5f6672' });
+    terrainFaces._cache = key; terrainFaces._faces = F;
+    return F;
+  }
+
+  function drawTable() {
+    const st = viewState();
+    const T = TABLE, x0 = T.cx - T.w / 2, x1 = T.cx + T.w / 2, y0 = T.cy - T.d / 2, y1 = T.cy + T.d / 2;
+    const zt = T.top, zb = T.top - T.thick;
+    poly([[x0, y0, zt], [x1, y0, zt], [x1, y1, zt], [x0, y1, zt]], '#a8845c');
+    poly([[x0, y0, zb], [x1, y0, zb], [x1, y0, zt], [x0, y0, zt]], '#8a6a48');
+    poly([[x1, y0, zb], [x1, y1, zb], [x1, y1, zt], [x1, y0, zt]], '#8a6a48');
+    poly([[x0, y1, zb], [x0, y0, zb], [x0, y0, zt], [x0, y1, zt]], '#8a6a48');
+    poly([[x0, y1, zb], [x1, y1, zb], [x1, y0, zb], [x0, y0, zb]], '#75593c');
+    for (const [lx, ly] of [[x0 + 0.03, y0 + 0.03], [x1 - 0.03, y0 + 0.03], [x0 + 0.03, y1 - 0.03], [x1 - 0.03, y1 - 0.03]])
+      line3({ x: lx, y: ly, z: 0 }, { x: lx, y: ly, z: zb }, '#5c4630', 0.014);
+    // 靶心与参考圈（5/10/20 mm）
+    const tg = st.target;
+    const ringColor = ['#e74c3c', '#f39c12', '#2980b9'];
+    [0.005, 0.010, 0.020].forEach((r, i) => ring3(tg.x, tg.y, zt + 0.0004, r, ringColor[i]));
+    circle3({ x: tg.x, y: tg.y, z: zt + 0.0005 }, 0.0018, '#e74c3c');
+  }
+  function ring3(cx, cy, cz, r, color) {
+    const N = 28; const pts = [];
+    for (let i = 0; i <= N; i++) {
+      const a = 2 * Math.PI * i / N;
+      pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a), cz]);
+    }
+    const V = makeView();
+    const pp = pts.map(p => project(p, V));
+    if (pp.some(q => !q)) return;
+    for (let i = 0; i < N; i++) lines.push({ a: pp[i], b: pp[i + 1], color, w: 1.4, z: pp[i].z });
+  }
+
+  function bodyBasis(st) {
+    const cy = Math.cos(st.yaw), sy = Math.sin(st.yaw);
+    const cp = Math.cos(st.pitch), sp = Math.sin(st.pitch);
+    const f = { x: cp * cy, y: cp * sy, z: sp };
+    const r0 = { x: -sy, y: cy, z: 0 };
+    const cr = Math.cos(st.roll), sr = Math.sin(st.roll);
+    const cf = { // cross(f, r0)
+      x: f.y * r0.z - f.z * r0.y,
+      y: f.z * r0.x - f.x * r0.z,
+      z: f.x * r0.y - f.y * r0.x,
+    };
+    const r = { x: r0.x * cr + cf.x * sr, y: r0.y * cr + cf.y * sr, z: r0.z * cr + cf.z * sr };
+    const u = { // cross(f, r)，保证机体“上”方向朝世界 +Z
+      x: f.y * r.z - f.z * r.y,
+      y: f.z * r.x - f.x * r.z,
+      z: f.x * r.y - f.y * r.x,
+    };
+    return { f, r, u };
+  }
+  const P3 = (st, b, fx, ry, uz) => ({
+    x: st.pos.x + b.f.x * fx + b.r.x * ry + b.u.x * uz,
+    y: st.pos.y + b.f.y * fx + b.r.y * ry + b.u.y * uz,
+    z: st.pos.z + b.f.z * fx + b.r.z * ry + b.u.z * uz,
+  });
+
+  function ik2(hp, fp, l1, l2, pole) {
+    let dx = fp.x - hp.x, dy = fp.y - hp.y, dz = fp.z - hp.z;
+    let dist = hyp(dx, dy, dz);
+    dist = clamp(dist, Math.abs(l1 - l2) + 0.01, l1 + l2 - 0.002);
+    const e1 = { x: dx / dist, y: dy / dist, z: dz / dist };
+    const a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
+    const hh = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+    const dp = pole.x * e1.x + pole.y * e1.y + pole.z * e1.z;
+    let px = pole.x - e1.x * dp, py = pole.y - e1.y * dp, pz = pole.z - e1.z * dp;
+    const pl = hyp(px, py, pz) || 1;
+    px /= pl; py /= pl; pz /= pl;
+    return { x: hp.x + e1.x * a + px * hh, y: hp.y + e1.y * a + py * hh, z: hp.z + e1.z * a + pz * hh };
+  }
+
+  function drawRobot(st, ghost) {
+    const b = bodyBasis(st);
+    const L = TORSO_L / 2, Wd = TORSO_W / 2, Hh = TORSO_H / 2;
+    const cBody = ghost ? '#c0392b' : '#3a6db4';
+    const cTop = ghost ? '#e74c3c' : '#4a83d4';
+    const corners = {};
+    for (const [k, sx, sy2, sz] of [['a', -1, -1, -1], ['b', 1, -1, -1], ['c', 1, 1, -1], ['d', -1, 1, -1], ['e', -1, -1, 1], ['f2', 1, -1, 1], ['g', 1, 1, 1], ['h', -1, 1, 1]])
+      corners[k] = P3(st, b, sx * L, sy2 * Wd, sz * Hh);
+    poly([corners.a, corners.b, corners.c, corners.d], cBody);            // 底
+    poly([corners.e, corners.f2, corners.g, corners.h], cTop);            // 顶
+    poly([corners.a, corners.b, corners.f2, corners.e], cBody);
+    poly([corners.b, corners.c, corners.g, corners.f2], cBody);
+    poly([corners.c, corners.d, corners.h, corners.g], cBody);
+    poly([corners.d, corners.a, corners.e, corners.h], cBody);
+    // 头部传感器
+    const hc = P3(st, b, L + 0.05, 0, Hh * 0.4);
+    poly([
+      { x: hc.x - b.f.x * 0.03 + b.r.x * -0.04, y: hc.y - b.f.y * 0.03 + b.r.y * -0.04, z: hc.z },
+      { x: hc.x - b.f.x * 0.03 + b.r.x * 0.04, y: hc.y - b.f.y * 0.03 + b.r.y * 0.04, z: hc.z },
+      { x: hc.x + b.f.x * 0.03 + b.r.x * 0.04, y: hc.y + b.f.y * 0.03 + b.r.y * 0.04, z: hc.z + 0.04 },
+      { x: hc.x + b.f.x * 0.03 + b.r.x * -0.04, y: hc.y + b.f.y * 0.03 + b.r.y * -0.04, z: hc.z + 0.04 },
+    ], ghost ? '#922b21' : '#22354f');
+
+    // 六条腿
+    for (let i = 0; i < 6; i++) {
+      const leg = st.legs[i];
+      const hip = P3(st, b, leg.hipX, leg.side * HIPY, 0);
+      const fp = leg.pos;
+      const outward = { x: b.r.x * leg.side, y: b.r.y * leg.side, z: 0 };
+      const pole = { x: outward.x * 0.6, y: outward.y * 0.6, z: 1 };
+      const knee = ik2(hip, fp, L1, L2, pole);
+      line3(hip, knee, ghost ? '#7b241c' : '#2c3e50', 0.016);
+      line3(knee, fp, ghost ? '#7b241c' : '#34495e', 0.012);
+      circle3(hip, 0.011, ghost ? '#e6b0aa' : '#95a5a6');
+      circle3(fp, FOOT_R, ghost ? '#ff6b57' : '#e67e22');
+    }
+    // 手臂
+    const sh = P3(st, b, 0.16, 0, 0.03);
+    const hand = st.handPos;
+    const elbow = ik2(sh, hand, ARM_L1, ARM_L2, { x: 0, y: 0, z: 1 });
+    line3(sh, elbow, ghost ? '#7b241c' : '#2c3e50', 0.014);
+    line3(elbow, hand, ghost ? '#7b241c' : '#34495e', 0.011);
+    circle3(sh, 0.012, '#95a5a6');
+    // 托盘
+    const tr = 0.075;
+    poly([
+      { x: hand.x - tr, y: hand.y - tr, z: hand.z + 0.004 },
+      { x: hand.x + tr, y: hand.y - tr, z: hand.z + 0.004 },
+      { x: hand.x + tr, y: hand.y + tr, z: hand.z + 0.004 },
+      { x: hand.x - tr, y: hand.y + tr, z: hand.z + 0.004 },
+    ], '#7f8c8d', ghost ? 0.5 : 1);
+  }
+
+  function drawCup(st, ghost) {
+    const cup = st.cup;
+    const N = 18;
+    const ax = cupAxes({ x: cup.tiltX, y: cup.tiltY });
+    const lw = (lx, ly, lz) => localToCupWorld(cup, { x: lx, y: ly, z: lz });
+    // 液体
+    const aV = clamp(cup.V / (Math.PI * CUP.ir * CUP.ir), 0.0005, CUP.H);
+    const ringSurf = [], ringBot = [];
+    for (let i = 0; i <= N; i++) {
+      const a = 2 * Math.PI * i / N;
+      const lx = CUP.ir * Math.cos(a), ly = CUP.ir * Math.sin(a);
+      let zc = aV + cup.b * lx + cup.c * ly;
+      zc = clamp(zc, 0.0015, CUP.H);
+      ringSurf.push(lw(lx, ly, CUP.bottom + zc));
+      ringBot.push(lw(lx, ly, CUP.bottom + 0.0005));
+    }
+    for (let i = 0; i < N; i++) {
+      poly([ringBot[i], ringBot[i + 1], ringSurf[i + 1], ringSurf[i]], '#6b4226', ghost ? 0.4 : 0.95);
+    }
+    const cSurf = lw(0, 0, CUP.bottom + aV);
+    for (let i = 0; i < N; i++) poly([cSurf, ringSurf[i], ringSurf[i + 1]], '#7d5230', ghost ? 0.4 : 0.95);
+    // 玻璃杯壁（透明）
+    for (let i = 0; i < N; i++) {
+      const a0 = 2 * Math.PI * i / N, a1 = 2 * Math.PI * (i + 1) / N;
+      poly([
+        lw(CUP.or * Math.cos(a0), CUP.or * Math.sin(a0), 0),
+        lw(CUP.or * Math.cos(a1), CUP.or * Math.sin(a1), 0),
+        lw(CUP.or * Math.cos(a1), CUP.or * Math.sin(a1), CUP.ht),
+        lw(CUP.or * Math.cos(a0), CUP.or * Math.sin(a0), CUP.ht),
+      ], '#bfe3ff', 0.16, '#8fb8d8');
+    }
+    // 杯底
+    const bot = [];
+    for (let i = 0; i <= N; i++) {
+      const a = 2 * Math.PI * i / N;
+      bot.push(lw(CUP.or * Math.cos(a), CUP.or * Math.sin(a), 0));
+    }
+    poly(bot, '#a9cfe8', 0.25);
+    // 杯口
+    ring3local(lw, N, CUP.ht);
+    // 初始液量参考线（70% 高度处环）
+    ring3localZ(lw, N, CUP.bottom + V0 / (Math.PI * CUP.ir * CUP.ir), '#27ae60');
+  }
+  function ring3local(lw, N, z) {
+    const pts = [];
+    for (let i = 0; i <= N; i++) {
+      const a = 2 * Math.PI * i / N;
+      pts.push(lw(CUP.or * Math.cos(a), CUP.or * Math.sin(a), z));
+    }
+    const V = makeView();
+    const pp = pts.map(p => project(p, V));
+    if (pp.some(q => !q)) return;
+    for (let i = 0; i < N; i++) lines.push({ a: pp[i], b: pp[i + 1], color: '#8fb8d8', w: 1.2, z: pp[i].z });
+  }
+  function ring3localZ(lw, N, z, color) {
+    const pts = [];
+    for (let i = 0; i <= N; i++) {
+      const a = 2 * Math.PI * i / N;
+      pts.push(lw(CUP.ir * Math.cos(a), CUP.ir * Math.sin(a), z));
+    }
+    const V = makeView();
+    const pp = pts.map(p => project(p, V));
+    if (pp.some(q => !q)) return;
+    for (let i = 0; i < N; i++) lines.push({ a: pp[i], b: pp[i + 1], color, w: 1.2, z: pp[i].z });
+  }
+
+  function drawStains(st) {
+    for (const s2 of st.stains) {
+      const N = 10, pts = [];
+      for (let i = 0; i <= N; i++) {
+        const a = 2 * Math.PI * i / N;
+        pts.push([s2.x + s2.r * Math.cos(a), s2.y + s2.r * Math.sin(a), s2.z]);
+      }
+      poly(pts, '#4a2c14', 0.55);
+    }
+  }
+
+  function drawMarkers(st) {
+    for (const m of st.markers) {
+      const N = 10, pts = [];
+      for (let i = 0; i <= N; i++) {
+        const a = 2 * Math.PI * i / N;
+        pts.push([m.x + 0.013 * Math.cos(a), m.y + 0.013 * Math.sin(a), m.z + 0.0012]);
+      }
+      poly(pts, '#f1c40f', 0.85);
+    }
+    if (layers.slip) {
+      for (let i = 0; i < 6; i++) {
+        if (!st.legContact[i]) continue;
+        const leg = st.legs[i];
+        const m = st.markers.find(mm => mm.id === leg.markerId);
+        if (!m) continue;
+        line3({ x: m.x, y: m.y, z: m.z + 0.002 }, { x: leg.pos.x, y: leg.pos.y, z: leg.pos.z - FOOT_R }, '#e74c3c', 0.003);
+      }
+    }
+  }
+
+  function drawCollide(st) {
+    // 实际碰撞体轮廓：足端球、杯体、桌面、台阶立面
+    for (const leg of st.legs) circle3({ x: leg.pos.x, y: leg.pos.y, z: leg.pos.z }, FOOT_R * 1.6, '#ff00ff', 0.8);
+    const N = 18;
+    const lw = (lx, ly, lz) => localToCupWorld(st.cup, { x: lx, y: ly, z: lz });
+    for (const zz of [0, CUP.ht]) {
+      const pts = [];
+      for (let i = 0; i <= N; i++) {
+        const a = 2 * Math.PI * i / N;
+        pts.push(lw(CUP.or * Math.cos(a), CUP.or * Math.sin(a), zz));
+      }
+      const V = makeView();
+      const pp = pts.map(p => project(p, V));
+      if (pp.some(q => !q)) continue;
+      for (let i = 0; i < N; i++) lines.push({ a: pp[i], b: pp[i + 1], color: '#ff00ff', w: 1, z: pp[i].z });
+    }
+    const T = TABLE;
+    const x0 = T.cx - T.w / 2, x1 = T.cx + T.w / 2, y0 = T.cy - T.d / 2, y1 = T.cy + T.d / 2;
+    ring3(T.cx, T.cy, T.top, 0, '#000');
+    line3({ x: x0, y: y0, z: T.top }, { x: x1, y: y0, z: T.top }, '#ff00ff', 0.002);
+    line3({ x: x1, y: y0, z: T.top }, { x: x1, y: y1, z: T.top }, '#ff00ff', 0.002);
+    line3({ x: x1, y: y1, z: T.top }, { x: x0, y: y1, z: T.top }, '#ff00ff', 0.002);
+    line3({ x: x0, y: y1, z: T.top }, { x: x0, y: y0, z: T.top }, '#ff00ff', 0.002);
+    for (const r of risers(st.h)) line3({ x: r.x, y: -0.45, z: r.zlo }, { x: r.x, y: 0.45, z: r.zlo }, '#ff00ff', 0.0015);
+  }
+
+  function render() {
+    const st = viewState();
+    ctx.fillStyle = '#1a1e24';
+    ctx.fillRect(0, 0, W, H);
+    faces = []; lines = []; circles = []; glassFaces = [];
+
+    // 地形
+    for (const f of terrainFaces(st.h)) poly(f.pts, f.color);
+    drawTable();
+    if (layers.stains) drawStains(st);
+    if (layers.markers) drawMarkers(st);
+
+    // 机器人姿态（实时或回放）
+    let pose = st;
+    if (replayT != null && st.history.length) {
+      let best = st.history[0];
+      for (const h2 of st.history) if (Math.abs(h2.t - replayT) < Math.abs(best.t - replayT)) best = h2;
+      pose = {
+        pos: best.pos, yaw: best.yaw, pitch: best.pitch, roll: best.roll,
+        legs: best.feet.map((fp, i) => ({ pos: fp, side: st.legs[i].side, hipX: st.legs[i].hipX })),
+        handPos: best.hand,
+        cup: { pos: best.cup.pos, tiltX: best.cup.tiltX, tiltY: best.cup.tiltY, V: best.cup.V, b: st.cup.b, c: st.cup.c },
+      };
+    }
+    drawRobot(pose, replayT != null);
+    // 杯子（倾杯校验时画在持握位置）
+    if (st.tiltTest) {
+      const cup2 = { ...st.cup, pos: st.tiltTest.pos };
+      const saved = st.cup; st.cup = cup2; drawCup(st, false); st.cup = saved;
+    } else {
+      drawCup(pose, replayT != null);
+    }
+    if (layers.collide) drawCollide(st);
+
+    // 排序绘制（画家算法）
+    faces.sort((a, b) => b.z - a.z);
+    for (const f of faces) {
+      ctx.globalAlpha = f.alpha;
+      ctx.beginPath();
+      ctx.moveTo(f.pts[0].x, f.pts[0].y);
+      for (let i = 1; i < f.pts.length; i++) ctx.lineTo(f.pts[i].x, f.pts[i].y);
+      ctx.closePath();
+      ctx.fillStyle = f.color; ctx.fill();
+      if (f.stroke) { ctx.strokeStyle = f.stroke; ctx.lineWidth = 0.7; ctx.stroke(); }
+    }
+    ctx.globalAlpha = 1;
+    lines.sort((a, b) => b.z - a.z);
+    for (const l of lines) {
+      ctx.strokeStyle = l.color; ctx.lineWidth = clamp(l.w, 0.6, 9);
+      ctx.beginPath(); ctx.moveTo(l.a.x, l.a.y); ctx.lineTo(l.b.x, l.b.y); ctx.stroke();
+    }
+    // 玻璃/液体（透明通道，按深度排序）
+    glassFaces.sort((a, b) => b.z - a.z);
+    for (const f of glassFaces) {
+      ctx.globalAlpha = f.alpha;
+      ctx.beginPath();
+      ctx.moveTo(f.pts[0].x, f.pts[0].y);
+      for (let i = 1; i < f.pts.length; i++) ctx.lineTo(f.pts[i].x, f.pts[i].y);
+      ctx.closePath();
+      ctx.fillStyle = f.color; ctx.fill();
+      if (f.stroke) { ctx.strokeStyle = f.stroke; ctx.lineWidth = 0.7; ctx.stroke(); }
+    }
+    ctx.globalAlpha = 1;
+    circles.sort((a, b) => b.z - a.z);
+    for (const c of circles) {
+      ctx.globalAlpha = c.alpha;
+      ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 2 * Math.PI);
+      ctx.fillStyle = c.color; ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    if (followMode && replayT == null) camFocus(st.pos, cam.dist);
+  }
+
+  // ---------------- HUD / 面板 ----------------
+  function fmtMM(m) { return m == null ? '--' : m.toFixed(2) + ' mm'; }
+  function updateHUD() {
+    const st = viewState();
+    const phName = { idle: '待机', walk: '行走', align: '就位', place: '放杯', retract: '撤臂', backup: '后退', settle: '稳定3s', done: '完成', timeout: '超时', failed: '失败' }[st.phase] || st.phase;
+    $('h_phase').textContent = phName;
+    $('h_speed').textContent = '指令 ' + st.vCmd.toFixed(2) + ' m/s ｜ 实际 ' + Math.abs(st.v).toFixed(3) + ' m/s';
+    $('h_time').textContent = '用时 ' + st.t.toFixed(2) + ' s / 上限 ' + st.tLimit.toFixed(1) + ' s';
+    $('h_s').textContent = '路径里程 s=' + st.s.toFixed(3) + ' / ' + S_TOTAL.toFixed(4) + ' m';
+    $('h_cfg').textContent = st.cfgId + (st.dynamic ? '（动态干预）' : '');
+    // 滑移
+    $('h_slip').textContent = '最大支撑滑移 ' + st.maxSlipMM.toFixed(3) + ' mm ｜ 支撑段数 ' + st.segList.length;
+    const openSegs = st.legs.filter((l, i) => st.legContact[i] && st.legSeg[i]).length;
+    $('h_slip2').textContent = '当前接触足数 ' + st.legContact.filter(Boolean).length + '/6 ｜ 开放支撑段 ' + openSegs;
+    // 咖啡
+    const remML = st.cup.V * 1e6, spML = st.cup.spill * 1e6, pct = st.cup.V / V0 * 100;
+    $('h_coffee').textContent = '初始 ' + (V0 * 1e6).toFixed(1) + ' mL ｜ 剩余 ' + remML.toFixed(1) + ' mL ｜ 剩余' + pct.toFixed(1) + '%（以初始为分母）';
+    $('h_spill').textContent = '累计洒出 ' + spML.toFixed(2) + ' mL ｜ 记账差 ' + ((st.cup.V + st.cup.spill - V0) * 1e6).toFixed(4) + ' mL';
+    // 放杯
+    const tg = st.target;
+    const dNow = hyp(st.cup.pos.x - tg.x, st.cup.pos.y - tg.y) * 1000;
+    $('h_place').textContent = '杯-靶心实时距离 ' + dNow.toFixed(1) + ' mm';
+    $('h_place2').textContent = '3s末误差 ' + (st.placeErrMM != null ? st.placeErrMM.toFixed(2) + ' mm' : '未测') +
+      ' ｜ 最大倾角 ' + st.maxTiltDeg.toFixed(2) + '° ｜ 承重: ' + ({ tray: '托盘', table: '桌面', held: '持握校验', free: '无支撑', ground: '落地' }[st.cup.support] || st.cup.support);
+    // 穿透
+    $('h_pen').textContent = '最大穿透 ' + (st.pen.maxDepth * 1000).toFixed(3) + ' mm（' + (st.pen.kind || '无') + '）帧' + st.pen.maxFrame + ' 持续' + st.pen.dur.toFixed(3) + 's';
+    $('h_pen2').textContent = '数值容差内接触 ' + (st.penNumMax * 1000).toFixed(3) + ' mm ｜ 严重穿模阈值 ' + (PEN_SEV * 1000) + ' mm';
+    const pfi = $('penFrameInfo');
+    if (st.pen.maxDepth > 0 && st.history.length) {
+      pfi.innerHTML = '最严重穿透位于 t=' + st.pen.maxT.toFixed(2) + 's（帧' + st.pen.maxFrame + '，' + st.pen.loc + '） <a href="#" id="jumpPen" style="color:#7ec8e3">跳到该帧</a> ' + (st.pen.maxDepth * 1000 > PEN_SEV * 1000 ? '<span class="warn">明显穿越实体</span>' : '<span class="note">数值接触容差范围</span>');
+      const jp = document.getElementById('jumpPen');
+      if (jp) jp.onclick = ev => {
+        ev.preventDefault();
+        let best = 0, bd = 1e9;
+        st.history.forEach((h2, i2) => { const d = Math.abs(h2.t - st.pen.maxT); if (d < bd) { bd = d; best = i2; } });
+        $('replay').value = best; replayT = st.history[best].t; $('btnLive').disabled = false;
+      };
+    } else pfi.textContent = st.pen.maxDepth > 0 ? '（回放历史不足）' : '未检测到穿透';
+    // 倾斜校验
+    if (st.tiltTest) {
+      $('h_tilt').textContent = '倾杯校验: ' + (st.tiltTest.angle * 180 / Math.PI).toFixed(0) + '° 保持中 ｜ 液面-重力夹角 ' + (st.tiltTest.surfAngleDeg || 0).toFixed(2) + '° ｜ 洒出 ' + (st.tiltTest.spillML || 0).toFixed(1) + ' mL';
+    } else $('h_tilt').textContent = '';
+    // 滑移分段列表
+    const listEl = $('slipList');
+    if (listEl._len !== st.segList.length) {
+      listEl._len = st.segList.length;
+      listEl.innerHTML = st.segList.map(s2 =>
+        '<div>腿' + s2.leg + ' 段 ' + s2.t0 + '→' + s2.t1 + 's：最大切向位移 ' + s2.maxSlipMM.toFixed(3) + ' mm</div>').join('');
+    }
+    // 事件日志
+    const evEl = $('evLog');
+    if (evEl._len !== st.events.length) {
+      evEl._len = st.events.length;
+      evEl.innerHTML = st.events.slice(-40).reverse().map(e =>
+        '<div>[' + e.t.toFixed(2) + 's] ' + e.type + ' ' + (e.data !== undefined ? JSON.stringify(e.data) : JSON.stringify(pick(e))) + '</div>').join('');
+    }
+  }
+  function pick(e) {
+    const o = {};
+    for (const k in e) if (k !== 't' && k !== 'frame' && k !== 'type') o[k] = e[k];
+    return o;
+  }
+
+  // ---------------- 批处理验收面板 ----------------
+  function buildBatchGrid() {
+    const g = $('batchGrid');
+    g.innerHTML = '';
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        const d = document.createElement('div');
+        d.className = 'cell';
+        d.id = 'cell_' + r + '_' + c;
+        d.innerHTML = '<b>h=' + (HEIGHTS[r] * 100) + 'cm × v=' + SPEEDS[c] + '</b><br><span class="st">未运行</span>';
+        g.appendChild(d);
+      }
+    }
+  }
+  function setCell(r, c, html) {
+    const el = $('cell_' + r + '_' + c);
+    if (el) el.querySelector('.st').innerHTML = html;
+  }
+  function startBatch() {
+    batch.active = true; batch.idx = 0; batch.state = null;
+    nextBatchConfig();
+  }
+  function nextBatchConfig() {
+    if (batch.idx >= 9) { batch.active = false; batch.state = null; return; }
+    const r = Math.floor(batch.idx / 3), c = batch.idx % 3;
+    const st = mkState({ h: HEIGHTS[r], vCmd: SPEEDS[c], batch: true, tag: '_batch' });
+    st.running = true;
+    batch.state = st; batch.budget = 0.75;
+    setCell(r, c, '运行中…');
+  }
+  function runBatchChunk() {
+    const st = batch.state;
+    if (!st) { nextBatchConfig(); return; }
+    while (batch.budget > 0 && !st.finished) { stepSim(st, DT); batch.budget -= DT; }
+    if (st.finished) {
+      const r = Math.floor(batch.idx / 3), c = batch.idx % 3;
+      const res = {
+        status: st.resultStatus === 'done' ? '完成' : st.resultStatus === 'timeout' ? '超时' : '失败',
+        time: st.t, maxSlipMM: st.maxSlipMM,
+        coffeePct: st.cup.V / V0 * 100, placeErrMM: st.placeErrMM,
+      };
+      batch.results[batch.idx] = res;
+      setCell(r, c, res.status + ' ｜ ' + res.time.toFixed(1) + 's ｜ 滑移 ' + res.maxSlipMM.toFixed(2) + 'mm<br>咖啡余 ' + res.coffeePct.toFixed(1) + '% ｜ 放杯误差 ' + (res.placeErrMM != null ? res.placeErrMM.toFixed(2) + 'mm' : '未放置'));
+      batch.idx++;
+      batch.state = null;
+      nextBatchConfig();
+    }
+  }
+
+  // ---------------- 倾杯校验 ----------------
+  function startTiltTest() {
+    S = mkState({ h: curH(), vCmd: curV() });
+    S.tiltTest = { t: 0, angle: 30 * Math.PI / 180, dur: 4, pos: { x: 3.30, y: 1.75, z: 0.62 } };
+    S.running = true; paused = false;
+    logEvent(S, 'tilttest_start', { angleDeg: 30, dur: 4 });
+  }
+
+  function curV() { return parseFloat($('selSpeed').value); }
+  function curH() { return parseFloat($('selH').value); }
+
+  function doReset() {
+    S = mkState({ h: curH(), vCmd: curV() });
+    paused = true; timeScale = 1; acc = 0; replayT = null;
+    $('replay').value = 0; $('btnLive').disabled = true;
+    $('btnSlow').textContent = '0.25×慢放';
+    logEvent(S, 'reset', {});
+  }
+
+  function download(name, obj) {
+    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  // ---------------- 控件绑定 ----------------
+  $('btnStart').onclick = () => {
+    if (S.phase === 'done' || S.phase === 'timeout' || S.phase === 'failed') return;
+    if (S.phase === 'idle') { setPhase(S, 'walk'); }
+    S.running = true; paused = false;
+  };
+  $('btnPause').onclick = () => { paused = true; S.running = false; };
+  $('btnStep').onclick = () => {
+    if (!paused) return;
+    let budget = 1 / 60;
+    while (budget > 0 && !S.finished) { stepSim(S, DT); tryPendingTerrain(S); budget -= DT; }
+  };
+  $('btnSlow').onclick = () => {
+    timeScale = timeScale === 1 ? 0.25 : 1;
+    $('btnSlow').textContent = timeScale === 0.25 ? '恢复常速' : '0.25×慢放';
+  };
+  $('btnReset').onclick = doReset;
+  $('selSpeed').onchange = () => { setSpeed(S, curV()); };
+  $('selH').onchange = () => {
+    const h = curH();
+    if (S.phase === 'idle' || S.finished) { doReset(); $('selH').value = h; return; }
+    const r = requestTerrain(S, h);
+    $('h_terr').textContent = r === 'applied' ? '地形已应用（前方节点）' : '已排队：将在进入节点（s≤0.10 且足端未接触 x≥0.40 路段）时应用';
+  };
+  $('btnViewReset').onclick = camOverview;
+  $('btnFollow').onclick = () => { followMode = !followMode; $('btnFollow').textContent = followMode ? '取消跟随' : '跟随机器人'; };
+  $('btnCup').onclick = () => { followMode = false; camFocus(viewState().cup.pos, 0.45); };
+  $('btnTarget').onclick = () => { followMode = false; camFocus({ x: S.target.x, y: S.target.y, z: TABLE.top }, 0.3); };
+  $('layMarkers').onchange = e => layers.markers = e.target.checked;
+  $('laySlip').onchange = e => layers.slip = e.target.checked;
+  $('layStains').onchange = e => layers.stains = e.target.checked;
+  $('layCollide').onchange = e => layers.collide = e.target.checked;
+  $('layHud').onchange = e => { layers.hud = e.target.checked; $('hud').style.display = e.target.checked ? 'block' : 'none'; };
+  $('btnExportState').onclick = () => download('state_' + S.cfgId + '_' + S.frame + '.json', buildStateJSON(S));
+  $('btnExportEvents').onclick = () => download('events_' + S.cfgId + '.json', { cfgId: S.cfgId, events: S.events });
+  $('btnTiltTest').onclick = startTiltTest;
+  $('btnBatchRun').onclick = startBatch;
+  $('btnBatchClear').onclick = () => { batch.results.fill(null); buildBatchGrid(); };
+  $('replay').oninput = e => {
+    const st = viewState();
+    const v = parseInt(e.target.value, 10);
+    if (st.history.length && v >= 0 && v < st.history.length) {
+      replayT = st.history[v].t;
+      $('btnLive').disabled = false;
+    }
+  };
+  $('btnLive').onclick = () => { replayT = null; $('btnLive').disabled = true; };
+  $('inpTX').onchange = e => applyTargetOff('x', e.target);
+  $('inpTY').onchange = e => applyTargetOff('y', e.target);
+  function applyTargetOff(axis, inp) {
+    let v = parseFloat(inp.value) / 1000;
+    if (isNaN(v)) v = 0;
+    v = clamp(v, -0.02, 0.02);
+    const st = S;
+    const inWindow = st.phase === 'walk' && st.s >= S_FINAL_START;
+    if (!inWindow) {
+      inp.value = (st.targetOff[axis] * 1000).toFixed(1);
+      $('h_target').textContent = '目标偏移仅允许在末段平路进入后、放杯下降前修改（当前不可用）';
+      return;
+    }
+    st.targetOff[axis] = v;
+    st.target[axis] = TABLE.cx + (axis === 'x' ? st.targetOff.x : 0) + (axis === 'x' ? 0 : 0);
+    st.target.x = TABLE.cx + st.targetOff.x;
+    st.target.y = TABLE.cy + st.targetOff.y;
+    logEvent(st, 'target_offset', { axis, v });
+    $('h_target').textContent = '目标偏移已应用：x=' + (st.targetOff.x * 1000).toFixed(1) + 'mm, y=' + (st.targetOff.y * 1000).toFixed(1) + 'mm';
+  }
+
+  // ---------------- 主循环 ----------------
+  function frame(now) {
+    const rdt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 0;
+    lastNow = now;
+    if (batch.active) {
+      runBatchChunk();
+    } else if (S.running && !paused && !S.finished) {
+      acc += rdt * timeScale;
+      let n = 0;
+      while (acc >= DT && n < 80) { stepSim(S, DT); tryPendingTerrain(S); acc -= DT; n++; }
+      if (S._tiltTestFinished) {
+        S._tiltTestFinished = false;
+        const tt = S.events[S.events.length - 1];
+        alert('倾杯校验完成（结果见事件日志与导出）。\n现在执行完整重置，请再按“开始”进行正式送杯。');
+        doReset();
+      }
+      if (S.finished) S.running = false;
+    }
+    render();
+    updateHUD();
+    requestAnimationFrame(frame);
+  }
+
+  // 回放滑块范围随历史更新
+  setInterval(() => {
+    const st = viewState();
+    const rp = $('replay');
+    if (st.history.length && parseInt(rp.max, 10) !== st.history.length - 1) {
+      rp.max = st.history.length - 1;
+      if (replayT == null) rp.value = st.history.length - 1;
+    }
+  }, 500);
+
+  resize();
+  buildBatchGrid();
+  updateHUD();
+  requestAnimationFrame(frame);
+
+  // 测试钩子
+  if (typeof globalThis !== 'undefined') globalThis.UI = { get S() { return S; }, batch, doReset, startTiltTest };
+})();
+</script>
+</body>
+</html>

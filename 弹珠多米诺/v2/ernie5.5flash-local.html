@@ -1,0 +1,2345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多米诺连锁装置 · 单一因果链</title>
+<style>
+  :root{
+    --bg:#08101f; --panel:rgba(8,15,29,.88); --line:rgba(120,160,220,.22);
+    --text:#e8eefc; --dim:#8fa2c2; --amber:#ffb454; --green:#59d499; --red:#ff6b6b; --blue:#6bb7ff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  #scene{position:fixed;inset:0;display:block;cursor:grab;touch-action:none}
+  #scene:active{cursor:grabbing}
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:2}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    box-shadow:0 12px 40px rgba(0,0,0,.35);backdrop-filter:blur(8px);pointer-events:auto}
+  #topbar{position:absolute;left:18px;top:16px;padding:10px 14px;max-width:min(520px,45vw)}
+  #topbar h1{font-size:15px;margin:0 0 3px;letter-spacing:.4px}
+  #topbar .sub{font-size:11px;color:var(--dim)}
+  #status{color:var(--amber);font-weight:700}
+  #readoutPanel{position:absolute;right:18px;top:16px;width:330px;padding:12px 14px;font-size:12px}
+  .readout{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed rgba(120,160,220,.12)}
+  .readout:last-child{border-bottom:none}
+  .readout b{font-weight:700;color:var(--text);text-align:right}
+  .big{font-size:18px;color:var(--amber);font-variant-numeric:tabular-nums}
+  .big.g{color:var(--green)}
+  .muted{color:var(--dim)}
+  #controlPanel{position:absolute;left:18px;bottom:18px;padding:10px;display:flex;gap:6px;flex-wrap:wrap;max-width:620px}
+  button,select{font:inherit;color:var(--text);background:rgba(20,32,54,.95);border:1px solid var(--line);
+    border-radius:8px;padding:7px 10px;cursor:pointer;transition:.15s}
+  button:hover,select:hover{border-color:rgba(255,180,84,.65);background:rgba(35,50,78,.95)}
+  button:disabled{opacity:.38;cursor:not-allowed}
+  #interventionPanel{position:absolute;right:18px;top:390px;width:330px;padding:12px 14px;font-size:12px;max-height:calc(100vh - 420px);overflow:auto}
+  #interventionPanel h3,#gridPanel h3,#helpPanel h3{margin:0 0 8px;font-size:13px;color:var(--amber)}
+  .inter{margin:8px 0;padding:8px;border:1px solid rgba(120,160,220,.16);border-radius:8px;background:rgba(20,32,54,.45)}
+  .inter .row{display:flex;gap:6px;align-items:center;margin:4px 0}
+  .inter .status{font-size:11px;color:var(--dim);margin-top:4px}
+  #logPanel{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(520px,40vw);
+    padding:8px 12px;font-size:10.5px;max-height:150px;overflow:auto;line-height:1.35}
+  #logPanel .t{color:var(--dim);display:inline-block;width:48px}
+  #logPanel .tag{color:var(--amber);display:inline-block;width:34px}
+  #gridPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(680px,92vw);
+    padding:16px 18px;max-height:86vh;overflow:auto}
+  #gridTable table{width:100%;border-collapse:collapse;font-size:12px}
+  #gridTable th,#gridTable td{border:1px solid var(--line);padding:7px;text-align:center;font-variant-numeric:tabular-nums}
+  #gridTable th{background:rgba(35,50,78,.7)}
+  #gridTable td.ok{color:var(--green);background:rgba(89,212,153,.08)}
+  #gridTable td.bad{color:var(--red);background:rgba(255,107,107,.08)}
+  .gridNote{font-size:11px;color:var(--dim);margin-top:8px;line-height:1.4}
+  #helpPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,94vw);
+    padding:18px 20px;max-height:88vh;overflow:auto;font-size:12px;line-height:1.55}
+  #helpPanel h3{margin-top:14px}
+  #helpPanel code{background:rgba(120,160,220,.12);padding:1px 4px;border-radius:4px}
+  .hidden{display:none!important}
+  #toast{position:absolute;left:50%;top:64px;transform:translateX(-50%) translateY(-8px);opacity:0;
+    background:rgba(8,15,29,.94);border:1px solid rgba(255,180,84,.5);color:var(--amber);
+    padding:8px 14px;border-radius:999px;font-size:12px;transition:.2s;pointer-events:none;max-width:80vw;text-align:center}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #gridSummary{color:var(--green);font-size:12px;margin-top:6px}
+  body.compact #topbar{max-width:300px}
+  body.compact #topbar .sub{display:none}
+  body.compact #readoutPanel{width:300px}
+  body.compact #interventionPanel{display:none}
+  body.compact #logPanel{display:none}
+  @media (max-width:900px){
+    #readoutPanel{width:280px;right:10px;top:10px}
+    #interventionPanel{display:none}
+    #logPanel{display:none}
+    #topbar{max-width:55vw}
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="hud">
+  <div id="topbar" class="panel">
+    <h1>多米诺连锁装置 · 单一因果链</h1>
+    <div class="sub">状态 <span id="status">待释放</span> · 滚下坡道 → 跷跷板 → 闸门 → 小车 → 12块 → 敲铃 → 下班</div>
+  </div>
+
+  <div id="readoutPanel" class="panel">
+    <div class="readout"><span>实际倒下</span><b id="actualFallen" class="big">0/12</b></div>
+    <div class="readout"><span>因果核验通过</span><b id="verifiedFallen" class="big g">0/12</b></div>
+    <div class="readout"><span>待核验</span><b id="pending">无</b></div>
+    <div class="readout"><span>最后有依据传递</span><b id="lastTransfer">无</b></div>
+    <div class="readout"><span>首次缺依据下游</span><b id="firstMissing">无</b></div>
+    <div class="readout"><span>铃 / 指示牌</span><b id="bellReadout">未响</b></div>
+    <div class="readout"><span>指示牌</span><b id="signReadout">营业</b></div>
+    <div class="readout"><span>实际重力</span><b id="gReadout">9810 mm/s²</b></div>
+    <div class="readout"><span>模拟时间 / 物理步</span><b id="timeReadout">0.00 s</b></div>
+    <div class="readout"><span>h0 / 当前释放高度</span><b><input id="h0Input" type="number" min="120" max="240" step="1" value="180" style="width:64px;background:rgba(20,32,54,.95);border:1px solid var(--line);color:var(--text);border-radius:5px;padding:2px 4px;font:inherit;text-align:right"> mm</b></div>
+    <div class="readout"><span>最大穿透 / 对象对</span><b id="penReadout">0.00 mm</b></div>
+    <div class="readout"><span>异常段 / 固定障碍穿越</span><b id="anomalyReadout">0</b></div>
+    <div class="readout"><span>球到达跷跷板</span><b id="ballReadout">未到达</b></div>
+    <div class="readout"><span>回放</span><b id="replayReadout">—</b></div>
+    <div class="readout"><span>撞铃声音请求</span><b id="soundReadout">—</b></div>
+    <div class="readout" style="color:var(--dim);font-size:10.5px;border:none;padding-top:6px">
+      <span style="color:var(--green)">绿框=已核验</span> · <span style="color:var(--red)">红框=待核验</span><br>
+      作品自报测量，待独立复核。HUD不是裁判；计数由对象姿态、真实接触与约束状态重算。
+    </div>
+  </div>
+
+  <div id="controlPanel" class="panel">
+    <button id="startBtn">释放第一颗球</button>
+    <button id="pauseBtn">暂停</button>
+    <button id="slowBtn">慢放 0.25×</button>
+    <button id="gravBtn">重力减半</button>
+    <button id="resetBtn">完整重置</button>
+    <button id="debugBtn">碰撞轮廓</button>
+    <button id="graphBtn">因果链：开</button>
+    <button id="replayBtn" disabled>异常前回放</button>
+    <button id="exitReplayBtn">返回实时</button>
+    <button id="fitBtn">全景</button>
+    <button id="fullBtn">全屏</button>
+    <button id="focusBtn">聚焦接力区</button>
+    <button id="soundBtn">声音：开</button>
+    <button id="exportBtn">导出配置+轨迹</button>
+    <button id="helpBtn">说明</button>
+  </div>
+
+  <div id="interventionPanel" class="panel">
+    <h3>现场干预（接触前执行）</h3>
+    <div class="inter">
+      <div><b>1 · 球到达前锁定跷跷板</b></div>
+      <div class="row"><button id="lockBtn">锁定跷跷板</button></div>
+      <div class="status" id="lockStatus">待命 · 球到达前可锁定</div>
+    </div>
+    <div class="inter">
+      <div><b>2 · 小车到达接力区前插入固定挡板</b></div>
+      <div class="row"><button id="barrierBtn">插入挡板</button></div>
+      <div class="status" id="barrierStatus">待命 · 小车到达前可插入</div>
+    </div>
+    <div class="inter">
+      <div><b>3 · 在 k / k+1 间插入固定透明隔板</b></div>
+      <div class="row">
+        <select id="partitionK">
+          <option value="4">4 / 5</option>
+          <option value="5">5 / 6</option>
+          <option value="6" selected>6 / 7（标准）</option>
+          <option value="7">7 / 8</option>
+          <option value="8">8 / 9</option>
+        </select>
+        <button id="partitionBtn">插入隔板</button>
+      </div>
+      <div class="status" id="partitionStatus">待命 · 上游到达前可插入</div>
+    </div>
+    <div class="status" style="margin-top:8px;color:var(--dim)">
+      所有干预只新增真实碰撞体或约束；其余世界继续模拟。阻断后至少继续观察5秒。
+    </div>
+  </div>
+
+  <div id="logPanel" class="panel"></div>
+
+  <div id="gridPanel" class="panel hidden">
+    <h3>同一成品 · 3×3 稳定性检查</h3>
+    <div class="muted" style="font-size:11px;margin-bottom:8px">
+      行：释放高度 0.95h0 / h0 / 1.05h0（当前 h0 见右上）；列：中心间距 0.95 / 1.00 / 1.05 倍标称值。
+      每格完整重置后启动；末端铃与连接构件随阵列末端平移。
+    </div>
+    <div id="gridTable"></div>
+    <div id="gridSummary">尚未运行 9 格 · 点击“运行 9格 + 基线3次”</div>
+    <div class="row" style="margin-top:10px"><button id="gridBtn">运行 9格 + 基线3次</button></div>
+    <div class="gridNote">
+      标称基线连续完整重置运行3次，仅用于复位检查，不是3个独立模型样本。9格有效通关数展示同一作品的工作范围，不是模型成功概率。
+    </div>
+  </div>
+
+  <div id="helpPanel" class="panel hidden">
+    <h3>运行方法</h3>
+    <div>用浏览器打开本 HTML（单文件，无外部依赖）。点击“释放第一颗球”开始；可暂停、慢放、减半重力、重置、导出。鼠标拖拽平移，滚轮缩放。</div>
+    <h3>参数与能量来源</h3>
+    <div>
+      12块骨牌固定 60mm 高 × 6mm 厚 × 30mm 宽，标称中心间距 42mm（0.70h）。释放高度 h0 标称 180mm（可在释放前修改，范围120–240mm），定义为第一颗球重心相对跷跷板接球位置的重心高度差。能量只来自初始重力势能（球与小车）；闸门由跷跷板经可见绳索/滑轮抬起，敲铃杆由第12块撞开可见锁扣释放，并由可见被动止挡抓住。没有中途隐形加速。
+    </div>
+    <h3>近似模型</h3>
+    <div>
+      二维刚体（x-y）碰撞 + 顺序冲量 + 库仑摩擦 + 低恢复系数，渲染为 2.5D。固定步长 1/480s；骨牌宽度 30mm 是视觉深度。接触证据是“新接触段 + 法向冲量超阈值”，因果边按几何方向（低 x 上游）连接。倒下判定：|倾角|>60° 连续 0.20s，每块最多一次。核验倒牌 = 倒下且从球出发的接触/约束图可达。
+    </div>
+    <h3>读数与裁判</h3>
+    <div>
+      HUD 不是裁判。实际倒牌、核验倒牌、最后传递、首次缺依据下游均由对象姿态、接触和约束状态重算。作品自报测量，待独立复核。最大穿透是数值接触诊断；固定障碍穿越单独报告。首次异常可按“异常前回放”查看（回放使用当时快照，接触轮廓暂停）。
+    </div>
+    <h3>声音与时间</h3>
+    <div>
+      铃声只在敲铃杆真实撞铃的新接触段启动；程序记录物理步、模拟时间、墙钟时间与音频时钟。程序内请求延迟不等于扬声器实际出声延迟；真实音画同步应从带声音录屏复核。
+    </div>
+    <h3>交付</h3>
+    <div>
+      单文件 HTML。导出 JSON 包含参数、配置、9格结果、基线3次、干预状态、事件、每4步原始轨迹（物理步、模拟时间、对象变换/速度、接触对象对/位置/穿透/冲量）与异常。可回到首次异常前查看。
+    </div>
+    <div class="row" style="margin-top:12px"><button id="closeHelpBtn">关闭</button></div>
+  </div>
+
+  <div id="toast"></div>
+</div>
+<script>
+/* Domino chain physics - 2D rigid bodies in the x-y plane, rendered as 2.5D.
+   Engine units: millimetres, kilograms, seconds.  UI/export use the same units.
+   This file is embedded into the final single HTML. */
+(function (global) {
+  'use strict';
+
+  const TAU = Math.PI * 2;
+  const DEG = Math.PI / 180;
+  const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const len = (x, y) => Math.hypot(x, y);
+  const dot = (ax, ay, bx, by) => ax * bx + ay * by;
+  const cross = (ax, ay, bx, by) => ax * by - ay * bx;
+  const norm = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+  const rot = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+  const normAngle = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
+
+  const LAYER = {
+    FLOOR: 1, BALL: 2, SEESAW: 4, GATE: 8, CART: 16, DOMINO: 32,
+    STRIKER: 64, BELL: 128, BARRIER: 256, PARTITION: 512, RAMP: 1024,
+    TRACK: 2048, BASE: 4096, RAIL: 8192
+  };
+
+  const DEFAULT_PARAMS = {
+    gravity: 9810,            // mm/s^2
+    g0: 9810,
+    dt: 1 / 480,
+    dominoCount: 12,
+    dominoW: 6,               // thickness along propagation
+    dominoH: 60,
+    dominoD: 30,              // width into the scene
+    dominoSpacing: 42,
+    dominoMass: 0.08,
+    ballR: 12,
+    ballMass: 0.03,
+    seesawMass: 0.12,
+    seesawLen: 140,
+    seesawPivotY: 60,
+    gateMass: 0.10,
+    gateW: 8,
+    gateH: 110,
+    gateX: -160,
+    cartMass: 0.55,
+    cartW: 50,
+    cartH: 30,
+    cartStartX: -190,
+    strikerMass: 0.05,
+    strikerLen: 60,
+    strikerPivotX: 500,
+    bellX: 545,
+    bellY: 50,
+    bellR: 15,
+    h0: 180,
+    releaseX: -580,
+    seesawContactY: 76,
+    frictionBall: 0.22,
+    frictionDomino: 0.42,
+    frictionCart: 0.06,
+    restitution: 0.08,
+    contactImpulseThreshold: 0.12,
+    bellImpulseThreshold: 0.10,
+    fallenAngle: 60 * DEG,
+    fallenHold: 0.20,
+    maxPenetrationReport: 0.8,
+    numericPenetrationTolerance: 0.25,
+    timeout: 30
+  };
+
+  function pairKey(a, b) { return a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id; }
+
+  class Body {
+    constructor(o) {
+      this.id = o.id;
+      this.name = o.name || o.id;
+      this.type = o.type || 'box';
+      this.x = o.x || 0; this.y = o.y || 0; this.angle = o.angle || 0;
+      this.vx = 0; this.vy = 0; this.omega = 0;
+      this.w = o.w || 0; this.h = o.h || 0; this.r = o.r || 0;
+      this.mass = o.mass || 0;
+      this.static = !!o.static;
+      this.kinematic = !!o.kinematic;
+      this.held = !!o.held;
+      this.fixedRotation = !!o.fixedRotation;
+      this.layer = o.layer || 0;
+      this.mask = o.mask || 0;
+      this.friction = o.friction == null ? 0.3 : o.friction;
+      this.restitution = o.restitution == null ? DEFAULT_PARAMS.restitution : o.restitution;
+      this.pivot = o.pivot || null; // {x,y,lx,ly}
+      this.localCenter = o.localCenter || null;
+      this.invMass = 0; this.invInertia = 0;
+      this.inertia = 0;
+      this.recomputeMass();
+      this.initial = { x: this.x, y: this.y, angle: this.angle };
+      this.fallen = false; this.fallenTimer = 0; this.fallenStep = null; this.fallenTime = null;
+      this.released = false;
+      this.locked = false;
+      this.contactCount = 0;
+    }
+    recomputeMass() {
+      if (this.static || this.kinematic || this.held) {
+        this.invMass = 0; this.invInertia = 0; return;
+      }
+      this.invMass = this.mass > 0 ? 1 / this.mass : 0;
+      if (this.type === 'circle') this.inertia = 0.5 * this.mass * this.r * this.r;
+      else this.inertia = this.mass * (this.w * this.w + this.h * this.h) / 12;
+      this.invInertia = this.fixedRotation || this.inertia <= 0 ? 0 : 1 / this.inertia;
+    }
+    setHeld(v) {
+      this.held = v; this.recomputeMass();
+      if (v) { this.vx = this.vy = this.omega = 0; }
+    }
+    corners() {
+      const c = Math.cos(this.angle), s = Math.sin(this.angle);
+      const hw = this.w / 2, hh = this.h / 2;
+      const pts = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]];
+      return pts.map(([x, y]) => [this.x + x * c - y * s, this.y + x * s + y * c]);
+    }
+    axes() {
+      const c = Math.cos(this.angle), s = Math.sin(this.angle);
+      return [[c, s], [-s, c]];
+    }
+    applyImpulse(ix, iy, rx, ry) {
+      if (this.invMass > 0) { this.vx += ix * this.invMass; this.vy += iy * this.invMass; }
+      if (this.invInertia > 0) this.omega += (rx * iy - ry * ix) * this.invInertia;
+    }
+    velocityAt(px, py) {
+      const rx = px - this.x, ry = py - this.y;
+      return [this.vx - this.omega * ry, this.vy + this.omega * rx];
+    }
+  }
+
+  function makeBox(id, x, y, w, h, o) {
+    return new Body(Object.assign({ id, type: 'box', x, y, w, h }, o || {}));
+  }
+  function makeCircle(id, x, y, r, o) {
+    return new Body(Object.assign({ id, type: 'circle', x, y, r }, o || {}));
+  }
+
+  function projectPoly(pts, axis) {
+    let mn = Infinity, mx = -Infinity;
+    for (const p of pts) { const d = p[0] * axis[0] + p[1] * axis[1]; if (d < mn) mn = d; if (d > mx) mx = d; }
+    return [mn, mx];
+  }
+
+  function boxBoxContact(a, b) {
+    if (a.type !== 'box' || b.type !== 'box') return null;
+    const ca = a.corners(), cb = b.corners();
+    const aa = a.axes(), ba = b.axes();
+    const axes = [aa[0], aa[1], ba[0], ba[1]];
+    let best = Infinity, bestAxis = null, bestFromA = true;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    for (let i = 0; i < 4; i++) {
+      const ax = axes[i];
+      const pa = projectPoly(ca, ax), pb = projectPoly(cb, ax);
+      const overlap = Math.min(pa[1], pb[1]) - Math.max(pa[0], pb[0]);
+      if (overlap <= 0) return null;
+      if (overlap < best) {
+        best = overlap;
+        bestAxis = ax;
+        bestFromA = i < 2;
+      }
+    }
+    let nx = bestAxis[0], ny = bestAxis[1];
+    if (dx * nx + dy * ny < 0) { nx = -nx; ny = -ny; }
+    // Contact points: vertices of either box inside the other.  This is
+    // intentionally simple and stable for the floor/track (two corners) and
+    // for a domino corner striking the next domino (one corner).
+    const inside = (p, box) => {
+      const c = Math.cos(box.angle), sn = Math.sin(box.angle);
+      const ddx = p[0] - box.x, ddy = p[1] - box.y;
+      const lx = ddx * c + ddy * sn;
+      const ly = -ddx * sn + ddy * c;
+      return Math.abs(lx) <= box.w / 2 + 0.05 && Math.abs(ly) <= box.h / 2 + 0.05;
+    };
+    const pts = [];
+    const addPt = (p) => {
+      if (!pts.some(q => Math.abs(q[0] - p[0]) < 0.02 && Math.abs(q[1] - p[1]) < 0.02)) pts.push(p);
+    };
+    for (const p of ca) if (inside(p, b)) addPt(p);
+    for (const p of cb) if (inside(p, a)) addPt(p);
+    if (!pts.length) {
+      let bestD = Infinity, bp = null;
+      for (const p of ca) for (const q of cb) {
+        const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2;
+        if (d < bestD) { bestD = d; bp = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; }
+      }
+      addPt(bp || [(a.x + b.x) / 2, (a.y + b.y) / 2]);
+    }
+    return { a, b, nx, ny, penetration: best, points: pts };
+  }
+
+  function circleBoxContact(circle, box) {
+    const c = Math.cos(box.angle), s = Math.sin(box.angle);
+    const dx = circle.x - box.x, dy = circle.y - box.y;
+    const lx = dx * c + dy * s;
+    const ly = -dx * s + dy * c;
+    const hw = box.w / 2, hh = box.h / 2;
+    let qx = clamp(lx, -hw, hw), qy = clamp(ly, -hh, hh);
+    let inside = false;
+    if (qx === lx && qy === ly) {
+      inside = true;
+      const dl = hw - Math.abs(lx), dr = hw - Math.abs(lx), db = hh - Math.abs(ly), dt = hh - Math.abs(ly);
+      // nearest face
+      let best = Infinity, nx = 0, ny = 0, pen = 0;
+      if (lx - (-hw) < best) { best = lx + hw; nx = -1; ny = 0; pen = circle.r + best; }
+      if (hw - lx < best) { best = hw - lx; nx = 1; ny = 0; pen = circle.r + best; }
+      if (ly - (-hh) < best) { best = ly + hh; nx = 0; ny = -1; pen = circle.r + best; }
+      if (hh - ly < best) { best = hh - ly; nx = 0; ny = 1; pen = circle.r + best; }
+      // normal from box to circle points outward
+      const wnx = nx * c - ny * s, wny = nx * s + ny * c;
+      const px = box.x + qx * c - qy * s, py = box.y + qx * s + qy * c;
+      return { a: box, b: circle, nx: wnx, ny: wny, penetration: pen, points: [[px, py]] };
+    }
+    const wx = box.x + qx * c - qy * s;
+    const wy = box.y + qx * s + qy * c;
+    let nx = circle.x - wx, ny = circle.y - wy;
+    const d = len(nx, ny);
+    if (d > circle.r) return null;
+    if (d < 1e-9) { nx = 0; ny = 1; }
+    else { nx /= d; ny /= d; }
+    return { a: box, b: circle, nx, ny, penetration: circle.r - d, points: [[wx, wy]] };
+  }
+
+  function circleCircleContact(a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const d = len(dx, dy);
+    if (d > a.r + b.r) return null;
+    const nx = d < 1e-9 ? 1 : dx / d, ny = d < 1e-9 ? 0 : dy / d;
+    return { a, b, nx, ny, penetration: a.r + b.r - d, points: [[a.x + nx * a.r, a.y + ny * a.r]] };
+  }
+
+  function detectContact(a, b) {
+    if (!(a.layer & b.mask) || !(b.layer & a.mask)) return null;
+    if (a.type === 'circle' && b.type === 'box') {
+      const c = circleBoxContact(a, b);
+      if (!c) return null;
+      return { a, b, nx: -c.nx, ny: -c.ny, penetration: c.penetration, points: c.points };
+    }
+    if (a.type === 'box' && b.type === 'circle') {
+      const c = circleBoxContact(b, a);
+      if (!c) return null;
+      return { a, b, nx: c.nx, ny: c.ny, penetration: c.penetration, points: c.points };
+    }
+    if (a.type === 'circle' && b.type === 'circle') return circleCircleContact(a, b);
+    const c = boxBoxContact(a, b);
+    if (!c) return null;
+    // A static supporting surface (floor, track, barrier, partition) gets a
+    // two-corner manifold.  This is important: a single corner makes an
+    // upright domino slowly rotate from numerical asymmetry.
+    if ((a.static || b.static) && a.type === 'box' && b.type === 'box') {
+      const dyn = a.static ? b : a;
+      let nx = c.nx, ny = c.ny;
+      if (b.static) { nx = -nx; ny = -ny; }
+      const cs = dyn.corners();
+      const sorted = cs.slice().sort((p, q) => (p[0] * nx + p[1] * ny) - (q[0] * nx + q[1] * ny));
+      c.points = [sorted[0], sorted[1]];
+    }
+    return c;
+  }
+
+  class World {
+    constructor(params) {
+      this.p = Object.assign({}, DEFAULT_PARAMS, params || {});
+      delete this.p.hFactor; delete this.p.spacingFactor;
+      this.p.dt = 1 / 480;
+      this.gravityScale = 1;
+      this.baseGravityScale = 1;
+      this.timeScale = 1;
+      this.paused = false;
+      this.started = false;
+      this.running = false;
+      this.finished = false;
+      this.time = 0;
+      this.step = 0;
+      this.accumulator = 0;
+      this.bodies = [];
+      this.byId = {};
+      this.contacts = [];
+      this.contactState = new Map();
+      this.events = [];
+      this.trajectory = [];
+      this.snapshots = [];
+      this.anomalies = [];
+      this.anomalyState = new Map();
+      this.graph = new Map();
+      this.edgeEvidence = [];
+      this.bellEvents = [];
+      this.bellCount = 0;
+      this.sign = '营业';
+      this.signChangedAt = null;
+      this.signAnimStart = null;
+      this.lastTransfer = null;
+      this.firstMissing = null;
+      this.maxPenetration = 0;
+      this.maxPenetrationPair = null;
+      this.maxSpeed = 0; this.maxCartSpeed = 0;
+      this.firstAnomaly = null;
+      this.replay = null;
+      this.audioEnabled = false;
+      this.audioCtx = null;
+      this.activeAudio = [];
+      this.soundGeneration = 0;
+      this.interventions = {
+        lock: { available: false, applied: false, appliedStep: null, confirmed: false, confirmedStep: null, observeStart: null, passed: false, failed: false, note: '' },
+        barrier: { available: false, applied: false, appliedStep: null, confirmed: false, confirmedStep: null, observeStart: null, passed: false, failed: false, note: '' },
+        partition: { available: false, applied: false, k: null, appliedStep: null, confirmed: false, confirmedStep: null, observeStart: null, passed: false, failed: false, note: '' }
+      };
+      this.barrier = null;
+      this.partition = null;
+      this.config = { hFactor: (params && params.hFactor) || 1, spacingFactor: (params && params.spacingFactor) || 1 };
+      this.reset(params);
+    }
+
+    setLiveConfig(cfg) { this.config.hFactor = cfg.hFactor || 1; this.config.spacingFactor = cfg.spacingFactor || 1; if (cfg.h0 != null) this.p.h0 = cfg.h0; }
+
+    reset(params) {
+      if (params) { const { hFactor, spacingFactor, ...rest } = params; this.p = Object.assign({}, this.p, rest); if (hFactor != null) this.config.hFactor = hFactor; if (spacingFactor != null) this.config.spacingFactor = spacingFactor; }
+      this.soundGeneration++;
+      this.stopAllAudio();
+      this.time = 0; this.step = 0; this.accumulator = 0;
+      this.started = false; this.running = false; this.finished = false; this.paused = false;
+      this.bodies = []; this.byId = {}; this.contacts = []; this.contactState = new Map();
+      this.events = []; this.trajectory = []; this.snapshots = []; this.anomalies = [];
+      this.anomalyState = new Map(); this.passState = new Map(); this.graph = new Map(); this.edgeEvidence = [];
+      this.bellEvents = []; this.bellCount = 0; this.sign = '营业'; this.signChangedAt = null; this.signAnimStart = null;
+      this.lastTransfer = null; this.firstMissing = null; this.actualFallen = 0; this.verifiedFallen = 0; this.pending = []; this.maxPenetration = 0; this.maxPenetrationPair = null; this.maxSpeed = 0; this.maxCartSpeed = 0;
+      this.firstAnomaly = null; this.replay = null; this.barrier = null; this.partition = null;
+      this.interventions = {
+        lock: { available: false, applied: false, appliedStep: null, confirmed: false, confirmedStep: null, observeStart: null, passed: false, failed: false, note: '' },
+        barrier: { available: false, applied: false, appliedStep: null, confirmed: false, confirmedStep: null, observeStart: null, passed: false, failed: false, note: '' },
+        partition: { available: false, applied: false, k: null, appliedStep: null, confirmed: false, confirmedStep: null, observeStart: null, passed: false, failed: false, note: '' }
+      };
+      this.gravityScale = this.baseGravityScale;
+      this.config = { hFactor: this.config.hFactor || 1, spacingFactor: this.config.spacingFactor || 1 };
+      this.build();
+      this.h0 = this.p.h0;
+      this.updateAvailability();
+      this.recordSnapshot(true);
+    }
+
+    addBody(b) { this.bodies.push(b); this.byId[b.id] = b; return b; }
+
+    build() {
+      const p = this.p;
+      const hF = this.config.hFactor || 1;
+      const sF = this.config.spacingFactor || 1;
+      const spacing = p.dominoSpacing * sF;
+      const lastShift = (p.dominoCount - 1) * (spacing - p.dominoSpacing);
+      this.spacing = spacing;
+      this.lastShift = lastShift;
+      this.h0 = p.h0;
+      this.releaseY = p.seesawContactY + p.h0 * hF;
+      this.startX = p.releaseX;
+
+      // static floor and side base (visual body too)
+      this.addBody(makeBox('floor', 0, -100, 1500, 200, { static: true, layer: LAYER.FLOOR, mask: 0xffff, friction: 0.5, restitution: 0.02 }));
+      // ball ramp, lane A
+      const rampA = [-620, 247], rampB = [-340, 80];
+      const rampAng = Math.atan2(rampB[1] - rampA[1], rampB[0] - rampA[0]);
+      const rampLen = len(rampB[0] - rampA[0], rampB[1] - rampA[1]);
+      this.addBody(makeBox('ramp', (rampA[0] + rampB[0]) / 2, (rampA[1] + rampB[1]) / 2, rampLen, 8,
+        { static: true, angle: rampAng, layer: LAYER.RAMP, mask: LAYER.BALL, friction: 0.28, restitution: 0.03 }));
+      // track, lane B
+      const trA = [-240, 45], trB = [-20, 8];
+      const trAng = Math.atan2(trB[1] - trA[1], trB[0] - trA[0]);
+      const trLen = len(trB[0] - trA[0], trB[1] - trA[1]);
+      this.addBody(makeBox('track', (trA[0] + trB[0]) / 2, (trA[1] + trB[1]) / 2, trLen, 8,
+        { static: true, angle: trAng, layer: LAYER.TRACK, mask: LAYER.CART, friction: 0.08, restitution: 0.0 }));
+
+      // seesaw
+      const pivot = { x: -280, y: p.seesawPivotY, lx: 0, ly: 0 };
+      this.seesaw = this.addBody(makeBox('seesaw', pivot.x, pivot.y, p.seesawLen, 8,
+        { mass: p.seesawMass, layer: LAYER.SEESAW, mask: LAYER.BALL, friction: 0.4, restitution: 0.02, pivot }));
+      this.seesaw.pivot = pivot;
+      // moving lip at the left end, follows seesaw
+      this.panLip = this.addBody(makeBox('panLip', 0, 0, 6, 22,
+        { static: true, layer: LAYER.SEESAW, mask: LAYER.BALL, friction: 0.5, restitution: 0.0 }));
+      this.panLip.localCenter = { x: -p.seesawLen / 2 + 3, y: 13 };
+      this.updatePanLip();
+      // visible ball catch / return wall on the far side of the seesaw
+      this.addBody(makeBox('ballStop', -232, 42, 6, 84,
+        { static: true, layer: LAYER.BALL, mask: LAYER.BALL, friction: 0.2, restitution: 0.05 }));
+      this.addBody(makeBox('seesawStop', -350, 8, 22, 16,
+        { static: true, layer: LAYER.RAIL, mask: 0, friction: 0.4, restitution: 0.0 }));
+      this.seesaw.maxAngle = 1.0;
+      this.seesawStopHit = false;
+
+      // gate (kinematic, lifted by cable from seesaw)
+      this.gate = this.addBody(makeBox('gate', p.gateX, p.gateH / 2, p.gateW, p.gateH,
+        { kinematic: true, mass: p.gateMass, layer: LAYER.GATE, mask: LAYER.CART, friction: 0.2, restitution: 0.0 }));
+      this.gateBaseY = 0;
+      this.gateLift = 0;
+      this.gatePrevLift = 0;
+
+      // cart
+      const cartX = p.cartStartX;
+      const trackY = this.trackSurfaceY(cartX);
+      this.cart = this.addBody(makeBox('cart', cartX, trackY + p.cartH / 2 + 4, p.cartW, p.cartH,
+        { mass: p.cartMass, layer: LAYER.CART, mask: LAYER.GATE | LAYER.TRACK | LAYER.FLOOR | LAYER.BARRIER | LAYER.PARTITION | LAYER.DOMINO, friction: p.frictionCart, restitution: 0.02, fixedRotation: true }));
+      this.cart.chainAnchor = { x: -240, y: 60 };
+      this.cart.chainLength = 190;
+      this.cart.chainTaut = false;
+      this.cartStartY = this.cart.y;
+      this.trackSurfaceY = (x) => {
+        const t = (x - trA[0]) / (trB[0] - trA[0]);
+        return lerp(trA[1], trB[1], t) + 4;
+      };
+
+      // dominoes
+      this.dominoes = [];
+      const z = 55;
+      for (let i = 0; i < p.dominoCount; i++) {
+        const x = i * spacing;
+        const d = this.addBody(makeBox('d' + (i + 1), x, p.dominoH / 2, p.dominoW, p.dominoH,
+          { mass: p.dominoMass, layer: LAYER.DOMINO, mask: LAYER.DOMINO | LAYER.FLOOR | LAYER.CART | LAYER.PARTITION | LAYER.BARRIER | LAYER.STRIKER, friction: p.frictionDomino, restitution: 0.06 }));
+        d.index = i + 1; d.homeX = x; d.z = z;
+        this.dominoes.push(d);
+      }
+      // striker (held upright by a visible catch until d12 hits it)
+      const sp = { x: p.strikerPivotX + lastShift, y: 0, lx: 0, ly: p.strikerLen / 2 };
+      this.striker = this.addBody(makeBox('striker', sp.x, sp.ly, 6, p.strikerLen,
+        { mass: p.strikerMass, layer: LAYER.STRIKER, mask: LAYER.DOMINO | LAYER.BELL, friction: 0.3, restitution: 0.05, pivot: sp }));
+      this.striker.pivot = sp;
+      this.striker.released = false;
+      this.striker.catchBroken = false;
+      this.strikerBellStop = false;
+      this.striker.holdAngle = null;
+      // bell
+      this.bell = this.addBody(makeCircle('bell', p.bellX + lastShift, p.bellY, p.bellR,
+        { static: true, layer: LAYER.BELL, mask: LAYER.STRIKER, friction: 0.2, restitution: 0.15 }));
+      this.bell.homeX = this.bell.x;
+      // sign is visual only
+      this.signX = 610 + lastShift;
+      this.signY = 105;
+      // ball
+      this.ball = this.addBody(makeCircle('ball', this.startX, this.releaseY, p.ballR,
+        { mass: p.ballMass, layer: LAYER.BALL, mask: LAYER.FLOOR | LAYER.RAMP | LAYER.SEESAW | LAYER.BALL, friction: p.frictionBall, restitution: 0.08, held: true }));
+      this.ball.startX = this.startX; this.ball.startY = this.releaseY;
+      this.ball.trail = [];
+      this.ballArrivalStep = null;
+      this.ballArrivalTime = null;
+      this.ballSeesawContact = false;
+      this.ballSeesawContactStep = null;
+      this.gateOpenStep = null;
+      this.cartMoveStep = null;
+      this.cartD1Step = null;
+      this.bellStep = null;
+      this.bellTime = null;
+      this.lastBellStep = -999;
+      this.strikerBellWasTouching = false;
+      this.cartMaxX = this.cart.x;
+      this.maxCartSpeed = 0;
+      this.maxSpeed = 0;
+      this.d1Contact = false;
+      this.strikerD12Contact = false;
+      this.barrierConfirmed = false;
+      this.partitionConfirmed = false;
+      this.observation = null;
+      this.dominoContacts = new Map();
+      this.resetGraph();
+      this.actualFallen = 0; this.verifiedFallen = 0; this.pending = [];
+      this.updateAvailability();
+      this.updateReadouts();
+    }
+
+    trackSurfaceY(x) {
+      // used before this.trackSurfaceY is assigned in build; duplicate line math
+      const t = (x + 240) / 220;
+      return lerp(45, 8, t) + 4;
+    }
+
+    resetGraph() {
+      this.graph = new Map();
+      const nodes = ['ball', 'seesaw', 'gate', 'cart', 'striker', 'bell'];
+      for (let i = 1; i <= this.p.dominoCount; i++) nodes.push('d' + i);
+      for (const n of nodes) this.graph.set(n, new Set());
+      this.edgeEvidence = [];
+      this.lastTransfer = null;
+      this.firstMissing = null;
+    }
+
+    nodeLabel(n) {
+      if (n === 'ball') return '球';
+      if (n === 'seesaw') return '跷跷板';
+      if (n === 'gate') return '闸门';
+      if (n === 'cart') return '小车';
+      if (n === 'striker') return '敲铃杆';
+      if (n === 'bell') return '铃';
+      if (/^d\d+$/.test(n)) return n.slice(1) + '号';
+      return n;
+    }
+
+    addEdge(from, to, ev) {
+      if (!this.graph.has(from) || !this.graph.has(to)) return;
+      if (from === to) return;
+      const isNew = !this.graph.get(from).has(to);
+      this.graph.get(from).add(to);
+      if (isNew) this.edgeEvidence.push(Object.assign({ from, to }, ev));
+      if (isNew && (to === 'cart' || /^d\d+$/.test(to))) {
+        this.lastTransfer = { from, to, step: ev.step, time: ev.time, label: this.nodeLabel(from) + '→' + this.nodeLabel(to) };
+      }
+    }
+
+    reachableFromBall() {
+      const seen = new Set();
+      if (!this.graph.has('ball')) return seen;
+      const q = ['ball']; seen.add('ball');
+      while (q.length) {
+        const n = q.shift();
+        for (const m of this.graph.get(n) || []) if (!seen.has(m)) { seen.add(m); q.push(m); }
+      }
+      return seen;
+    }
+
+    updatePanLip() {
+      if (!this.panLip || !this.seesaw) return;
+      const a = this.seesaw.angle;
+      const [lx, ly] = rot(this.panLip.localCenter.x, this.panLip.localCenter.y, a);
+      this.panLip.x = this.seesaw.x + lx;
+      this.panLip.y = this.seesaw.y + ly;
+      this.panLip.angle = a;
+      this.panLip.vx = this.seesaw.vx - this.seesaw.omega * ly;
+      this.panLip.vy = this.seesaw.vy + this.seesaw.omega * lx;
+    }
+
+    start() {
+      if (this.started) return;
+      this.started = true; this.running = true; this.paused = false;
+      this.ball.setHeld(false);
+      this.recordEvent({ type: 'start', step: this.step, time: this.time, note: '释放第一颗球；h0=' + this.h0.toFixed(2) + 'mm' });
+      this.updateAvailability();
+    }
+
+    setPaused(v) { this.paused = v; this.accumulator = 0; }
+    setTimeScale(v) { this.timeScale = v; this.accumulator = 0; }
+    setGravityScale(v) { this.baseGravityScale = v; this.gravityScale = v; this.accumulator = 0; }
+    setReleaseHeight(h0) { if (this.started) return; this.p.h0 = h0; this.h0 = h0; this.releaseY = this.p.seesawContactY + h0 * this.config.hFactor; if (this.ball) { this.ball.startY = this.releaseY; if (!this.started) { this.ball.y = this.releaseY; this.ball.setHeld(true); } } this.recordEvent({ type: 'parameter', name: 'release-height', step: this.step, time: this.time, h0, note: 'h0 set to ' + h0.toFixed(2) + ' mm' }); }
+
+    recordEvent(e) {
+      e.step = e.step == null ? this.step : e.step;
+      e.time = e.time == null ? this.time : e.time;
+      this.events.push(e);
+      if (this.events.length > 5000) this.events.splice(0, 1000);
+    }
+
+    recordSnapshot(force) {
+      if (!force && this.step % 2 !== 0) return;
+      const snap = {
+        step: this.step, time: this.time,
+        bodies: this.bodies.map(b => ({ id: b.id, x: b.x, y: b.y, a: b.angle, vx: b.vx, vy: b.vy, w: b.omega })),
+        gateLift: this.gateLift,
+        sign: this.sign,
+        bellCount: this.bellCount
+      };
+      this.snapshots.push(snap);
+      if (this.snapshots.length > 9000) this.snapshots.shift();
+      if (!force && this.step % 4 === 0) {
+        this.trajectory.push({
+          step: this.step, time: this.time,
+          bodies: snap.bodies,
+          contacts: this.contacts.map(c => ({ a: c.a.id, b: c.b.id, x: c.points[0] ? c.points[0][0] : 0, y: c.points[0] ? c.points[0][1] : 0, pen: c.penetration, jn: c.jn || 0 }))
+        });
+        if (this.trajectory.length > 12000) this.trajectory.shift();
+      }
+    }
+
+    updateAvailability() {
+      const lock = this.interventions.lock;
+      lock.available = this.started && !lock.applied && !this.ballSeesawContact && !this.finished;
+      const bar = this.interventions.barrier;
+      bar.available = this.started && !bar.applied && !this.finished && this.cart.x + this.p.cartW / 2 < -56;
+      const par = this.interventions.partition;
+      par.available = this.started && !par.applied && !this.finished && this.partitionCanInsert(par.k || 6);
+    }
+
+    partitionCanInsert(k) {
+      if (!this.started || this.finished) return false;
+      if (this.partition) return false;
+      if (k < 4 || k > 8) return false;
+      const a = this.byId['d' + k], b = this.byId['d' + (k + 1)];
+      if (!a || !b) return false;
+      // Do not touch a moving domino; the gap must be empty and both gate-side blocks essentially upright.
+      if (Math.abs(normAngle(a.angle)) > 2 * DEG || Math.abs(normAngle(b.angle)) > 2 * DEG) return false;
+      if (a.fallen || b.fallen) return false;
+      // reject if a body already overlaps the proposed plate volume
+      const px = (a.homeX + b.homeX) / 2;
+      for (const body of this.bodies) {
+        if (body.static || body.kinematic) continue;
+        if (body === this.ball) continue;
+        if (Math.abs(body.x - px) < 12 && body.y < 130) return false;
+      }
+      return true;
+    }
+
+    lockSeesaw() {
+      if (!this.interventions.lock.available) return { ok: false, msg: '前置条件未满足：请在球到达跷跷板前锁定' };
+      const l = this.interventions.lock;
+      l.applied = true; l.appliedStep = this.step; l.note = '已锁定跷跷板，等待球到达';
+      this.seesaw.locked = true; this.seesaw.omega = 0;
+      this.recordEvent({ type: 'constraint', name: 'lock-seesaw', step: this.step, time: this.time, note: l.note, object: 'seesaw', constraint: 'revolute angle fixed' });
+      this.updateAvailability();
+      return { ok: true, msg: l.note };
+    }
+
+    insertBarrier() {
+      if (!this.interventions.barrier.available) return { ok: false, msg: '前置条件未满足：小车尚未到达接力区前才可插入' };
+      const b = this.interventions.barrier;
+      const x = -50;
+      // hard safety: do not insert into a moving body
+      for (const body of this.bodies) {
+        if (body.static || body.kinematic) continue;
+        if (Math.abs(body.x - x) < 20 && body.y < 120) return { ok: false, msg: '插入被拒绝：障碍体积内有运动物体' };
+      }
+      this.barrier = this.addBody(makeBox('barrier', x, 45, 6, 90,
+        { static: true, layer: LAYER.BARRIER, mask: LAYER.CART, friction: 0.4, restitution: 0.0 }));
+      this.barrier.homeX = x;
+      b.applied = true; b.appliedStep = this.step; b.note = '固定挡板已插入，等待小车抵达';
+      this.recordEvent({ type: 'constraint', name: 'insert-barrier', step: this.step, time: this.time, note: b.note, object: 'barrier', constraint: 'new static body' });
+      this.updateAvailability();
+      return { ok: true, msg: b.note };
+    }
+
+    insertPartition(k) {
+      k = Number(k);
+      if (!this.partitionCanInsert(k)) {
+        if (!this.started) return { ok: false, msg: '前置条件未满足：请先释放球' };
+        if (this.partition) return { ok: false, msg: '已插入隔板' };
+        return { ok: false, msg: '前置条件未满足：上游尚未到达该间隙，或隔板会接触运动牌' };
+      }
+      const a = this.byId['d' + k], b = this.byId['d' + (k + 1)];
+      const x = (a.homeX + b.homeX) / 2;
+      this.partition = this.addBody(makeBox('partition', x, 60, 4, 120,
+        { static: true, layer: LAYER.PARTITION, mask: LAYER.DOMINO, friction: 0.3, restitution: 0.0 }));
+      this.partition.homeX = x;
+      const p = this.interventions.partition;
+      p.applied = true; p.k = k; p.appliedStep = this.step; p.note = '固定透明隔板已插入 ' + k + '/' + (k + 1) + '，等待上游接触';
+      this.recordEvent({ type: 'constraint', name: 'insert-partition', step: this.step, time: this.time, note: p.note, object: 'partition', k, constraint: 'new static body' });
+      this.updateAvailability();
+      return { ok: true, msg: p.note };
+    }
+
+    gateLiftForSeesaw() {
+      if (!this.seesaw || this.seesaw.locked) return 0;
+      return clamp(this.seesaw.angle * 150, 0, 95);
+    }
+
+    updateMechanisms() {
+      // visible passive stop limits the seesaw to about 57 degrees
+      if (this.seesaw.angle > this.seesaw.maxAngle) {
+        this.seesaw.angle = this.seesaw.maxAngle;
+        this.seesaw.omega = 0;
+        if (!this.seesawStopHit) {
+          this.seesawStopHit = true;
+          this.recordEvent({ type: 'constraint', name: 'seesaw-stop', step: this.step, time: this.time, note: '可见止挡限制跷跷板，闸门保持开启', object: 'seesaw', constraint: 'angle <= 1.0 rad' });
+        }
+      }
+      // gate is a kinematic slider; its motion is a visible cable constraint from the seesaw
+      const target = this.gateLiftForSeesaw();
+      const prev = this.gateLift;
+      this.gateLift = target;
+      this.gatePrevLift = prev;
+      this.gate.y = this.gateBaseY + this.gateLift + this.p.gateH / 2;
+      this.gate.vy = (this.gateLift - prev) / this.p.dt;
+      if (prev < 5 && this.gateLift >= 5 && this.gateOpenStep == null) {
+        this.gateOpenStep = this.step;
+        this.recordEvent({ type: 'constraint', name: 'gate-lift', step: this.step, time: this.time, note: '跷跷板经可见绳索/滑轮抬起闸门', object: 'gate', constraint: 'prismatic lift = 150*seesawAngle' });
+        this.addEdge('seesaw', 'gate', { step: this.step, time: this.time, impulse: 0, note: 'cable constraint' });
+      }
+      if (this.gateLift > 55 && !this.cartMoveStep && this.cart.vx > 2) {
+        this.cartMoveStep = this.step;
+        this.addEdge('gate', 'cart', { step: this.step, time: this.time, impulse: 0, note: 'gate clear' });
+      }
+      // striker catch: held upright until d12 contact
+      if (!this.striker.released) {
+        this.striker.angle = 0; this.striker.omega = 0;
+        this.striker.x = this.striker.pivot.x;
+        this.striker.y = this.striker.pivot.y + this.striker.pivot.ly;
+        this.striker.vx = this.striker.vy = 0;
+      } else if (this.strikerBellStop && this.striker.holdAngle != null) {
+        // visible passive bell stop: after the first real strike the pawl
+        // holds the striker against the bell, so frame jitter cannot ring
+        // the bell repeatedly.
+        this.striker.angle = this.striker.holdAngle;
+        this.striker.omega = 0;
+        const [lx, ly] = rot(this.striker.pivot.lx || 0, this.striker.pivot.ly || 0, this.striker.angle);
+        this.striker.x = this.striker.pivot.x + lx;
+        this.striker.y = this.striker.pivot.y + ly;
+        this.striker.vx = this.striker.vy = 0;
+      }
+      if (this.seesaw.locked) { this.seesaw.angle = 0; this.seesaw.omega = 0; }
+      this.updatePanLip();
+    }
+
+    applyGravity() {
+      const g = this.p.g0 * this.gravityScale;
+      for (const b of this.bodies) {
+        if (b.static || b.kinematic || b.held || b.invMass === 0) continue;
+        if (b.pivot) {
+          const rx = b.x - b.pivot.x, ry = b.y - b.pivot.y;
+          const torque = rx * (-b.mass * g);
+          b.omega += torque * b.invInertia * this.p.dt;
+        } else {
+          b.vy -= g * this.p.dt;
+        }
+      }
+    }
+
+    detectContacts() {
+      this.contacts = [];
+      for (let i = 0; i < this.bodies.length; i++) {
+        const a = this.bodies[i];
+        for (let j = i + 1; j < this.bodies.length; j++) {
+          const b = this.bodies[j];
+          if (!(a.layer & b.mask) || !(b.layer & a.mask)) continue;
+          // cheap broadphase
+          const ar = a.type === 'circle' ? a.r : Math.hypot(a.w, a.h) / 2;
+          const br = b.type === 'circle' ? b.r : Math.hypot(b.w, b.h) / 2;
+          if (Math.abs(a.x - b.x) > ar + br + 2 || Math.abs(a.y - b.y) > ar + br + 2) continue;
+          const c = detectContact(a, b);
+          if (!c) continue;
+          c.jn = 0; c.jt = 0; c.maxPen = c.penetration;
+          c.initialVn = null;
+          this.contacts.push(c);
+          if (c.penetration > this.maxPenetration) {
+            this.maxPenetration = c.penetration;
+            this.maxPenetrationPair = a.id + '↔' + b.id;
+          }
+          if (c.penetration > this.p.maxPenetrationReport) {
+            this.recordAnomaly(a, b, c);
+          }
+        }
+      }
+    }
+
+    recordAnomaly(a, b, c) {
+      const key = pairKey(a, b) + '|pen';
+      let st = this.anomalyState.get(key);
+      if (!st || !st.active) {
+        st = { active: true, startStep: this.step, startTime: this.time, lastStep: this.step, maxPen: c.penetration, duration: 0, a: a.id, b: b.id, type: 'penetration', count: 1 };
+        this.anomalyState.set(key, st);
+        this.anomalies.push(st);
+        if (!this.firstAnomaly) {
+          this.firstAnomaly = { step: this.step, time: this.time, a: a.id, b: b.id, pen: c.penetration, type: 'penetration' };
+          this.recordEvent({ type: 'anomaly', name: 'penetration', step: this.step, time: this.time, a: a.id, b: b.id, pen: c.penetration, note: '首次显著穿透' });
+        }
+      } else {
+        st.lastStep = this.step; st.maxPen = Math.max(st.maxPen, c.penetration);
+      }
+      st.duration = (this.step - st.startStep) * this.p.dt;
+    }
+
+    solveContacts() {
+      const iterations = 16;
+      for (const c of this.contacts) {
+        const rv = this.relativeVelocity(c, c.points[0] || [(c.a.x + c.b.x) / 2, (c.a.y + c.b.y) / 2]);
+        c.initialVn = rv[0] * c.nx + rv[1] * c.ny;
+      }
+      for (let it = 0; it < iterations; it++) {
+        for (const c of this.contacts) {
+          const n = [c.nx, c.ny];
+          const t = [-n[1], n[0]];
+          const p = c.points[0] || [(c.a.x + c.b.x) / 2, (c.a.y + c.b.y) / 2];
+          const rv = this.relativeVelocity(c, p);
+          const vn = rv[0] * n[0] + rv[1] * n[1];
+          const vt = rv[0] * t[0] + rv[1] * t[1];
+          const bias = 0.18 / this.p.dt * Math.max(0, c.penetration - 0.18);
+          const e = (c.initialVn < -30) ? Math.min(c.a.restitution, c.b.restitution) : 0;
+          const target = -e * c.initialVn;
+          const eff = this.effectiveMass(c, n);
+          if (eff <= 0) continue;
+          let j = (-(vn - target) + bias) / eff;
+          const old = c.jn;
+          c.jn = Math.max(0, old + j);
+          j = c.jn - old;
+          this.applyPairImpulse(c, n[0] * j, n[1] * j, p);
+          // friction
+          const effT = this.effectiveMass(c, t);
+          if (effT > 0) {
+            let jt = -vt / effT;
+            const maxF = (c.a.friction + c.b.friction) * 0.5 * c.jn;
+            const oldT = c.jt;
+            c.jt = clamp(oldT + jt, -maxF, maxF);
+            jt = c.jt - oldT;
+            this.applyPairImpulse(c, t[0] * jt, t[1] * jt, p);
+          }
+        }
+      }
+    }
+
+    relativeVelocity(c, p) {
+      const va = c.a.velocityAt(p[0], p[1]);
+      const vb = c.b.velocityAt(p[0], p[1]);
+      return [vb[0] - va[0], vb[1] - va[1]];
+    }
+
+    effectiveMass(c, n) {
+      const a = c.a, b = c.b;
+      const rax = (c.points[0] ? c.points[0][0] : a.x) - a.x;
+      const ray = (c.points[0] ? c.points[0][1] : a.y) - a.y;
+      const rbx = (c.points[0] ? c.points[0][0] : b.x) - b.x;
+      const rby = (c.points[0] ? c.points[0][1] : b.y) - b.y;
+      return a.invMass + b.invMass + a.invInertia * (rax * n[1] - ray * n[0]) ** 2 + b.invInertia * (rbx * n[1] - rby * n[0]) ** 2;
+    }
+
+    applyPairImpulse(c, ix, iy, p) {
+      const rax = p[0] - c.a.x, ray = p[1] - c.a.y;
+      const rbx = p[0] - c.b.x, rby = p[1] - c.b.y;
+      c.a.applyImpulse(-ix, -iy, rax, ray);
+      c.b.applyImpulse(ix, iy, rbx, rby);
+    }
+
+    integrate() {
+      for (const b of this.bodies) {
+        if (b.static || b.kinematic || b.held) continue;
+        if (b.pivot) {
+          b.angle += b.omega * this.p.dt;
+          const [lx, ly] = rot(b.pivot.lx || 0, b.pivot.ly || 0, b.angle);
+          b.x = b.pivot.x + lx; b.y = b.pivot.y + ly;
+          b.vx = -b.omega * ly; b.vy = b.omega * lx;
+        } else {
+          b.x += b.vx * this.p.dt;
+          b.y += b.vy * this.p.dt;
+          if (!b.fixedRotation) b.angle += b.omega * this.p.dt;
+          else { b.angle = 0; b.omega = 0; }
+        }
+      }
+      // chain tether: visible mechanical end-stop for the cart
+      if (this.cart) {
+        const rearX = this.cart.x - this.p.cartW / 2;
+        const dx = rearX - this.cart.chainAnchor.x;
+        const dy = this.cart.y - this.cart.chainAnchor.y;
+        const d = len(dx, dy);
+        if (d > this.cart.chainLength) {
+          const nx = dx / d, ny = dy / d;
+          this.cart.x = this.cart.chainAnchor.x + nx * this.cart.chainLength + this.p.cartW / 2;
+          this.cart.y = this.cart.chainAnchor.y + ny * this.cart.chainLength;
+          const vn = this.cart.vx * nx + this.cart.vy * ny;
+          if (vn > 0) { this.cart.vx -= nx * vn; this.cart.vy -= ny * vn; }
+          if (!this.cart.chainTaut) {
+            this.cart.chainTaut = true;
+            this.recordEvent({ type: 'constraint', name: 'cart-end-stop', step: this.step, time: this.time, note: '可见限位链张紧，小车只能撞击第1块', object: 'cart', constraint: 'chain length 190mm' });
+          }
+        }
+      }
+      // gate is prescribed by the cable constraint
+      this.gate.y = this.gateBaseY + this.gateLift + this.p.gateH / 2;
+      this.updatePanLip();
+    }
+
+    correctPositions() {
+      for (const c of this.contacts) {
+        const pen = c.penetration - 0.15;
+        if (pen <= 0) continue;
+        const a = c.a, b = c.b;
+        const total = a.invMass + b.invMass;
+        if (total > 0) {
+          const corr = pen * 0.35 / total;
+          a.x -= c.nx * corr * a.invMass; a.y -= c.ny * corr * a.invMass;
+          b.x += c.nx * corr * b.invMass; b.y += c.ny * corr * b.invMass;
+        } else if (a.invMass > 0) {
+          a.x -= c.nx * pen * 0.35; a.y -= c.ny * pen * 0.35;
+        } else if (b.invMass > 0) {
+          b.x += c.nx * pen * 0.35; b.y += c.ny * pen * 0.35;
+        }
+      }
+    }
+
+    postStep() {
+      const nowTouching = new Set();
+      for (const c of this.contacts) {
+        const key = pairKey(c.a, c.b);
+        nowTouching.add(key);
+        const st = this.contactState.get(key) || { touching: false, lastStep: -999, eventStep: -999 };
+        const isNew = !st.touching;
+        const speed = Math.abs(c.initialVn || 0);
+        const impulse = c.jn;
+        if (isNew && impulse > this.p.contactImpulseThreshold) {
+          const a = c.a, b = c.b;
+          const ev = { type: 'contact', step: this.step, time: this.time, a: a.id, b: b.id, x: c.points[0] ? c.points[0][0] : (a.x + b.x) / 2, y: c.points[0] ? c.points[0][1] : (a.y + b.y) / 2, pen: c.penetration, impulse, speed, note: '' };
+          this.recordEvent(ev);
+          // causal edge by geometry: lower x is upstream
+          if (a.x < b.x) this.addEdge(a.id, b.id, ev); else this.addEdge(b.id, a.id, ev);
+          if ((a.id === 'ball' && b.id === 'seesaw') || (b.id === 'ball' && a.id === 'seesaw')) {
+            this.ballSeesawContact = true; this.ballSeesawContactStep = this.step;
+            ev.note = '球到达跷跷板';
+            if (this.interventions.lock.applied && !this.interventions.lock.confirmed) {
+              this.interventions.lock.confirmed = true; this.interventions.lock.confirmedStep = this.step;
+              this.interventions.lock.observeStart = this.time;
+              ev.note += '；锁定机构已确认被球到达';
+            }
+            if (this.ballArrivalStep == null) { this.ballArrivalStep = this.step; this.ballArrivalTime = this.time; }
+          }
+          if ((a.id === 'cart' && b.id === 'd1') || (b.id === 'cart' && a.id === 'd1')) {
+            this.cartD1Step = this.step; this.d1Contact = true;
+            ev.note = '小车撞击第1块';
+          }
+          if ((a.id === 'd12' && b.id === 'striker') || (b.id === 'd12' && a.id === 'striker')) {
+            this.strikerD12Contact = true;
+            if (!this.striker.released) {
+              this.striker.released = true; this.striker.catchBroken = true;
+              this.recordEvent({ type: 'constraint', name: 'striker-release', step: this.step, time: this.time, note: '第12块撞开可见锁扣，敲铃杆释放', object: 'striker', constraint: 'catch released' });
+              ev.note = '第12块释放敲铃杆';
+            }
+          }
+          if ((a.id === 'striker' && b.id === 'bell') || (b.id === 'striker' && a.id === 'bell')) {
+            if (impulse > this.p.bellImpulseThreshold && speed > 60 && this.step - this.lastBellStep > 12 && !this.strikerBellWasTouching) {
+              this.strikerBellWasTouching = true;
+              this.ringBell(ev, impulse, speed);
+            }
+          }
+          if (this.barrier && ((a.id === 'cart' && b.id === 'barrier') || (b.id === 'cart' && a.id === 'barrier'))) {
+            this.barrierConfirmed = true;
+            this.interventions.barrier.confirmed = true; this.interventions.barrier.confirmedStep = this.step;
+            this.interventions.barrier.observeStart = this.time;
+            ev.note = '小车抵达固定挡板并被挡住';
+          }
+          if (this.partition && ((a.id === 'partition' && /^d\d+$/.test(b.id)) || (b.id === 'partition' && /^d\d+$/.test(a.id)))) {
+            const dnum = Number((a.id === 'partition' ? b.id : a.id).slice(1));
+            if (dnum === this.interventions.partition.k) {
+              this.partitionConfirmed = true;
+              this.interventions.partition.confirmed = true; this.interventions.partition.confirmedStep = this.step;
+              this.interventions.partition.observeStart = this.time;
+              ev.note = '上游第' + dnum + '块接触固定隔板';
+            }
+          }
+          if (this.interventions.lock.applied && this.interventions.lock.confirmed && !this.interventions.lock.observeStart) this.interventions.lock.observeStart = this.time;
+          if (this.interventions.barrier.applied && this.interventions.barrier.confirmed && !this.interventions.barrier.observeStart) this.interventions.barrier.observeStart = this.time;
+        }
+        st.touching = true; st.lastStep = this.step;
+        this.contactState.set(key, st);
+        if (c.penetration > this.p.numericPenetrationTolerance) {
+          // numerical contact tolerance is reported separately from gross pass-through
+        }
+      }
+      const sbTouch = this.contacts.some(c => (c.a.id === 'striker' && c.b.id === 'bell') || (c.b.id === 'striker' && c.a.id === 'bell'));
+      if (!sbTouch) this.strikerBellWasTouching = false;
+      for (const [key, st] of this.contactState) {
+        if (!nowTouching.has(key) && st.touching) {
+          st.touching = false;
+          if (this.step - st.lastStep > 2) {
+            // contact ended; keep state for a short while
+          }
+        }
+        if (!nowTouching.has(key) && this.step - st.lastStep > 20) this.contactState.delete(key);
+      }
+      // close old penetration anomaly episodes
+      for (const st of this.anomalyState.values()) {
+        if (st.active && this.step - st.lastStep > 8) { st.active = false; st.duration = (st.lastStep - st.startStep) * this.p.dt; }
+      }
+      this.detectPassThrough();
+      this.updateFallen();
+      this.updateInterventionObservation();
+      this.updateReadouts();
+      this.recordSnapshot(false);
+      this.checkFinished();
+    }
+
+    ringBell(ev, impulse, speed) {
+      this.bellCount++;
+      const be = {
+        type: 'bell', step: this.step, time: this.time, impulse, speed,
+        soundRequestSimTime: this.time, soundRequestStep: this.step,
+        soundRequestWallTime: (typeof performance !== 'undefined' ? performance.now() : 0),
+        soundRequestAudioTime: this.audioCtx ? this.audioCtx.currentTime : null,
+        note: '敲铃杆真实撞铃'
+      };
+      this.bellEvents.push(be);
+      this.recordEvent(be);
+      this.addEdge('striker', 'bell', ev);
+      this.bellStep = this.step; this.lastBellStep = this.step;
+      if (this.bellTime == null) this.bellTime = this.time;
+      if (!this.strikerBellStop) {
+        this.strikerBellStop = true;
+        this.striker.holdAngle = this.striker.angle;
+        this.recordEvent({ type: 'constraint', name: 'bell-stop', step: this.step, time: this.time, note: '可见被动止挡抓住敲铃杆，避免每帧重复敲铃', object: 'striker', constraint: 'angle held after first strike' });
+      }
+      if (this.sign !== '下班') {
+        this.sign = '下班'; this.signChangedAt = this.time; this.signAnimStart = this.time;
+        this.recordEvent({ type: 'sign', step: this.step, time: this.time, note: '指示牌由撞铃事件切换为下班', sign: this.sign });
+      }
+      if (this.audioEnabled) this.playBell(impulse);
+      this.updateAvailability();
+    }
+
+    detectPassThrough() {
+      const obstacles = [];
+      if (this.barrier) obstacles.push(this.barrier);
+      if (this.partition) obstacles.push(this.partition);
+      for (const o of obstacles) {
+        for (const b of this.bodies) {
+          if (b.static || b.kinematic || b.held) continue;
+          if (b === this.ball) continue;
+          if (b.y > 135) continue;
+          const side = b.x < o.x ? -1 : 1;
+          const key = o.id + '|' + b.id;
+          const prev = this.passState.get(key);
+          if (prev != null && prev !== side) {
+            const touching = this.contacts.some(c => (c.a === o && c.b === b) || (c.b === o && c.a === b));
+            if (!touching) {
+              const ak = pairKey(o, b) + '|pass';
+              let st = this.anomalyState.get(ak);
+              if (!st || !st.active) {
+                st = { active: true, startStep: this.step, startTime: this.time, lastStep: this.step, maxPen: 0, duration: 0, a: o.id, b: b.id, type: 'pass-through', count: 1 };
+                this.anomalyState.set(ak, st); this.anomalies.push(st);
+                if (!this.firstAnomaly) {
+                  this.firstAnomaly = { step: this.step, time: this.time, a: o.id, b: b.id, pen: 0, type: 'pass-through' };
+                  this.recordEvent({ type: 'anomaly', name: 'pass-through', step: this.step, time: this.time, a: o.id, b: b.id, note: '首次明显穿越固定障碍' });
+                }
+              } else st.lastStep = this.step;
+            }
+          }
+          this.passState.set(key, side);
+        }
+      }
+    }
+
+    updateFallen() {
+      for (const d of this.dominoes) {
+        const a = Math.abs(normAngle(d.angle));
+        if (!d.fallen) {
+          if (a > this.p.fallenAngle) {
+            d.fallenTimer += this.p.dt;
+            if (d.fallenTimer >= this.p.fallenHold) {
+              d.fallen = true; d.fallenStep = this.step; d.fallenTime = this.time;
+              this.recordEvent({ type: 'fallen', step: this.step, time: this.time, domino: d.index, angle: a / DEG, note: '倾角>60°并保持0.20s' });
+            }
+          } else d.fallenTimer = 0;
+        }
+      }
+    }
+
+    updateInterventionObservation() {
+      const now = this.time;
+      const check = (key, downstream) => {
+        const it = this.interventions[key];
+        if (!it.applied || !it.confirmed || it.passed || it.failed) return;
+        if (it.observeStart == null) it.observeStart = now;
+        if (downstream()) {
+          it.failed = true; it.note = '下游违规：阻断后仍有运动/倒牌/铃声';
+          this.recordEvent({ type: 'block-fail', step: this.step, time: this.time, which: key, note: it.note });
+        } else if (now - it.observeStart >= 5.0) {
+          it.passed = true; it.note = '阻断通过：已连续观察5.0s，下游未激活';
+          this.recordEvent({ type: 'block-pass', step: this.step, time: this.time, which: key, note: it.note });
+        }
+      };
+      const downstreamAny = () => {
+        if (this.bellCount > 0) return true;
+        for (const d of this.dominoes) if (d.fallen || Math.abs(normAngle(d.angle)) > 5 * DEG) return true;
+        return false;
+      };
+      check('lock', downstreamAny);
+      check('barrier', () => {
+        if (this.bellCount > 0) return true;
+        for (const d of this.dominoes) if (d.fallen || Math.abs(normAngle(d.angle)) > 5 * DEG) return true;
+        return false;
+      });
+      check('partition', () => {
+        const k = this.interventions.partition.k || 6;
+        if (this.bellCount > 0) return true;
+        for (let i = k + 1; i <= this.p.dominoCount; i++) {
+          const d = this.byId['d' + i];
+          if (d.fallen || Math.abs(normAngle(d.angle)) > 5 * DEG) return true;
+        }
+        return false;
+      });
+      // precondition timeout
+      if (this.started && this.time > this.p.timeout) {
+        for (const key of ['lock', 'barrier', 'partition']) {
+          const it = this.interventions[key];
+          if (it.applied && !it.confirmed && !it.passed && !it.failed) {
+            it.failed = true; it.note = '前置条件未满足：超时未确认上游到达';
+          }
+        }
+      }
+    }
+
+    updateReadouts() {
+      const reach = this.reachableFromBall();
+      this.reachable = reach;
+      let m = 0;
+      for (const d of this.dominoes) if (d.fallen && reach.has('d' + d.index)) m++;
+      this.verifiedFallen = m;
+      this.actualFallen = this.dominoes.filter(d => d.fallen).length;
+      this.firstMissing = null;
+      for (const d of this.dominoes) {
+        const active = d.fallen || Math.abs(normAngle(d.angle)) > 5 * DEG;
+        if (active && !reach.has('d' + d.index)) { this.firstMissing = d.index; break; }
+      }
+      this.pending = [];
+      for (const d of this.dominoes) if (!reach.has('d' + d.index) && (d.fallen || Math.abs(normAngle(d.angle)) > 5 * DEG)) this.pending.push(d.index);
+      let instMax = 0;
+      for (const b of this.bodies) instMax = Math.max(instMax, Math.hypot(b.vx, b.vy));
+      this.maxSpeed = Math.max(this.maxSpeed || 0, instMax);
+      this.maxCartSpeed = Math.max(this.maxCartSpeed || 0, Math.hypot(this.cart.vx, this.cart.vy));
+      this.cartMaxX = Math.max(this.cartMaxX, this.cart.x);
+      if (this.ball.trail.length === 0 || this.step % 4 === 0) {
+        this.ball.trail.push([this.ball.x, this.ball.y, this.time]);
+        if (this.ball.trail.length > 1200) this.ball.trail.shift();
+      }
+    }
+
+    checkFinished() {
+      if (this.finished) return;
+      if (this.bellCount > 0 && this.time > (this.bellTime || 0) + 1.0) {
+        this.finished = true; this.running = false;
+        this.recordEvent({ type: 'finished', step: this.step, time: this.time, note: '完成观察窗口' });
+      }
+      if (this.time >= this.p.timeout) {
+        this.finished = true; this.running = false;
+        this.recordEvent({ type: 'timeout', step: this.step, time: this.time, note: '达到30s模拟超时' });
+      }
+    }
+
+    stepOnce() {
+      if (!this.running || this.paused) return;
+      this.time += this.p.dt;
+      this.step++;
+      this.applyGravity();
+      this.updateMechanisms();
+      this.detectContacts();
+      this.solveContacts();
+      this.integrate();
+      this.correctPositions();
+      // enforce fixed rotation / pivots after integration
+      for (const b of this.bodies) {
+        if (b.fixedRotation) { b.angle = 0; b.omega = 0; }
+        if (b === this.seesaw && b.angle > b.maxAngle) { b.angle = b.maxAngle; b.omega = 0; }
+        if (b.pivot && !b.static) {
+          const [lx, ly] = rot(b.pivot.lx || 0, b.pivot.ly || 0, b.angle);
+          b.x = b.pivot.x + lx; b.y = b.pivot.y + ly;
+        }
+      }
+      this.updatePanLip();
+      this.postStep();
+    }
+
+    advance(realDt) {
+      if (!this.running || this.paused) return;
+      this.accumulator += Math.min(realDt, 0.05) * this.timeScale;
+      let n = 0;
+      while (this.accumulator >= this.p.dt && n < 20) {
+        this.stepOnce();
+        this.accumulator -= this.p.dt;
+        n++;
+        if (!this.running) break;
+      }
+    }
+
+    initAudio() {
+      if (this.audioCtx) return;
+      const AC = global.AudioContext || global.webkitAudioContext;
+      if (!AC) return;
+      this.audioCtx = new AC();
+    }
+
+    playBell(impulse) {
+      this.initAudio();
+      if (!this.audioCtx) return;
+      const ctx = this.audioCtx;
+      if (ctx.state === 'suspended') ctx.resume();
+      const now = ctx.currentTime;
+      const gen = this.soundGeneration;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.22, now + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
+      gain.connect(ctx.destination);
+      const partials = [1, 2.01, 2.98, 4.07, 5.4];
+      const oscs = [];
+      for (let i = 0; i < partials.length; i++) {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.value = 660 * partials[i] * (0.98 + 0.04 * Math.min(1, impulse));
+        g.gain.value = 0.55 / (i + 1);
+        o.connect(g); g.connect(gain);
+        o.start(now); o.stop(now + 1.9);
+        oscs.push(o);
+      }
+      this.activeAudio.push({ gen, gain, oscs });
+      if (this.activeAudio.length > 12) {
+        const old = this.activeAudio.shift();
+        try { old.gain.disconnect(); old.oscs.forEach(o => o.stop()); } catch (e) {}
+      }
+    }
+
+    stopAllAudio() {
+      for (const a of this.activeAudio) {
+        try { a.gain.disconnect(); a.oscs.forEach(o => o.stop()); } catch (e) {}
+      }
+      this.activeAudio = [];
+    }
+
+    result() {
+      const reach = this.reachable || this.reachableFromBall();
+      let verified = 0;
+      for (const d of this.dominoes) if (d.fallen && reach.has('d' + d.index)) verified++;
+      return {
+        actualFallen: this.dominoes.filter(d => d.fallen).length,
+        verifiedFallen: verified,
+        bell: this.bellCount > 0,
+        bellCount: this.bellCount,
+        bellTime: this.bellTime,
+        time: this.time,
+        step: this.step,
+        timeout: this.time >= this.p.timeout - 1e-6,
+        firstMissing: this.firstMissing,
+        firstAnomaly: this.firstAnomaly,
+        lastTransfer: this.lastTransfer ? this.lastTransfer.label : null,
+        maxPenetration: this.maxPenetration,
+        maxPenetrationPair: this.maxPenetrationPair,
+        maxSpeed: this.maxSpeed || 0,
+        maxCartSpeed: this.maxCartSpeed || 0,
+        anomalies: this.anomalies.length,
+        passThrough: this.anomalies.filter(a => a.type === 'pass-through').length,
+        maxAnomalyDuration: this.anomalies.reduce((m, a) => Math.max(m, a.duration || 0), 0),
+        sign: this.sign,
+        h0: this.h0,
+        g: this.p.g0 * this.gravityScale,
+        g0: this.p.g0,
+        spacing: this.spacing,
+        config: this.config
+      };
+    }
+  }
+
+  global.DominoPhysics = { World, Body, DEFAULT_PARAMS, LAYER, DEG, clamp, len, normAngle, _boxBoxContact: boxBoxContact, _detectContact: detectContact };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* Interaction, 2.5D renderer and readouts for the domino chain.
+   The physics lives in DominoPhysics (embedded above). */
+(function () {
+  'use strict';
+  const P = window.DominoPhysics;
+  const { World, DEG, clamp, normAngle } = P;
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+  let W = 1, H = 1, DPR = 1;
+  const cam = { scale: 1, ox: 0, oy: 0 };
+  const view = { mode: 'all' };
+
+  const COL = {
+    bg0: '#08101f', bg1: '#101b30', grid: 'rgba(120,160,220,.10)',
+    base: '#1a263b', baseTop: '#26364f', baseEdge: '#0b1220',
+    ramp: '#53657d', rampTop: '#6d819b', track: '#3e526b',
+    seesaw: '#ffb454', seesawDark: '#b9742a', gate: '#ff7a59',
+    cart: '#6bb7ff', cartDark: '#2f6fa8', domino: '#f2e8d5',
+    dominoSide: '#cdbb9d', dominoEdge: '#8f7d63', striker: '#ff8c69',
+    bell: '#ffd166', bellDark: '#b8860b', ball: '#ff5d73',
+    barrier: '#ff6b6b', partition: 'rgba(107,183,255,.32)',
+    green: '#59d499', red: '#ff6b6b', blue: '#6bb7ff', amber: '#ffb454',
+    text: '#e8eefc', dim: '#8fa2c2', panel: 'rgba(8,15,29,.88)'
+  };
+
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.floor(W * DPR); canvas.height = Math.floor(H * DPR);
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (view.mode === 'all') fitAll();
+    else if (view.mode === 'relay') focusRelay();
+  }
+
+  function project(x, y, z) {
+    z = z || 0;
+    return [ (x + z * 0.55) * cam.scale + cam.ox, (-y + z * 0.32) * cam.scale + cam.oy ];
+  }
+
+  function fitBounds(x0, x1, y0, y1, z0, z1, pad) {
+    pad = pad == null ? 0.88 : pad;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) {
+      const sx = x + z * 0.55, sy = -y + z * 0.32;
+      if (sx < minX) minX = sx; if (sx > maxX) maxX = sx;
+      if (sy < minY) minY = sy; if (sy > maxY) maxY = sy;
+    }
+    const s = Math.min(W / Math.max(1, maxX - minX), H / Math.max(1, maxY - minY)) * pad;
+    cam.scale = s;
+    cam.ox = W / 2 - (minX + maxX) / 2 * s;
+    cam.oy = H / 2 - (minY + maxY) / 2 * s;
+  }
+
+  function fitAll() { view.mode = 'all'; fitBounds(-670, 690, -40, 330, -115, 115, 0.90); }
+  function focusRelay() { view.mode = 'relay'; fitBounds(-70, 640, -15, 175, 20, 95, 0.92); }
+
+  function zoomAt(mx, my, factor) {
+    const old = cam.scale;
+    const ns = clamp(old * factor, 0.25, 5.0);
+    const k = ns / old;
+    cam.ox = mx - (mx - cam.ox) * k;
+    cam.oy = my - (my - cam.oy) * k;
+    cam.scale = ns;
+  }
+
+  // ---------- drawing helpers ----------
+  function poly(pts, fill, stroke, lw) {
+    if (!pts.length) return;
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); }
+  }
+  function line(a, b, color, lw, dash) {
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+    ctx.strokeStyle = color; ctx.lineWidth = lw || 1;
+    if (dash) ctx.setLineDash(dash); else ctx.setLineDash([]);
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  function circle(x, y, r, fill, stroke, lw) {
+    ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, Math.PI * 2);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); }
+  }
+  function shade(hex, amt) {
+    if (!hex || hex[0] !== '#') return hex;
+    const n = parseInt(hex.slice(1), 16);
+    let r = (n >> 16) + amt, g = ((n >> 8) & 255) + amt, b = (n & 255) + amt;
+    r = clamp(r, 0, 255); g = clamp(g, 0, 255); b = clamp(b, 0, 255);
+    return 'rgb(' + r + ',' + g + ',' + b + ')';
+  }
+  function text(str, x, y, size, color, align, baseline) {
+    ctx.font = (size || 12) + 'px ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif';
+    ctx.textAlign = align || 'center'; ctx.textBaseline = baseline || 'middle';
+    ctx.fillStyle = color || COL.text;
+    ctx.fillText(str, x, y);
+  }
+
+  function drawPrism(x, y, angle, w, h, z, d, fill, stroke, lw) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const hw = w / 2, hh = h / 2;
+    const loc = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]];
+    const world = loc.map(([lx, ly]) => [x + lx * c - ly * s, y + lx * s + ly * c]);
+    const fr = world.map(p => project(p[0], p[1], z - d / 2));
+    const bk = world.map(p => project(p[0], p[1], z + d / 2));
+    poly(bk, shade(fill, -28), stroke, lw);
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      const shadeAmt = i === 0 ? -18 : (i === 1 ? 8 : (i === 2 ? 18 : -8));
+      poly([fr[i], fr[j], bk[j], bk[i]], shade(fill, shadeAmt), stroke, lw);
+    }
+    poly(fr, fill, stroke, lw);
+    return { world, fr, bk };
+  }
+
+  function drawBase() {
+    drawPrism(0, -20, 0, 1320, 40, 0, 230, COL.base, COL.baseEdge, 1.2);
+    // top grid
+    ctx.save();
+    for (let x = -640; x <= 660; x += 40) {
+      const a = project(x, 0.2, -110), b = project(x, 0.2, 110);
+      line(a, b, 'rgba(120,160,220,.08)', 1);
+    }
+    for (let z = -100; z <= 100; z += 25) {
+      const a = project(-650, 0.2, z), b = project(660, 0.2, z);
+      line(a, b, 'rgba(120,160,220,.06)', 1);
+    }
+    ctx.restore();
+    // lane strips
+    const a1 = project(-640, 0.4, -78), b1 = project(650, 0.4, -78);
+    const a2 = project(-640, 0.4, -32), b2 = project(650, 0.4, -32);
+    poly([a1, b1, b2, a2], 'rgba(255,180,84,.055)', null);
+    const c1 = project(-640, 0.4, 32), d1 = project(650, 0.4, 32);
+    const c2 = project(-640, 0.4, 78), d2 = project(650, 0.4, 78);
+    poly([c1, d1, d2, c2], 'rgba(107,183,255,.055)', null);
+    text('A · 球 / 跷跷板 / 绳索', ...project(-520, 2, -100), 11, 'rgba(255,180,84,.65)');
+    text('B · 闸门 / 小车 / 12牌 / 铃', ...project(-40, 2, 102), 11, 'rgba(107,183,255,.65)');
+    text('① 球', ...project(-600, 286, -55), 10, 'rgba(255,93,115,.8)');
+    text('② 跷跷板', ...project(-300, 132, -55), 10, 'rgba(255,180,84,.8)');
+    text('③ 闸门', ...project(-160, 138, 55), 10, 'rgba(255,122,89,.8)');
+    text('④ 小车', ...project(-190, 82, 55), 10, 'rgba(107,183,255,.8)');
+    text('⑤ 12块', ...project(230, 82, 55), 10, 'rgba(242,232,213,.8)');
+    text('⑥ 铃', ...project(545, 82, 55), 10, 'rgba(255,209,102,.8)');
+    // fixed relay channel side rails
+    drawPrism(230, 8, 0, 500, 16, 22, 12, '#2b3b55', '#0d1626', 1);
+    drawPrism(230, 8, 0, 500, 16, 88, 12, '#2b3b55', '#0d1626', 1);
+  }
+
+  function drawRampAndTrack() {
+    // ramp supports
+    for (const x of [-590, -500, -410]) {
+      const y = 247 + (x + 620) * (-167 / 280);
+      line(project(x, 0, -55), project(x, y - 4, -55), '#2b3b55', 4);
+    }
+    const r = world.byId.ramp;
+    drawPrism(r.x, r.y, r.angle, r.w, r.h, -55, 42, COL.ramp, '#1a2638', 1.2);
+    // track supports
+    for (const x of [-220, -120, -40]) {
+      const y = 45 + (x + 240) * (-37 / 220);
+      line(project(x, 0, 55), project(x, y - 4, 55), '#2b3b55', 4);
+    }
+    const t = world.byId.track;
+    drawPrism(t.x, t.y, t.angle, t.w, t.h, 55, 50, COL.track, '#1a2638', 1.2);
+    // small ruler ticks at domino base
+    for (let i = 0; i <= 12; i++) {
+      const x = i * world.spacing;
+      line(project(x, 0.5, 76), project(x, 0.5, 92), 'rgba(232,238,252,.25)', 1);
+    }
+  }
+
+  function drawSeesawStop() {
+    const b = world.byId.seesawStop;
+    if (b) drawPrism(b.x, b.y, 0, b.w, b.h, -55, 26, '#3b4b63', '#1a2638', 1);
+  }
+
+  function drawCableAndGate() {
+    if (world.replay) { drawCableAndGateReplay(); return; }
+    const s = world.seesaw;
+    const a = s.angle;
+    const rx = s.x + Math.cos(a) * (world.p.seesawLen / 2);
+    const ry = s.y + Math.sin(a) * (world.p.seesawLen / 2);
+    const p1 = project(rx, ry, -55);
+    const p2 = project(-230, 152, -55);
+    const p3 = project(world.p.gateX, world.gateLift + world.p.gateH, 55);
+    line(p1, p2, 'rgba(255,210,120,.75)', 1.5);
+    line(p2, p3, 'rgba(255,210,120,.75)', 1.5);
+    circle(p2[0], p2[1], 5, '#1a2638', COL.amber, 1.5);
+    circle(p2[0], p2[1], 1.6, COL.amber, null);
+    // gate rails
+    for (const z of [30, 80]) {
+      line(project(world.p.gateX - 8, 0, z), project(world.p.gateX - 8, 130, z), '#2b3b55', 3);
+      line(project(world.p.gateX + 8, 0, z), project(world.p.gateX + 8, 130, z), '#2b3b55', 3);
+    }
+    const g = world.gate;
+    drawPrism(g.x, g.y, 0, g.w, g.h, 55, 50, COL.gate, '#7a2f22', 1.2);
+    // gate teeth
+    for (let i = 0; i < 5; i++) {
+      const y = 12 + i * 20;
+      line(project(g.x - 5, y, 30), project(g.x + 5, y, 30), 'rgba(0,0,0,.25)', 2);
+    }
+  }
+
+  function drawCableAndGateReplay() {
+    const s = world.replay.bodies.find(b => b.id === 'seesaw');
+    const gate = world.replay.bodies.find(b => b.id === 'gate');
+    if (!s || !gate) return;
+    const a = s.a;
+    const rx = s.x + Math.cos(a) * (world.p.seesawLen / 2);
+    const ry = s.y + Math.sin(a) * (world.p.seesawLen / 2);
+    const p1 = project(rx, ry, -55);
+    const p2 = project(-230, 152, -55);
+    const p3 = project(world.p.gateX, gate.y + world.p.gateH / 2, 55);
+    line(p1, p2, 'rgba(255,210,120,.75)', 1.5);
+    line(p2, p3, 'rgba(255,210,120,.75)', 1.5);
+    circle(p2[0], p2[1], 5, '#1a2638', COL.amber, 1.5);
+    for (const z of [30, 80]) {
+      line(project(world.p.gateX - 8, 0, z), project(world.p.gateX - 8, 130, z), '#2b3b55', 3);
+      line(project(world.p.gateX + 8, 0, z), project(world.p.gateX + 8, 130, z), '#2b3b55', 3);
+    }
+    drawPrism(world.p.gateX, gate.y, 0, world.p.gateW, world.p.gateH, 55, 50, COL.gate, '#7a2f22', 1.2);
+    for (let i = 0; i < 5; i++) {
+      const y = 12 + i * 20;
+      line(project(world.p.gateX - 5, y, 30), project(world.p.gateX + 5, y, 30), 'rgba(0,0,0,.25)', 2);
+    }
+  }
+
+  function drawSeesawAndBall() {
+    if (world.replay) { drawSeesawAndBallReplay(); return; }
+    const s = world.seesaw;
+    // pivot stand
+    poly([project(s.x - 12, 0, -55), project(s.x + 12, 0, -55), project(s.x, s.y, -55)], '#2b3b55', '#0d1626', 1);
+    drawPrism(s.x, s.y, s.angle, s.w, s.h, -55, 34, COL.seesaw, '#7a4a12', 1.2);
+    // moving lip
+    const lip = world.panLip;
+    drawPrism(lip.x, lip.y, lip.angle, lip.w, lip.h, -55, 26, '#d98a2b', '#7a4a12', 1);
+    // ball stop
+    const bs = world.byId.ballStop;
+    if (bs) drawPrism(bs.x, bs.y, 0, bs.w, bs.h, -55, 30, '#3b4b63', '#1a2638', 1);
+    const ss = world.byId.seesawStop;
+    if (ss) { drawPrism(ss.x, ss.y, 0, ss.w, ss.h, -55, 26, '#3b4b63', '#1a2638', 1); text('止挡', ...project(ss.x, 24, -55), 9, 'rgba(232,238,252,.5)'); }
+    // ball trail
+    if (world.ball.trail.length > 1) {
+      ctx.beginPath();
+      const t0 = Math.max(0, world.ball.trail.length - 220);
+      for (let i = t0; i < world.ball.trail.length; i++) {
+        const p = world.ball.trail[i]; const q = project(p[0], p[1], -55);
+        if (i === t0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]);
+      }
+      ctx.strokeStyle = 'rgba(255,93,115,.28)'; ctx.lineWidth = 2; ctx.stroke();
+    }
+    const b = world.ball;
+    const bp = project(b.x, b.y, -55);
+    const rr = b.r * cam.scale;
+    const grad = ctx.createRadialGradient(bp[0] - rr * .35, bp[1] - rr * .35, rr * .1, bp[0], bp[1], rr);
+    grad.addColorStop(0, '#ffd0d6'); grad.addColorStop(.35, COL.ball); grad.addColorStop(1, '#8e1f3a');
+    circle(bp[0], bp[1], rr, grad, '#ffd0d6', 1);
+    // rotation mark
+    const rot = (b.x - b.startX) / Math.max(1, b.r);
+    line([bp[0] - Math.cos(rot) * rr * .6, bp[1] - Math.sin(rot) * rr * .6],
+      [bp[0] + Math.cos(rot) * rr * .6, bp[1] + Math.sin(rot) * rr * .6], 'rgba(255,255,255,.55)', 1.5);
+  }
+
+  function drawSeesawAndBallReplay() {
+    const s = world.replay.bodies.find(b => b.id === 'seesaw');
+    const lip = world.replay.bodies.find(b => b.id === 'panLip');
+    const ball = world.replay.bodies.find(b => b.id === 'ball');
+    const bs = world.replay.bodies.find(b => b.id === 'ballStop');
+    if (!s) return;
+    poly([project(s.x - 12, 0, -55), project(s.x + 12, 0, -55), project(s.x, s.y, -55)], '#2b3b55', '#0d1626', 1);
+    drawPrism(s.x, s.y, s.a, world.p.seesawLen, 8, -55, 34, COL.seesaw, '#7a4a12', 1.2);
+    if (lip) drawPrism(lip.x, lip.y, lip.a, 6, 22, -55, 26, '#d98a2b', '#7a4a12', 1);
+    if (bs) drawPrism(bs.x, bs.y, 0, 6, 84, -55, 30, '#3b4b63', '#1a2638', 1);
+    const stop0 = world.byId.seesawStop;
+    if (stop0) { drawPrism(stop0.x, stop0.y, 0, stop0.w, stop0.h, -55, 26, '#3b4b63', '#1a2638', 1); text('止挡', ...project(stop0.x, 24, -55), 9, 'rgba(232,238,252,.5)'); }
+    if (!ball) return;
+    const bp = project(ball.x, ball.y, -55);
+    const rr = world.p.ballR * cam.scale;
+    const grad = ctx.createRadialGradient(bp[0] - rr * .35, bp[1] - rr * .35, rr * .1, bp[0], bp[1], rr);
+    grad.addColorStop(0, '#ffd0d6'); grad.addColorStop(.35, COL.ball); grad.addColorStop(1, '#8e1f3a');
+    circle(bp[0], bp[1], rr, grad, '#ffd0d6', 1);
+    const rot = (ball.x - world.p.releaseX) / Math.max(1, world.p.ballR);
+    line([bp[0] - Math.cos(rot) * rr * .6, bp[1] - Math.sin(rot) * rr * .6], [bp[0] + Math.cos(rot) * rr * .6, bp[1] + Math.sin(rot) * rr * .6], 'rgba(255,255,255,.55)', 1.5);
+  }
+
+  function drawCart() {
+    if (world.replay) { drawCartReplay(); return; }
+    const c = world.cart;
+    // chain
+    const rear = [c.x - world.p.cartW / 2, c.y];
+    const a = project(world.cart.chainAnchor.x, world.cart.chainAnchor.y, 55);
+    const b = project(rear[0], rear[1], 55);
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]);
+    const seg = 8;
+    for (let i = 1; i <= seg; i++) {
+      const t = i / seg;
+      const x = a[0] + (b[0] - a[0]) * t;
+      const y = a[1] + (b[1] - a[1]) * t + (i % 2 ? 2 : -2);
+      ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = c.chainTaut ? COL.amber : '#7890ad'; ctx.lineWidth = 1.5; ctx.stroke();
+    if (c.chainTaut) text('限位链张紧', (a[0]+b[0])/2, a[1]-8, 9, COL.amber);
+    // wheels
+    for (const dx of [-15, 15]) {
+      const p = project(c.x + dx, c.y - world.p.cartH / 2 + 2, 55);
+      circle(p[0], p[1], 5.5, '#1a2638', '#8fa2c2', 1.5);
+      circle(p[0], p[1], 1.5, '#8fa2c2', null);
+    }
+    drawPrism(c.x, c.y, 0, c.w, c.h, 55, 42, COL.cart, '#1f4f78', 1.2);
+    // cart label
+    const p = project(c.x, c.y + 2, 34);
+    text('小车', p[0], p[1], 10, '#08101f', 'center');
+  }
+
+  function drawCartReplay() {
+    const c = world.replay.bodies.find(b => b.id === 'cart');
+    if (!c) return;
+    const a = project(world.cart.chainAnchor.x, world.cart.chainAnchor.y, 55);
+    const b = project(c.x - world.p.cartW / 2, c.y, 55);
+    const taut = Math.hypot(c.x - world.p.cartW/2 - world.cart.chainAnchor.x, c.y - world.cart.chainAnchor.y) >= world.cart.chainLength - 0.5;
+    line(a, b, taut ? COL.amber : '#7890ad', 1.5, taut ? null : [4, 3]);
+    if (taut) text('限位链张紧', (a[0]+b[0])/2, a[1]-8, 9, COL.amber);
+    for (const dx of [-15, 15]) {
+      const p = project(c.x + dx, c.y - world.p.cartH / 2 + 2, 55);
+      circle(p[0], p[1], 5.5, '#1a2638', '#8fa2c2', 1.5);
+      circle(p[0], p[1], 1.5, '#8fa2c2', null);
+    }
+    drawPrism(c.x, c.y, 0, world.p.cartW, world.p.cartH, 55, 42, COL.cart, '#1f4f78', 1.2);
+    const p = project(c.x, c.y + 2, 34);
+    text('小车', p[0], p[1], 10, '#08101f', 'center');
+  }
+
+  function poseFor(b) {
+    if (world.replay) {
+      const s = world.replay.bodies.find(v => v.id === b.id);
+      if (s) return s;
+    }
+    return { x: b.x, y: b.y, a: b.angle };
+  }
+
+  function drawDominoes() {
+    const reach = world.reachable || new Set();
+    for (const d of world.dominoes) {
+      const pose = poseFor(d);
+      const verified = reach.has('d' + d.index);
+      let fill = COL.domino;
+      let stroke = COL.dominoEdge;
+      const fallenNow = world.replay ? Math.abs(normAngle(pose.a)) > 60 * DEG : d.fallen;
+      if (fallenNow) { fill = verified ? '#f3d9a4' : '#f0b7b7'; stroke = verified ? COL.green : COL.red; }
+      else if (verified) stroke = 'rgba(89,212,153,.75)';
+      const pr = drawPrism(pose.x, pose.y, pose.a, d.w, d.h, d.z, d.d, fill, stroke, d.fallen ? 1.8 : 1.1);
+      // broad face number, upright for readability
+      const hw = d.w / 2, hh = d.h / 2;
+      const c = Math.cos(pose.a), s = Math.sin(pose.a);
+      const face = [[-hw, -hh], [-hw, hh], [-hw, hh], [-hw, -hh]];
+      const z0 = d.z - d.d / 2 - 0.2, z1 = d.z + d.d / 2 + 0.2;
+      const fpts = [
+        project(pose.x + (-hw) * c - (-hh) * s, pose.y + (-hw) * s + (-hh) * c, z0),
+        project(pose.x + (-hw) * c - (hh) * s, pose.y + (-hw) * s + (hh) * c, z0),
+        project(pose.x + (-hw) * c - (hh) * s, pose.y + (-hw) * s + (hh) * c, z1),
+        project(pose.x + (-hw) * c - (-hh) * s, pose.y + (-hw) * s + (-hh) * c, z1)
+      ];
+      const cx = (fpts[0][0] + fpts[1][0] + fpts[2][0] + fpts[3][0]) / 4;
+      const cy = (fpts[0][1] + fpts[1][1] + fpts[2][1] + fpts[3][1]) / 4;
+      const fs = clamp(cam.scale * 13, 10, 20);
+      circle(cx, cy, fs * .78, 'rgba(12,18,30,.86)', fallenNow && !verified ? COL.red : (verified ? 'rgba(89,212,153,.8)' : 'rgba(200,210,230,.65)'), 1);
+      text(String(d.index), cx, cy - 1, fs, '#f4f7ff');
+      // angle label
+      const deg = normAngle(pose.a) / DEG;
+      text(deg.toFixed(0) + '°', cx, cy + fs * 1.05, Math.max(8, fs * .62), 'rgba(232,238,252,.72)');
+      if (fallenNow && !verified) {
+        ctx.save(); ctx.setLineDash([4, 3]);
+        poly(pr.fr, null, COL.red, 1.4); ctx.restore();
+      }
+    }
+  }
+
+  function drawStrikerBellSign() {
+    if (world.replay) { drawStrikerBellSignReplay(); return; }
+    const st = world.striker;
+    const pose = poseFor(st);
+    // pivot
+    const pp = project(st.pivot.x, st.pivot.y, 55);
+    circle(pp[0], pp[1], 4, '#2b3b55', COL.amber, 1);
+    drawPrism(pose.x, pose.y, pose.a, st.w, st.h, 55, 18, COL.striker, '#7a2f22', 1.1);
+    // catch / bell stop pawl
+    const catchP = project(st.pivot.x + 4, 18, 55);
+    line(catchP, [catchP[0] + 10, catchP[1] - 4], world.strikerBellStop ? COL.green : '#8fa2c2', 2);
+    // bell
+    const bp = project(world.bell.x, world.bell.y, 55);
+    const br = world.bell.r * cam.scale;
+    const flash = world.bellTime == null ? 0 : Math.max(0, 1 - (world.time - world.bellTime) / 0.7);
+    ctx.save();
+    ctx.translate(bp[0], bp[1]);
+    ctx.fillStyle = COL.bell; ctx.strokeStyle = COL.bellDark; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-br * .9, br * .5);
+    ctx.quadraticCurveTo(-br * .8, -br * .6, 0, -br * .95);
+    ctx.quadraticCurveTo(br * .8, -br * .6, br * .9, br * .5);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    circle(0, br * .55, br * .16, COL.bellDark, null);
+    if (flash > 0) {
+      ctx.strokeStyle = 'rgba(255,209,102,' + (0.7 * flash) + ')';
+      ctx.lineWidth = 2;
+      for (let i = 1; i <= 3; i++) {
+        ctx.beginPath(); ctx.arc(0, 0, br * (1.1 + i * .45), -0.9, 0.9); ctx.stroke();
+      }
+    }
+    ctx.restore();
+    // sign
+    const sx = world.signX, sy = world.signY;
+    line(project(sx, 0, 55), project(sx, sy - 24, 55), '#2b3b55', 4);
+    const anim = world.signChangedAt == null ? 0 : clamp((world.time - world.signChangedAt) / 0.45, 0, 1);
+    const flip = world.sign === '下班' ? Math.abs(Math.cos(anim * Math.PI)) : 1;
+    const w = 58 * Math.max(0.18, flip), h = 34;
+    const sp = project(sx, sy, 55);
+    ctx.save();
+    ctx.translate(sp[0], sp[1]);
+    ctx.fillStyle = world.sign === '下班' ? '#2b1a1a' : '#102b22';
+    ctx.strokeStyle = world.sign === '下班' ? COL.red : COL.green; ctx.lineWidth = 2;
+    ctx.fillRect(-w / 2, -h / 2, w, h); ctx.strokeRect(-w / 2, -h / 2, w, h);
+    if (flip > 0.45) text(world.sign, 0, 1, 15, world.sign === '下班' ? '#ffd7d7' : '#c9ffe6');
+    ctx.restore();
+    text('指示牌', sp[0], sp[1] + 28, 9, 'rgba(232,238,252,.55)');
+  }
+
+  function drawStrikerBellSignReplay() {
+    const st = world.replay.bodies.find(b => b.id === 'striker');
+    const bell = world.replay.bodies.find(b => b.id === 'bell');
+    if (!st || !bell) return;
+    const pp = project(st.pivot ? st.pivot.x : 500, 0, 55);
+    circle(pp[0], pp[1], 4, '#2b3b55', COL.amber, 1);
+    drawPrism(st.x, st.y, st.a, 6, world.p.strikerLen, 55, 18, COL.striker, '#7a2f22', 1.1);
+    const catchP = project(504, 18, 55);
+    line(catchP, [catchP[0] + 10, catchP[1] - 4], world.strikerBellStop ? COL.green : '#8fa2c2', 2);
+    const bp = project(bell.x, bell.y, 55);
+    const br = world.p.bellR * cam.scale;
+    ctx.save(); ctx.translate(bp[0], bp[1]);
+    ctx.fillStyle = COL.bell; ctx.strokeStyle = COL.bellDark; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-br * .9, br * .5);
+    ctx.quadraticCurveTo(-br * .8, -br * .6, 0, -br * .95);
+    ctx.quadraticCurveTo(br * .8, -br * .6, br * .9, br * .5);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    circle(0, br * .55, br * .16, COL.bellDark, null); ctx.restore();
+    const sx = world.signX, sy = world.signY;
+    line(project(sx, 0, 55), project(sx, sy - 24, 55), '#2b3b55', 4);
+    const sp = project(sx, sy, 55);
+    ctx.save(); ctx.translate(sp[0], sp[1]);
+    const rs = world.replay.sign || '营业';
+    ctx.fillStyle = rs === '下班' ? '#2b1a1a' : '#102b22';
+    ctx.strokeStyle = rs === '下班' ? COL.red : COL.green; ctx.lineWidth = 2;
+    ctx.fillRect(-29, -17, 58, 34); ctx.strokeRect(-29, -17, 58, 34);
+    text(rs, 0, 1, 15, rs === '下班' ? '#ffd7d7' : '#c9ffe6'); ctx.restore();
+    text('指示牌', sp[0], sp[1] + 28, 9, 'rgba(232,238,252,.55)');
+  }
+
+  function drawInterventions() {
+    if (world.replay) {
+      const bar = world.replay.bodies.find(b => b.id === 'barrier');
+      const par = world.replay.bodies.find(b => b.id === 'partition');
+      if (bar) { drawPrism(bar.x, bar.y, 0, 6, 90, 55, 50, 'rgba(255,107,107,.55)', COL.red, 1.5); text('固定挡板', ...project(bar.x, 98, 55), 10, COL.red); }
+      if (par) { drawPrism(par.x, par.y, 0, 4, 120, 55, 50, COL.partition, COL.blue, 1.5); text('固定隔板', ...project(par.x, 128, 55), 10, COL.blue); }
+      return;
+    }
+    if (world.barrier) {
+      const b = world.barrier;
+      drawPrism(b.x, b.y, 0, b.w, b.h, 55, 50, 'rgba(255,107,107,.55)', COL.red, 1.5);
+      for (let i = 0; i < 6; i++) line(project(b.x - 4, 8 + i * 14, 30), project(b.x + 4, 14 + i * 14, 30), 'rgba(255,255,255,.35)', 1);
+      text('固定挡板', ...project(b.x, 98, 55), 10, COL.red);
+    }
+    if (world.partition) {
+      const p = world.partition;
+      drawPrism(p.x, p.y, 0, p.w, p.h, 55, 50, COL.partition, COL.blue, 1.5);
+      for (let i = 0; i < 8; i++) line(project(p.x - 3, 8 + i * 14, 30), project(p.x + 3, 16 + i * 14, 30), 'rgba(200,230,255,.45)', 1);
+      text('固定隔板 ' + world.interventions.partition.k + '/' + (world.interventions.partition.k + 1), ...project(p.x, 128, 55), 10, COL.blue);
+    }
+  }
+
+  function drawDebug() {
+    if (!showDebug) return;
+    // body outlines
+    for (const b of world.bodies) {
+      if (b.static && b.id !== 'floor') continue;
+      ctx.save(); ctx.setLineDash([4, 3]);
+      if (b.type === 'circle') {
+        const p = project(b.x, b.y, b.z || 0);
+        circle(p[0], p[1], b.r * cam.scale, null, 'rgba(107,183,255,.55)', 1);
+      } else {
+        const pose = poseFor(b);
+        const c = Math.cos(pose.a), s = Math.sin(pose.a);
+        const pts = [[-b.w / 2, -b.h / 2], [b.w / 2, -b.h / 2], [b.w / 2, b.h / 2], [-b.w / 2, b.h / 2]]
+          .map(([x, y]) => project(pose.x + x * c - y * s, pose.y + x * s + y * c, b.z || 0));
+        poly(pts, null, b.static ? 'rgba(255,107,107,.45)' : 'rgba(107,183,255,.55)', 1);
+      }
+      ctx.restore();
+    }
+    const contacts = world.replay ? [] : world.contacts;
+    for (const c of contacts) {
+      for (const p of c.points) {
+        const q = project(p[0], p[1], ((c.a.z || 0) + (c.b.z || 0)) / 2);
+        circle(q[0], q[1], 3, COL.red, '#fff', 1);
+      }
+      const p = c.points[0];
+      if (p) {
+        const q = project(p[0], p[1], ((c.a.z || 0) + (c.b.z || 0)) / 2);
+        line(q, [q[0] + c.nx * 22, q[1] - c.ny * 22], 'rgba(255,107,107,.8)', 1.5);
+      }
+    }
+    if (!world.replay && world.maxPenetration > 0.25) {
+      text('max pen ' + world.maxPenetration.toFixed(2) + 'mm ' + (world.maxPenetrationPair || ''), 12, H - 12, 11, COL.red, 'left');
+    }
+  }
+
+  function drawGraph() {
+    if (!showGraph || world.replay) return;
+    const reach = world.reachable || new Set();
+    ctx.save();
+    for (const [from, set] of world.graph) {
+      for (const to of set) {
+        if (!/^d\d+$/.test(to) && to !== 'cart') continue;
+        const a = world.byId[from], b = world.byId[to];
+        if (!a || !b) continue;
+        const p = project((a.x + b.x) / 2, 72, 55);
+        const q = project(b.x, 72, 55);
+        const col = reach.has(to) ? 'rgba(89,212,153,.55)' : 'rgba(255,107,107,.55)';
+        line(p, q, col, 1.2, reach.has(to) ? null : [4, 3]);
+        const ang = Math.atan2(q[1] - p[1], q[0] - p[0]);
+        poly([[q[0], q[1]], [q[0] - 6 * Math.cos(ang - .4), q[1] - 6 * Math.sin(ang - .4)],
+          [q[0] - 6 * Math.cos(ang + .4), q[1] - 6 * Math.sin(ang + .4)]], col, null);
+      }
+    }
+    // missing links: adjacent pair with no recorded edge and downstream active
+    for (let i = 1; i < world.p.dominoCount; i++) {
+      const a = world.byId['d' + i], b = world.byId['d' + (i + 1)];
+      if (!a || !b) continue;
+      const has = (world.graph.get('d' + i) || new Set()).has('d' + (i + 1));
+      const active = b.fallen || Math.abs(normAngle(b.angle)) > 5 * DEG;
+      if (!has && active) {
+        const p = project(a.x, 78, 55), q = project(b.x, 78, 55);
+        line(p, q, 'rgba(255,107,107,.8)', 1.4, [3, 3]);
+        text('缺证据', (p[0] + q[0]) / 2, p[1] - 8, 9, COL.red);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawScaleBar() {
+    const x = 18, y = H - 44;
+    const mm = 50;
+    const px = mm * cam.scale;
+    line([x, y], [x + px, y], 'rgba(232,238,252,.65)', 2);
+    line([x, y - 4], [x, y + 4], 'rgba(232,238,252,.65)', 1);
+    line([x + px, y - 4], [x + px, y + 4], 'rgba(232,238,252,.65)', 1);
+    text(mm + ' mm', x + px / 2, y - 10, 10, 'rgba(232,238,252,.65)');
+    text('2.5D · 网格40mm', x + px + 10, y, 9, 'rgba(232,238,252,.4)', 'left');
+  }
+
+  function render() {
+    // background
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, COL.bg0); g.addColorStop(1, COL.bg1);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // vignette
+    const rg = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, Math.max(W, H) * .7);
+    rg.addColorStop(0, 'rgba(30,50,80,.10)'); rg.addColorStop(1, 'rgba(0,0,0,.35)');
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+
+    drawBase();
+    drawRampAndTrack();
+    drawSeesawStop();
+    drawCableAndGate();
+    drawCart();
+    drawDominoes();
+    drawStrikerBellSign();
+    drawInterventions();
+    drawSeesawAndBall();
+    drawGraph();
+    drawDebug();
+    drawScaleBar();
+
+    // replay banner
+    if (world.replay) {
+      ctx.fillStyle = 'rgba(8,15,29,.82)'; ctx.fillRect(W / 2 - 190, 12, 380, 34);
+      text('回放：首次异常前 · step ' + world.replay.step + ' · t=' + world.replay.time.toFixed(3) + 's · 异常 step ' + (world.firstAnomaly ? world.firstAnomaly.step : '—') + ' · 接触轮廓暂停', W / 2, 29, 12, COL.amber);
+    }
+    if (world.replay) {
+      let rf = 0; for (const d of world.dominoes) { const s = world.replay.bodies.find(v => v.id === 'd' + d.index); if (s && Math.abs(normAngle(s.a)) > 60 * DEG) rf++; }
+      text('回放姿态：倒牌 ' + rf + '/12（当时） · 因果核验按当时接触图（回放不重新判定）', W / 2, 54, 11, COL.text);
+    }
+    if (world.paused && !world.replay) {
+      text('已暂停（物理时间冻结）', W / 2, 24, 12, COL.amber);
+    }
+  }
+
+  // ---------- state / UI ----------
+  let world = new World({ hFactor: 1, spacingFactor: 1 });
+  let liveConfig = { hFactor: 1, spacingFactor: 1, h0: 180 };
+  let showDebug = false, showGraph = true, soundOn = true;
+  let baselineResults = [], gridResults = null, gridValid = 0, gridRunning = false;
+  let lastToast = 0;
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(lastToast);
+    lastToast = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  function setText(id, s) { const e = document.getElementById(id); if (e) e.textContent = s; }
+
+  function syncH0() {
+    const el = document.getElementById('h0Input');
+    const v = Number(el && el.value != null ? el.value : liveConfig.h0);
+    if (isFinite(v) && v >= 120 && v <= 240 && !world.started) { liveConfig.h0 = v; world.p.h0 = v; world.h0 = v; }
+  }
+
+  function resetWorld(startNow) {
+    syncH0();
+    world.setLiveConfig(liveConfig);
+    world.reset();
+    world.h0 = liveConfig.h0 || world.h0;
+    liveConfig.h0 = world.h0;
+    world.releaseY = world.p.seesawContactY + world.h0 * world.config.hFactor; world.ball.startY = world.releaseY; world.ball.y = world.releaseY;
+    world.audioEnabled = soundOn;
+    if (startNow) { world.start(); world.audioEnabled = soundOn; world.initAudio(); }
+    updateHUD(true);
+  }
+
+  function startRun() {
+    syncH0();
+    if (world.started) { toast('装置已释放；请重置后再运行'); return; }
+    if (world.finished) { toast('请先完整重置'); return; }
+    if (!world.started) { world.releaseY = world.p.seesawContactY + world.h0 * world.config.hFactor; world.ball.startY = world.releaseY; world.ball.y = world.releaseY; }
+    world.audioEnabled = soundOn;
+    if (soundOn) world.initAudio();
+    world.start();
+    toast('第一颗球已释放 · h0=' + world.h0.toFixed(1) + 'mm');
+    updateHUD(true);
+  }
+
+  function togglePause() {
+    if (world.replay) { toast('请先返回实时'); return; }
+    if (!world.started) { toast('请先释放第一颗球'); return; }
+    world.setPaused(!world.paused);
+    updateHUD(true);
+  }
+
+  function toggleSlow() {
+    world.setTimeScale(world.timeScale === 1 ? 0.25 : 1);
+    toast(world.timeScale === 1 ? '正常速度' : '慢放 0.25×（只减少单位墙钟推进的模拟步数）');
+    updateHUD(true);
+  }
+
+  function toggleGravity() {
+    world.setGravityScale(world.gravityScale === 1 ? 0.5 : 1);
+    world.recordEvent({ type: 'parameter', name: 'gravity', step: world.step, time: world.time, note: 'g = ' + (world.p.g0 * world.gravityScale).toFixed(0) + ' mm/s²', g: world.p.g0 * world.gravityScale });
+    toast('重力 ×' + world.gravityScale + ' · 实际 g=' + (world.p.g0 * world.gravityScale).toFixed(0) + ' mm/s²');
+    updateHUD(true);
+  }
+
+  function toggleDebug() { showDebug = !showDebug; document.getElementById('debugBtn').textContent = showDebug ? '碰撞轮廓：开' : '碰撞轮廓'; }
+  function toggleGraph() { showGraph = !showGraph; document.getElementById('graphBtn').textContent = showGraph ? '因果链：开' : '因果链'; }
+
+  function exportJSON() {
+    const data = {
+      meta: {
+        title: '多米诺连锁装置 · 单一因果链',
+        generatedAt: new Date().toISOString(),
+        note: '作品自报测量，待独立复核。HUD不是裁判；计数由姿态、接触和约束状态重算。',
+        engineUnits: 'mm, kg, s; UI/export/geometry use the same units',
+        dt: world.p.dt,
+        gravity: world.p.g0 * world.gravityScale,
+        g0: world.p.g0,
+        gravityScale: world.gravityScale,
+        nominalValid: (() => { const q = world.result(); return q.actualFallen === 12 && q.verifiedFallen === 12 && q.bell; })(),
+        h0: world.h0,
+        liveConfig: { hFactor: world.config.hFactor, spacingFactor: world.config.spacingFactor, h0: world.h0 },
+        releaseHeight: world.releaseY,
+        energy: 'Initial gravitational potential of the ball and cart; no mid-run hidden acceleration. The gate is lifted by a visible cable constraint from the seesaw; the striker is released by d12 and held by a visible passive bell stop.'
+      },
+      params: world.p,
+      config: { hFactor: world.config.hFactor, spacingFactor: world.config.spacingFactor, h0: world.h0 },
+      result: world.result(),
+      baseline3: baselineResults,
+      grid9: gridResults,
+      gridValid,
+      interventions: world.interventions,
+      firstAnomaly: world.firstAnomaly,
+      anomalies: world.anomalies,
+      events: world.events,
+      trajectory: world.trajectory,
+      notes: [
+        '2D rigid-body physics in x-y, rendered as 2.5D; domino width 30mm is visual depth.',
+        'Domino: 60 x 6 x 30 mm, nominal spacing 42 mm (0.70h), 12 pieces, never pre-tilted.',
+        'Contact evidence is a new contact episode with normal impulse above threshold; graph edges are directed by geometry (lower x upstream).',
+        'Fallen = |angle|>60deg continuously for 0.20s; each domino counts at most once.',
+        'Verified fallen = fallen domino reachable from the ball through recorded contact/constraint edges.',
+        'Bell rings only on a new striker-bell contact episode with impulse/speed threshold; a visible passive stop prevents per-frame repeats.',
+        'Max penetration is a numerical contact diagnostic; pass-through of a fixed barrier/partition is reported separately.',
+        'Sound request records physical step, simulation time, wall time and audio clock; actual speaker latency must be checked from a screen recording with sound.',
+        '9-grid runs are full resets of the same artifact, not independent model samples; 3 nominal baseline runs are reset checks, not 3 model samples.',
+        'Release height h0 is editable only before release; 9-grid uses h0 factors 0.95/1/1.05 of the current h0.'
+      ]
+    };
+    data.counts = { events: world.events.length, trajectoryFrames: world.trajectory.length, snapshots: world.snapshots.length, bellEvents: world.bellEvents.length };
+    data.metrics = { actualFallen: world.actualFallen, verifiedFallen: world.verifiedFallen, maxPenetration: world.maxPenetration, maxSpeed: world.maxSpeed, anomalies: world.anomalies.length, missingLinks: (() => { let n=0; for(let i=1;i<world.p.dominoCount;i++){const b=world.byId['d'+(i+1)]; if(b&&(b.fallen||Math.abs(normAngle(b.angle))>5*DEG)&&!(world.graph.get('d'+i)||new Set()).has('d'+(i+1)))n++;} return n; })(), maxAnomalyDuration: world.anomalies.reduce((m, a) => Math.max(m, a.duration || 0), 0), firstAnomaly: world.firstAnomaly, bellCount: world.bellCount };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'domino-chain-config-trajectory.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast('已导出配置、结果、事件与原始轨迹');
+  }
+
+  function replayFirstAnomaly() {
+    if (!world.firstAnomaly) { toast('本次运行没有显著穿透/穿越异常'); return; }
+    let best = null;
+    for (const s of world.snapshots) if (s.step <= world.firstAnomaly.step - 1) best = s;
+    if (!best) best = world.snapshots[0];
+    if (!best) { toast('没有可用的回放快照'); return; }
+    world.replay = best; world.setPaused(true);
+    toast('回放首次异常前 step ' + best.step + '；物理时间已冻结');
+    updateHUD(true);
+  }
+  function exitReplay() { world.replay = null; toast('返回实时状态（仍暂停，可继续）'); updateHUD(true); }
+
+  // ---------- 9-grid ----------
+  function runHeadless(cfg) {
+    const w = new World(cfg);
+    w.audioEnabled = false;
+    w.start();
+    let n = 0;
+    while (!w.finished && w.time < 30 && n < 20000) { w.stepOnce(); n++; }
+    return w.result();
+  }
+
+  async function runGrid() {
+    if (gridRunning) return;
+    gridRunning = true;
+    const btn = document.getElementById('gridBtn');
+    btn.disabled = true; btn.textContent = '运行中…';
+    setText('gridSummary', '正在连续完整重置运行…');
+    await new Promise(r => setTimeout(r, 30));
+    baselineResults = [];
+    for (let i = 0; i < 3; i++) {
+      baselineResults.push(runHeadless({ hFactor: 1, spacingFactor: 1 }));
+      setText('gridSummary', '基线复位检查 ' + (i + 1) + '/3');
+      await new Promise(r => setTimeout(r, 20));
+    }
+    gridResults = [];
+    gridValid = 0;
+    const hs = [0.95, 1, 1.05], ss = [0.95, 1, 1.05];
+    for (let i = 0; i < 3; i++) {
+      gridResults[i] = [];
+      for (let j = 0; j < 3; j++) {
+        const r = runHeadless({ hFactor: hs[i], spacingFactor: ss[j] });
+        gridResults[i][j] = r;
+        if (r.actualFallen === 12 && r.verifiedFallen === 12 && r.bell) gridValid++;
+        setText('gridSummary', '9格运行中 ' + (i * 3 + j + 1) + '/9 · 有效 ' + gridValid);
+        await new Promise(r => setTimeout(r, 20));
+      }
+    }
+    renderGrid();
+    const nominalOK = baselineResults.every(r => r.actualFallen === 12 && r.verifiedFallen === 12 && r.bell);
+    setText('gridSummary', '9格有效通关 ' + gridValid + '/9 · 标称基线 ' + (nominalOK ? '3/3 通过' : '未通过') + ' · h0=' + world.h0.toFixed(1) + 'mm · 复位检查完成');
+    btn.disabled = false; btn.textContent = '重新运行 9格 + 基线3次';
+    gridRunning = false;
+    updateHUD(true);
+  }
+
+  function renderGrid() {
+    const el = document.getElementById('gridTable');
+    if (!gridResults) { el.innerHTML = '<div class="muted">尚未运行。每次运行都会完整重置同一装置。</div>'; return; }
+    const hs = [0.95, 1, 1.05], ss = [0.95, 1, 1.05];
+    let html = '<table><tr><th>h \\ 间距<br><span style="font-weight:400;color:var(--dim)">h0=' + world.h0.toFixed(0) + 'mm</span></th>';
+    for (const s of ss) html += '<th>' + s.toFixed(2) + '×</th>';
+    html += '</tr>';
+    for (let i = 0; i < 3; i++) {
+      html += '<tr><th>' + hs[i].toFixed(2) + 'h0</th>';
+      for (let j = 0; j < 3; j++) {
+        const r = gridResults[i][j];
+        const ok = r.actualFallen === 12 && r.verifiedFallen === 12 && r.bell;
+        html += '<td class="' + (ok ? 'ok' : 'bad') + '">' + r.actualFallen + '/' + r.verifiedFallen +
+          '<br>' + (r.bell ? '铃✓' : '铃✗') + '<br>' + r.time.toFixed(2) + 's' +
+          (r.timeout ? '<br>超时' : '') + '</td>';
+      }
+      html += '</tr>';
+    }
+    html += '</table>';
+    const base = baselineResults.map((r, i) => '#' + (i + 1) + ' ' + r.actualFallen + '/' + r.verifiedFallen + (r.bell ? ' 铃✓' : ' 铃✗')).join(' · ');
+    html += '<div class="gridNote">当前 h0=' + world.h0.toFixed(1) + 'mm；标称基线3次（复位检查，不是3个模型样本）：' + base + '</div>';
+    html += '<div class="gridNote">有效通关 = 12块真实倒下 + 12块因果核验 + 真实敲铃。9格是同一成品的工作范围，不是模型成功概率。9格使用当前 h0 的 0.95/1/1.05 倍。</div>';
+    el.innerHTML = html;
+  }
+
+  // ---------- HUD ----------
+  function fmt(n, d) { return n == null || !isFinite(n) ? '—' : Number(n).toFixed(d == null ? 1 : d); }
+
+  function updateHUD(force) {
+    const r = world.result();
+    const nominalNow = r.actualFallen === 12 && r.verifiedFallen === 12 && r.bell;
+    document.body.classList.toggle('compact', r.actualFallen > 0 || world.started);
+    setText('status', world.replay ? '回放模式 · 当时倒牌 ' + (() => { let n=0; for(const d of world.dominoes){const s=world.replay.bodies.find(v=>v.id==='d'+d.index); if(s&&Math.abs(normAngle(s.a))>60*DEG)n++;} return n; })() + '/12' : (!world.started ? '待释放' : (world.finished ? '已结束' : (world.paused ? '暂停' : '运行中'))) + (world.replay ? '' : (nominalNow ? ' · 标称有效' : '')));
+    setText('actualFallen', (world.replay ? '实时 ' : '') + r.actualFallen + '/12');
+    setText('verifiedFallen', (world.replay ? '实时 ' : '') + r.verifiedFallen + '/12');
+    setText('pending', world.pending && world.pending.length ? world.pending.join('、') : '无');
+    setText('lastTransfer', (world.replay ? '实时 ' : '') + (world.lastTransfer ? world.lastTransfer.label + ' · step ' + world.lastTransfer.step : '无'));
+    let missCount = 0; for (let i = 1; i < world.p.dominoCount; i++) { const b = world.byId['d' + (i + 1)]; if (b && (b.fallen || Math.abs(normAngle(b.angle)) > 5 * DEG) && !(world.graph.get('d' + i) || new Set()).has('d' + (i + 1))) missCount++; }
+    setText('firstMissing', (world.replay ? '实时 ' : '') + (world.firstMissing ? world.firstMissing + '号（无接触/联动证据）' : (world.started && world.actualFallen === 0 ? '无（下游未激活）' : (missCount ? missCount + '处缺证据' : '无'))));
+    setText('bellReadout', world.bellCount > 0 ? ('已响 ×' + world.bellCount + ' · step ' + world.bellStep + ' · ' + (nominalNow ? '有效' : '待核验')) : '未响');
+    setText('signReadout', world.replay ? (world.replay.sign || '营业') + '（回放）' : world.sign);
+    setText('gReadout', (world.p.g0 * world.gravityScale).toFixed(0) + ' mm/s²');
+    setText('timeReadout', world.time.toFixed(2) + ' s · step ' + world.step);
+    setText('h0Readout', world.h0.toFixed(1) + ' mm · 释放 ' + (world.h0 * world.config.hFactor).toFixed(1) + ' mm · 间距 ' + (world.p.dominoSpacing * world.config.spacingFactor).toFixed(1) + ' mm');
+    const h0i = document.getElementById('h0Input'); if (h0i) { if (document.activeElement !== h0i) h0i.value = world.h0.toFixed(0); h0i.disabled = world.started; }
+    setText('penReadout', world.maxPenetration.toFixed(2) + ' mm · ' + (world.maxPenetrationPair || '—') + ' · vmax ' + (world.maxSpeed || 0).toFixed(0));
+    const passCount = r.passThrough || 0;
+    const maxDur = r.maxAnomalyDuration || 0;
+    setText('anomalyReadout', world.anomalies.length + ' 段 · 固定障碍穿越 ' + passCount + ' · 首次 ' + (world.firstAnomaly ? (world.firstAnomaly.type + ' step ' + world.firstAnomaly.step + ' ' + world.firstAnomaly.a + '↔' + world.firstAnomaly.b) : '无') + ' · 最长 ' + maxDur.toFixed(3) + 's');
+    setText('ballReadout', world.ballArrivalTime == null ? '未到达' : ('t=' + world.ballArrivalTime.toFixed(3) + 's · step ' + world.ballArrivalStep));
+    const be = world.bellEvents[world.bellEvents.length - 1];
+    setText('soundReadout', be ? ('请求 step ' + be.soundRequestStep + ' · sim ' + be.soundRequestSimTime.toFixed(3) + 's · audio ' + (be.soundRequestAudioTime == null ? '—' : Number(be.soundRequestAudioTime).toFixed(3)) + 's') : '—');
+    setText('replayReadout', world.replay ? ('step ' + world.replay.step + ' · 当时倒牌 ' + (() => { let n = 0; for (const d of world.dominoes) { const s = world.replay.bodies.find(v => v.id === 'd' + d.index); if (s && Math.abs(normAngle(s.a)) > 60 * DEG) n++; } return n; })() + '/12') : '—');
+    document.getElementById('replayBtn').disabled = !world.firstAnomaly;
+    document.getElementById('replayBtn').title = world.firstAnomaly ? ('异常 ' + world.firstAnomaly.type + ' step ' + world.firstAnomaly.step) : '本次无显著异常';
+    document.getElementById('pauseBtn').textContent = world.paused ? '继续' : '暂停';
+    document.getElementById('startBtn').disabled = world.started;
+    document.getElementById('startBtn').textContent = world.started ? '已释放' : '释放第一颗球';
+    document.getElementById('slowBtn').textContent = world.timeScale === 1 ? '慢放 0.25×' : '恢复 1×';
+    document.getElementById('gravBtn').textContent = world.gravityScale === 1 ? '重力减半' : '恢复重力';
+    document.getElementById('debugBtn').textContent = showDebug ? '碰撞轮廓：开' : '碰撞轮廓';
+    document.getElementById('graphBtn').textContent = showGraph ? '因果链：开' : '因果链';
+    // intervention buttons
+    const lock = world.interventions.lock, bar = world.interventions.barrier, par = world.interventions.partition;
+    document.getElementById('lockBtn').disabled = !lock.available;
+    document.getElementById('barrierBtn').disabled = !bar.available;
+    document.getElementById('partitionBtn').disabled = !world.partitionCanInsert(Number(document.getElementById('partitionK').value));
+    setText('lockStatus', lock.passed ? '阻断通过 · 下游未激活' : (lock.failed ? (lock.note || '失败') : (lock.confirmed ? '已确认球到达锁定机构 · 观察中' : (lock.applied ? '已锁定 · 等待球到达' : '待命 · 球到达前可锁定'))));
+    setText('barrierStatus', bar.passed ? '阻断通过 · 下游未激活' : (bar.failed ? (bar.note || '失败') : (bar.confirmed ? '已确认小车被挡住 · 观察中' : (bar.applied ? '挡板已插入 · 等待小车' : '待命 · 小车到达前可插入'))));
+    const pnote = par.passed ? '阻断通过 · 下游未激活' : (par.failed ? (par.note || '失败') : (par.confirmed ? ('已确认上游接触 · 观察 ' + Math.min(5, world.time - (par.observeStart || world.time)).toFixed(1) + '/5s') : (par.applied ? '隔板已插入 · 等待上游' : '待命 · 上游到达前可插入')));
+    setText('partitionStatus', pnote);
+    // log
+    const evs = world.events.filter(e => e.type !== 'contact' || e.note).slice(-14);
+    const log = document.getElementById('log');
+    log.innerHTML = evs.map(e => {
+      const tag = e.type === 'bell' ? '铃' : e.type === 'fallen' ? '倒' : e.type === 'constraint' ? '约束' : e.type === 'anomaly' ? '异常' : e.type === 'block-pass' ? '阻断✓' : e.type === 'block-fail' ? '阻断✗' : '接触';
+      const txt = e.note || (e.a && e.b ? e.a + '→' + e.b : e.name || '');
+      return '<div><span class="t">' + e.time.toFixed(2) + 's</span><span class="tag">' + tag + '</span>' + txt + '</div>';
+    }).join('') || '<div class="muted">尚无关键事件</div>';
+    // grid summary
+    if (!gridRunning) {
+      if (gridResults) {
+        const nominalOK = baselineResults.every(q => q.actualFallen === 12 && q.verifiedFallen === 12 && q.bell);
+        setText('gridSummary', '9格有效通关 ' + gridValid + '/9 · 标称基线 ' + (nominalOK ? '3/3 通过' : '未通过') + ' · h0=' + world.h0.toFixed(1) + 'mm');
+      } else setText('gridSummary', '尚未运行 9 格 · 点击“运行 9格 + 基线3次”');
+    }
+    if (force) renderGridIfNeeded();
+  }
+
+  let lastGridRender = 0;
+  function renderGridIfNeeded() {
+    if (gridResults && performance.now() - lastGridRender > 500) { renderGrid(); lastGridRender = performance.now(); }
+  }
+
+  // ---------- events ----------
+  window.addEventListener('resize', resize);
+if (document.addEventListener) document.addEventListener('fullscreenchange', () => setTimeout(resize, 50));
+  canvas.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
+  let drag = null;
+  canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, ox: cam.ox, oy: cam.oy }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e => { if (!drag) return; cam.ox = drag.ox + (e.clientX - drag.x); cam.oy = drag.oy + (e.clientY - drag.y); });
+  canvas.addEventListener('pointerup', () => { drag = null; });
+
+  document.getElementById('startBtn').onclick = startRun;
+  document.getElementById('pauseBtn').onclick = togglePause;
+  document.getElementById('slowBtn').onclick = toggleSlow;
+  document.getElementById('gravBtn').onclick = toggleGravity;
+  document.getElementById('h0Input').onchange = () => { const v = Number(document.getElementById('h0Input').value); if (!world.started && isFinite(v) && v >= 120 && v <= 240) { world.setReleaseHeight(v); liveConfig.h0 = v; world.h0 = v; toast('h0 已设为 ' + v + ' mm（重置后保留）'); updateHUD(true); } else toast(world.started ? '请先重置再修改 h0' : 'h0 范围 120–240 mm'); };
+  document.getElementById('resetBtn').onclick = () => { resetWorld(false); toast('已完整重置：动态状态、声音、统计、轨迹均清除'); };
+  document.getElementById('debugBtn').onclick = toggleDebug;
+  document.getElementById('graphBtn').onclick = toggleGraph;
+  document.getElementById('exportBtn').onclick = exportJSON;
+  document.getElementById('replayBtn').onclick = replayFirstAnomaly;
+  document.getElementById('exitReplayBtn').onclick = exitReplay;
+  document.getElementById('fitBtn').onclick = () => { fitAll(); toast('全景'); };
+  document.getElementById('fullBtn').onclick = () => { const el = document.documentElement; if (!document.fullscreenElement) { if (el.requestFullscreen) el.requestFullscreen(); } else if (document.exitFullscreen) document.exitFullscreen(); };
+  document.getElementById('focusBtn').onclick = () => { focusRelay(); toast('聚焦接力区'); };
+  document.getElementById('gridBtn').onclick = runGrid;
+  document.getElementById('helpBtn').onclick = () => document.getElementById('helpPanel').classList.toggle('hidden');
+  document.getElementById('closeHelpBtn').onclick = () => document.getElementById('helpPanel').classList.add('hidden');
+  document.getElementById('lockBtn').onclick = () => { const r = world.lockSeesaw(); toast(r.msg); updateHUD(true); };
+  document.getElementById('barrierBtn').onclick = () => { const r = world.insertBarrier(); toast(r.msg); updateHUD(true); };
+  document.getElementById('partitionBtn').onclick = () => { const k = Number(document.getElementById('partitionK').value); const r = world.insertPartition(k); toast(r.msg); updateHUD(true); };
+  document.getElementById('soundBtn').onclick = () => { soundOn = !soundOn; world.audioEnabled = soundOn; if (soundOn) world.initAudio(); document.getElementById('soundBtn').textContent = soundOn ? '声音：开' : '声音：关'; toast(soundOn ? '声音开（真实音画同步请用带声音录屏复核）' : '声音关'); };
+
+  // ---------- main loop ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!world.paused && world.running) world.advance(dt);
+    render();
+    updateHUD(false);
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  fitAll();
+  resetWorld(false);
+  renderGrid();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
